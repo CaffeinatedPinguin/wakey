@@ -48,6 +48,20 @@ public interface LeaderLeaseContract {
     }
 
     @Test
+    default void aSubSecondTtlIsNotTruncatedToZero() {
+        // given
+        String name = unique("checks");
+        LeaderLease lease = lease("holder-a", Duration.ofMillis(900));
+
+        // when
+        LeaseGrant grant = lease.acquireOrRenew(name).orElseThrow();
+        boolean held = lease.holds(name, grant.fencingToken());
+
+        // then
+        assertThat(held).isTrue();
+    }
+
+    @Test
     default void renewingOwnLeaseKeepsTokenAndExtendsExpiry() {
         // given
         String name = unique("checks");

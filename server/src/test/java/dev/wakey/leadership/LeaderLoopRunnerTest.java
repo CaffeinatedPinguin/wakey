@@ -15,7 +15,10 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.transaction.CannotCreateTransactionException;
 
 class LeaderLoopRunnerTest {
@@ -24,9 +27,30 @@ class LeaderLoopRunnerTest {
 
     private static final Duration TTL = Duration.ofSeconds(90);
 
+    private static final Duration TICK = Duration.ofMillis(20);
+
     private final TestClock clock = new TestClock();
 
-    private final LeadershipProperties properties = new LeadershipProperties("holder", TTL);
+    private final LeadershipProperties properties = new LeadershipProperties("holder", TTL, TICK);
+
+    private ThreadPoolTaskScheduler scheduler;
+
+    private ExecutorService helpers;
+
+    @BeforeEach
+    void setUp() {
+        scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(2);
+        scheduler.setThreadNamePrefix("leader-test-");
+        scheduler.initialize();
+        helpers = Executors.newVirtualThreadPerTaskExecutor();
+    }
+
+    @AfterEach
+    void tearDown() {
+        helpers.shutdownNow();
+        scheduler.shutdown();
+    }
 
     @Test
     void theRenewIntervalFollowsTheTtl() {
@@ -104,7 +128,7 @@ class LeaderLoopRunnerTest {
     }
 
     @Test
-    void anUnexpectedFailureRestartsTheLoop() throws Exception {
+    void anUnexpectedFailureDoesNotStopTheScheduledLoop() throws Exception {
         // given
         CountDownLatch secondRun = new CountDownLatch(1);
         AtomicInteger runs = new AtomicInteger();
@@ -122,20 +146,20 @@ class LeaderLoopRunnerTest {
                 secondRun.countDown();
             }
         };
-        Optional<LeaseGrant> leaseGrant = Optional.of(grant());
-        CountingLease lease = new CountingLease(leaseGrant);
+        LeaseGrant leaseGrant = grant();
+        CountingLease lease = new CountingLease(Optional.of(leaseGrant));
         clock.pinAt(START);
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            LeaderLoopRunner runner = new LeaderLoopRunner(lease, properties, List.of(loop), executor::execute, clock);
-
+        LeaderLoopRunner runner = new LeaderLoopRunner(lease, properties, List.of(loop), scheduler, clock);
+        try {
             // when
             runner.start();
             boolean calledAgain = secondRun.await(10, TimeUnit.SECONDS);
-            runner.stop();
 
             // then
             assertThat(calledAgain).isTrue();
             assertThat(runs.get()).isGreaterThanOrEqualTo(2);
+        } finally {
+            runner.stop();
         }
     }
 
@@ -167,27 +191,25 @@ class LeaderLoopRunnerTest {
             }
         };
         clock.pinAt(START);
-        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
-            LeaderLoopRunner runner = new LeaderLoopRunner(lease, properties, List.of(loop), executor::execute, clock);
-            runner.start();
-            assertThat(stepStarted.await(10, TimeUnit.SECONDS)).isTrue();
+        LeaderLoopRunner runner = new LeaderLoopRunner(lease, properties, List.of(loop), scheduler, clock);
+        runner.start();
+        assertThat(stepStarted.await(10, TimeUnit.SECONDS)).isTrue();
 
-            // when
-            Future<?> stopper = executor.submit(() -> runner.stop());
-            assertThat(stepInterrupted.await(10, TimeUnit.SECONDS)).isTrue();
-            long releasesWhileRunning = lease.releases();
-            finishStep.countDown();
-            stopper.get(10, TimeUnit.SECONDS);
+        // when
+        Future<?> stopper = helpers.submit((Runnable) runner::stop);
+        assertThat(stepInterrupted.await(10, TimeUnit.SECONDS)).isTrue();
+        long releasesWhileRunning = lease.releases();
+        finishStep.countDown();
+        stopper.get(10, TimeUnit.SECONDS);
 
-            // then
-            assertThat(releasesWhileRunning).isZero();
-            assertThat(lease.releasedAfterStepFinished()).isTrue();
-        }
+        // then
+        assertThat(releasesWhileRunning).isZero();
+        assertThat(lease.releasedAfterStepFinished()).isTrue();
     }
 
     private LeaderLoopRunner runner(LeaderLease lease, LeaderLoop loop) {
         List<LeaderLoop> loops = List.of(loop);
-        return new LeaderLoopRunner(lease, properties, loops, Runnable::run, clock);
+        return new LeaderLoopRunner(lease, properties, loops, scheduler, clock);
     }
 
     private static LeaseGrant grant() {

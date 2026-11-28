@@ -44,6 +44,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -51,6 +52,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -85,9 +87,9 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
 
     private PlatformTransactionManager transactions;
 
-    private CheckSchedulerTasks tasks;
-
     private ExecutorService taskExecutor;
+
+    private TaskScheduler taskScheduler;
 
     private String subject;
 
@@ -104,7 +106,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         consumer = CheckResultConsumerFixture.of(applicationContext());
         transactions = bean(PlatformTransactionManager.class);
         taskExecutor = Executors.newVirtualThreadPerTaskExecutor();
-        tasks = new CheckSchedulerTasks(PARALLELISM, taskExecutor);
+        taskScheduler = bean(TaskScheduler.class);
         SpaceService spaces = bean(SpaceService.class);
         subject = uniqueSubject("scheduler");
         slug = uniqueSlug("scheduler");
@@ -192,13 +194,14 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         RecordingExecutor executor = new RecordingExecutor(clock);
         CheckScheduler scheduler = scheduler(executor);
         clock.pinAt(dueAt(check));
-        LeadershipProperties properties = new LeadershipProperties("holder", Duration.ofSeconds(30));
+        LeadershipProperties properties =
+                new LeadershipProperties("holder", Duration.ofSeconds(30), Duration.ofMillis(20));
         CheckSchedulerLoop loop = new CheckSchedulerLoop(scheduler);
         LeaderLease followerLease = lease(Optional.empty());
         LeaderLease leaderLease = lease(grant());
         LeaderLoopRunner follower =
-                new LeaderLoopRunner(followerLease, properties, List.of(loop), Runnable::run, clock);
-        LeaderLoopRunner leader = new LeaderLoopRunner(leaderLease, properties, List.of(loop), Runnable::run, clock);
+                new LeaderLoopRunner(followerLease, properties, List.of(loop), taskScheduler, clock);
+        LeaderLoopRunner leader = new LeaderLoopRunner(leaderLease, properties, List.of(loop), taskScheduler, clock);
 
         // when
         boolean followerScheduled = follower.runOnce(loop);
@@ -378,7 +381,8 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
 
     private CheckScheduler scheduler(LeaderLease leaderLease, CheckExecutor... executors) {
         CheckSchedule schedule = new CheckSchedule(store, List.of(executors));
-        return new CheckScheduler(schedule, results, transactions, tasks, clock, leaderLease);
+        return new CheckScheduler(
+                schedule, results, transactions, taskExecutor::execute, new Semaphore(PARALLELISM), clock, leaderLease);
     }
 
     private static LeaseGrant schedulerGrant() {

@@ -22,7 +22,8 @@ public final class CheckStoreFixture {
         CheckDueQueries dueQueries = context.getBean(CheckDueQueries.class);
         CheckResultStore resultStore = context.getBean(CheckResultStore.class);
         Clock clock = context.getBean(Clock.class);
-        return new CheckStore(repository, queries, dueQueries, resultStore, clock) {
+        return new CheckStore(
+                repository, queries, dueQueries, resultStore, clock, new CheckStore.DueLimitProperties(500)) {
             @Override
             public List<CheckEntity> due(Instant now, Set<CheckType> types) {
                 return super.due(now, types).stream()

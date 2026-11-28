@@ -168,7 +168,7 @@ final class JdbcLeaderLease implements LeaderLease {
                 grant.expiresAt());
     }
 
-    private long ttlSeconds() {
-        return ttl.toSeconds();
+    private double ttlSeconds() {
+        return ttl.toMillis() / 1000.0;
     }
 }

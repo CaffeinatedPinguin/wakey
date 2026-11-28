@@ -198,8 +198,7 @@ class ArchitectureTest {
                 }
             };
 
-    private static final Set<String> THREAD_CREATION_CLASSES =
-            Set.of("dev.wakey.leadership.LeaderLoopRunner", "dev.wakey.leadership.LeadershipConfiguration");
+    private static final Set<String> THREAD_CREATION_CLASSES = Set.of("dev.wakey.leadership.LeaderLoopRunner");
 
     private static final Set<String> THREAD_FACTORY_METHODS = Set.of("ofVirtual", "ofPlatform", "startVirtualThread");
 

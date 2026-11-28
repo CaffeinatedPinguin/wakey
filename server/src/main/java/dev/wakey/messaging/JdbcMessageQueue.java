@@ -5,9 +5,6 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.RowMapper;
@@ -29,8 +26,6 @@ final class JdbcMessageQueue implements MessageQueue {
     private static final String CONSUMER_TAG = "consumer";
 
     private static final double P99_PERCENTILE = 0.99;
-
-    private static final Duration SLOW_PUBLISH_WAIT = Duration.ofMillis(500);
 
     private static final RowMapper<QueuedMessage> MESSAGE_MAPPER = (rs, unusedRowNum) -> new QueuedMessage(
             rs.getLong("message_cursor"), rs.getString("topic"), rs.getString("message_key"), rs.getString("payload"));
@@ -88,9 +83,7 @@ final class JdbcMessageQueue implements MessageQueue {
 
     private final MeterRegistry meterRegistry;
 
-    private final Map<String, Timer> publishWaitTimers = new ConcurrentHashMap<>();
-
-    private final Set<ConsumerTopic> registeredLagGauges = ConcurrentHashMap.newKeySet();
+    private final QueueProperties properties;
 
     @Override
     public void publish(String topic, String key, String payload) {
@@ -105,7 +98,7 @@ final class JdbcMessageQueue implements MessageQueue {
                 .param("messageKey", key)
                 .param("payload", payload)
                 .update();
-        if (wait.compareTo(SLOW_PUBLISH_WAIT) > 0) {
+        if (wait.compareTo(properties.slowPublishWait()) > 0) {
             log.warn("Publishing to topic {} waited {} ms for the sequence row", topic, wait.toMillis());
         }
         log.debug("Published message to topic {} with key {} at cursor {}", topic, key, cursor);
@@ -142,26 +135,20 @@ final class JdbcMessageQueue implements MessageQueue {
     private Duration recordPublishWait(String topic) {
         Timer.Sample sample = Timer.start(meterRegistry);
         advanceSequence();
-        long waitNanos = sample.stop(publishWaitTimer(topic));
+        Timer timer = publishWaitTimer(topic);
+        long waitNanos = sample.stop(timer);
         return Duration.ofNanos(waitNanos);
     }
 
     private Timer publishWaitTimer(String topic) {
-        return publishWaitTimers.computeIfAbsent(topic, this::createPublishWaitTimer);
-    }
-
-    private Timer createPublishWaitTimer(String topic) {
         return Timer.builder(PUBLISH_WAIT_TIMER)
-                .tag(TOPIC_TAG, topic)
                 .publishPercentiles(P99_PERCENTILE)
-                .register(meterRegistry);
+                .withRegistry(meterRegistry)
+                .withTag(TOPIC_TAG, topic);
     }
 
     private void registerConsumerLagGauge(String consumer, String topic) {
         ConsumerTopic pair = new ConsumerTopic(consumer, topic);
-        if (!registeredLagGauges.add(pair)) {
-            return;
-        }
         Gauge.builder(CONSUMER_LAG_GAUGE, pair, this::lag)
                 .tag(CONSUMER_TAG, consumer)
                 .tag(TOPIC_TAG, topic)

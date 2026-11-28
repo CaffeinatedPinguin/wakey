@@ -10,6 +10,7 @@ import dev.wakey.checks.PausedReason;
 import dev.wakey.checks.StateCounts;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.CommonError;
+import jakarta.validation.constraints.Positive;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -19,14 +20,16 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
+import org.springframework.validation.annotation.Validated;
 
 /** The persistence adapter of the check aggregate: Spring Data JDBC repositories and criteria. */
 @Component
+@EnableConfigurationProperties(CheckStore.DueLimitProperties.class)
 @RequiredArgsConstructor
 public class CheckStore {
-
-    private static final int DUE_LIMIT = 500;
 
     private final CheckRepository checks;
 
@@ -37,6 +40,8 @@ public class CheckStore {
     private final CheckResultStore results;
 
     private final Clock clock;
+
+    private final DueLimitProperties dueLimit;
 
     public Check get(UUID spaceId, UUID id) {
         return CheckMapper.toCheck(requiredEntity(spaceId, id));
@@ -63,7 +68,7 @@ public class CheckStore {
      * select a check whose result is still on its way.
      */
     public List<CheckEntity> due(Instant now, Set<CheckType> types) {
-        return dueQueries.due(now, types, DUE_LIMIT);
+        return dueQueries.due(now, types, dueLimit.batchSize());
     }
 
     /** The due checks as public snapshots, so the executor role sees only the module's main package. */
@@ -167,4 +172,9 @@ public class CheckStore {
     private CheckEntity requiredEntity(UUID spaceId, UUID id) {
         return checks.findByIdAndSpaceId(id, spaceId).orElseThrow(() -> new ApiException(CommonError.NOT_FOUND));
     }
+
+    /** The due-check batch from {@code wakey.checks.scheduler.batch-size}. */
+    @Validated
+    @ConfigurationProperties(prefix = "wakey.checks.scheduler")
+    public record DueLimitProperties(@Positive int batchSize) {}
 }

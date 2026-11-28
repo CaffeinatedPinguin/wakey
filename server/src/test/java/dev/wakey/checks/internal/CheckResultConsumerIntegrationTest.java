@@ -36,6 +36,7 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -348,10 +349,11 @@ class CheckResultConsumerIntegrationTest extends PostgresIntegrationTest {
         LeaderLease followerLease = lease(noGrant);
         LeaderLease leaderLease = bean(LeaderLease.class);
         LeadershipProperties properties = bean(LeadershipProperties.class);
+        TaskScheduler taskScheduler = bean(TaskScheduler.class);
         CheckResultConsumerLoop loop = new CheckResultConsumerLoop(consumer);
         LeaderLoopRunner follower =
-                new LeaderLoopRunner(followerLease, properties, List.of(loop), Runnable::run, clock);
-        LeaderLoopRunner leader = new LeaderLoopRunner(leaderLease, properties, List.of(loop), Runnable::run, clock);
+                new LeaderLoopRunner(followerLease, properties, List.of(loop), taskScheduler, clock);
+        LeaderLoopRunner leader = new LeaderLoopRunner(leaderLease, properties, List.of(loop), taskScheduler, clock);
 
         // when
         boolean followerConsumed = follower.runOnce(loop);

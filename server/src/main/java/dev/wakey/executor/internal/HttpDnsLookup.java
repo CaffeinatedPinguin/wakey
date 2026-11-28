@@ -15,19 +15,26 @@ import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.hibernate.validator.constraints.time.DurationMin;
 import org.jspecify.annotations.Nullable;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * The production lookup: a Netty DNS resolver on its own event loop, asking for A and AAAA records
- * once per check and honouring the check budget as the query timeout.
+ * once per check and honouring the check budget as the query timeout plus the configured margin.
  */
 final class HttpDnsLookup implements AutoCloseable {
 
     private static final int DNS_THREADS = 1;
 
-    private static final long QUERY_TIMEOUT_MARGIN_MILLIS = 1_000L;
-
     private final EventLoopGroup eventLoops = new MultiThreadIoEventLoopGroup(DNS_THREADS, NioIoHandler.newFactory());
+
+    private final Duration queryTimeoutMargin;
+
+    HttpDnsLookup(Duration queryTimeoutMargin) {
+        this.queryTimeoutMargin = queryTimeoutMargin;
+    }
 
     List<InetAddress> resolve(String host, Duration timeout) {
         long timeoutMillis = Math.max(0L, timeout.toMillis());
@@ -35,7 +42,7 @@ final class HttpDnsLookup implements AutoCloseable {
         DnsNameResolver resolver = new DnsNameResolverBuilder(eventLoop)
                 .datagramChannelType(NioDatagramChannel.class)
                 .resolvedAddressTypes(ResolvedAddressTypes.IPV4_PREFERRED)
-                .queryTimeoutMillis(timeoutMillis + QUERY_TIMEOUT_MARGIN_MILLIS)
+                .queryTimeoutMillis(timeoutMillis + queryTimeoutMargin.toMillis())
                 .build();
         try {
             Future<List<InetAddress>> future = resolver.resolveAll(host);
@@ -66,4 +73,10 @@ final class HttpDnsLookup implements AutoCloseable {
     public void close() {
         eventLoops.shutdownGracefully().syncUninterruptibly();
     }
+
+    /** The DNS query timeout margin from {@code wakey.checks.dns.query-timeout-margin}. */
+    @Validated
+    @ConfigurationProperties(prefix = "wakey.checks.dns")
+    public record DnsLookupProperties(
+            @DurationMin(millis = 1) Duration queryTimeoutMargin) {}
 }

@@ -21,7 +21,7 @@ import tools.jackson.databind.ObjectMapper;
  * builds the one egress policy that every check shares.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(EgressProperties.class)
+@EnableConfigurationProperties({EgressProperties.class, HttpDnsLookup.DnsLookupProperties.class})
 class HttpCheckConfiguration {
 
     private static final ApplicationProtocolConfig ALPN = new ApplicationProtocolConfig(
@@ -37,8 +37,8 @@ class HttpCheckConfiguration {
     }
 
     @Bean(destroyMethod = "close")
-    HttpDnsLookup httpDnsLookup() {
-        return new HttpDnsLookup();
+    HttpDnsLookup httpDnsLookup(HttpDnsLookup.DnsLookupProperties properties) {
+        return new HttpDnsLookup(properties.queryTimeoutMargin());
     }
 
     @Bean

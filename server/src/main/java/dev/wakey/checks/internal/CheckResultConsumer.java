@@ -8,6 +8,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
@@ -18,12 +19,11 @@ import tools.jackson.databind.ObjectMapper;
 /** Consumes check results: poll, store and acknowledge a batch in one transaction. */
 @Slf4j
 @Component
+@EnableConfigurationProperties(CheckResultConsumerProperties.class)
 @RequiredArgsConstructor
 class CheckResultConsumer {
 
     static final String CONSUMER = "check-results";
-
-    private static final int BATCH_SIZE = 100;
 
     private final MessageQueue queue;
 
@@ -31,9 +31,11 @@ class CheckResultConsumer {
 
     private final ObjectMapper objectMapper;
 
+    private final CheckResultConsumerProperties properties;
+
     @Transactional
     int consumeBatch() {
-        List<QueuedMessage> messages = queue.poll(CONSUMER, CheckResultMessage.TOPIC, BATCH_SIZE);
+        List<QueuedMessage> messages = queue.poll(CONSUMER, CheckResultMessage.TOPIC, properties.batchSize());
         int stored = 0;
         for (QueuedMessage message : messages) {
             stored += process(message);

@@ -202,7 +202,12 @@ class CheckQueryCountTest extends PostgresIntegrationTest {
         CheckQueries queries = new CheckQueries(tags, aggregates);
         CheckDueQueries dueQueries = new CheckDueQueries(aggregates);
         CheckStore store = new CheckStore(
-                bean(CheckRepository.class), queries, dueQueries, bean(CheckResultStore.class), bean(Clock.class));
+                bean(CheckRepository.class),
+                queries,
+                dueQueries,
+                bean(CheckResultStore.class),
+                bean(Clock.class),
+                new CheckStore.DueLimitProperties(500));
         return new CheckService(
                 store,
                 bean(CheckAuditLog.class),
@@ -220,7 +225,8 @@ class CheckQueryCountTest extends PostgresIntegrationTest {
                 bean(CheckQueries.class),
                 dueQueries,
                 bean(CheckResultStore.class),
-                bean(Clock.class));
+                bean(Clock.class),
+                new CheckStore.DueLimitProperties(500));
     }
 
     private static JdbcAggregateOperations recordingAggregateUpdates(

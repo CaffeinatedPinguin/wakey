@@ -11,8 +11,11 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Semaphore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -34,7 +37,9 @@ class CheckScheduler {
 
     private final PlatformTransactionManager transactions;
 
-    private final CheckSchedulerTasks tasks;
+    private final TaskExecutor checkExecutor;
+
+    private final Semaphore checkPermits;
 
     private final Clock clock;
 
@@ -46,11 +51,41 @@ class CheckScheduler {
         if (!due.isEmpty()) {
             log.debug("Scheduler cycle selected {} due checks", due.size());
         }
-        List<Runnable> work = new ArrayList<>(due.size());
+        List<CompletableFuture<Void>> futures = new ArrayList<>(due.size());
         for (Check check : due) {
-            work.add(() -> execute(check, grant));
+            CompletableFuture<Void> future = CompletableFuture.runAsync(() -> runOne(check, grant), checkExecutor);
+            futures.add(future.whenComplete((_, error) -> logFailure(error)));
         }
-        return tasks.runAll(work);
+        CompletableFuture<?>[] all = futures.toArray(CompletableFuture<?>[]::new);
+        return CompletableFuture.allOf(all);
+    }
+
+    private void runOne(Check check, LeaseGrant grant) {
+        if (!acquire()) {
+            return;
+        }
+        try {
+            execute(check, grant);
+        } finally {
+            checkPermits.release();
+        }
+    }
+
+    private boolean acquire() {
+        try {
+            checkPermits.acquire();
+            return true;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            log.debug("Check scheduler task was interrupted before it started", exception);
+            return false;
+        }
+    }
+
+    private static void logFailure(@Nullable Throwable error) {
+        if (error != null) {
+            log.warn("Check scheduler task failed", error);
+        }
     }
 
     private void execute(Check check, LeaseGrant grant) {

@@ -48,10 +48,18 @@ wakey:
     consumer:
       # The result consumer runs only on the leader; the test profile switches both loops off.
       enabled: true
+      # The number of queue messages one consumed batch may hold.
+      batch-size: 100
     scheduler:
       enabled: true
-      # The number of due checks the scheduler runs at the same time.
+      # The number of due checks selected in one cycle and run at the same time.
+      batch-size: 500
       parallelism: 4
+      # How long a stopping check executor waits for its running checks.
+      task-termination-timeout: 5s
+    dns:
+      # Extra time on top of the check budget for the DNS query itself.
+      query-timeout-margin: 1s
   # postgres-only: idle_in_transaction_session_timeout and lock_timeout are PostgreSQL server settings.
   database:
     idle-in-transaction-timeout: 60s
@@ -59,6 +67,10 @@ wakey:
   leadership:
     holder-id: ${random.uuid}
     ttl: 30s
+    tick: 500ms
+  queue:
+    # Publishing above this wait logs a warning.
+    slow-publish-wait: 500ms
   security:
     admin-claim: groups
     admin-group: ""
