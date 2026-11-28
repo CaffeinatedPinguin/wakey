@@ -75,18 +75,21 @@ describe('API exception mapping', () => {
 
     expect(error.code).toBe(ClientErrorCode.UNKNOWN)
   })
+})
 
+describe('rate limit response', () => {
   it('a 429 response keeps the Retry-After seconds', async () => {
     const client = createClient()
-    client.defaults.adapter = async (config) => {
-      throw new AxiosError('Too Many Requests', 'ERR_BAD_REQUEST', config, undefined, {
-        data: { code: ErrorCode.TOO_MANY_REQUESTS },
-        status: HttpStatus.TOO_MANY_REQUESTS,
-        statusText: 'Too Many Requests',
-        headers: new AxiosHeaders({ 'retry-after': '7' }),
-        config,
-      })
-    }
+    client.defaults.adapter = (config) =>
+      Promise.reject(
+        new AxiosError('Too Many Requests', 'ERR_BAD_REQUEST', config, undefined, {
+          data: { code: ErrorCode.TOO_MANY_REQUESTS },
+          status: HttpStatus.TOO_MANY_REQUESTS,
+          statusText: 'Too Many Requests',
+          headers: new AxiosHeaders({ 'retry-after': '7' }),
+          config,
+        }),
+      )
 
     const error = expectApiException(await failureOf(() => client.get('/spaces')))
 

@@ -115,7 +115,7 @@ function retryAfterOf(response: AxiosResponse<unknown>): number | undefined {
   if (response.status !== HttpStatus.TOO_MANY_REQUESTS) {
     return undefined
   }
-  const header = response.headers['retry-after']
+  const header: unknown = response.headers['retry-after']
   if (typeof header !== 'string') {
     return undefined
   }
