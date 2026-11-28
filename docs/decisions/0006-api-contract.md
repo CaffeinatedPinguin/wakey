@@ -173,9 +173,12 @@ Decyzja z 2026-11-22. Trzy role w dwóch poziomach:
 - Transport agenta (WebSocket, SSE albo long-poll) rozstrzyga backlog pkt 8. Format publicznego JSON rozstrzyga pkt 7.
 
 ### Limity i idempotencja
-- Limity żądań liczy aplikacja: własny token bucket za portem `RateLimiter`. Później może go zastąpić adapter Redis.
-- Klucz limitu to przestrzeń albo token, plan i rodzaj limitu. **Wartości pochodzą z konfiguracji planu**, więc premium może mieć więcej.
-- IP klienta pochodzi z wbudowanej obsługi nagłówków `Forwarded` w Springu z jawną listą zaufanych proxy. Reverse proxy jest opcjonalne i służy tylko do zgrubnej ochrony per IP.
+- Limity żądań liczy aplikacja za portem `RateLimiter`. Adapter to biblioteka Bucket4j (decyzja z 2026-11-28, zastępuje własny token bucket), a nie własny kod. Limit logowania jest wrażliwy na bezpieczeństwo, więc obowiązuje zasada z [0002](0002-stack.md): sprawdzona biblioteka. Porównanie: [library-review.md](../research/library-review.md).
+  - MVP (jedna instancja): buckety Bucket4j w cache Caffeine z limitem liczby kluczy i wygasaniem po bezczynności. Caffeine zastępuje ręczne LRU, a zalanie nowymi kluczami nie wypycha stanu aktywnych kluczy tak łatwo.
+  - Kilka instancji (chmura, etap 9): drugi adapter na Bucket4j z backendem PostgreSQL, żeby limit był wspólny dla instancji, bez Redisa ([0008](0008-postgresql-only.md)). Ten adapter to miejsce tylko dla PostgreSQL, więc dostaje komentarz `postgres-only` i wiersz w tabeli ADR 0008.
+  - Port, rekordy `Decision` i `RateLimit` oraz filtry HTTP nie zależą od Bucket4j. Czas Bucket4j pochodzi ze wstrzykniętego `java.time.Clock` ([0005](0005-server-architecture.md)).
+- Klucz limitu to przestrzeń albo token, plan i rodzaj limitu. **Wartości pochodzą z konfiguracji planu**, więc premium może mieć więcej. Limit logowania liczy się per adres klienta. Dla IPv6 kluczem jest prefiks /64, bo jeden klient zwykle ma całą taką podsieć.
+- IP klienta pochodzi z wbudowanej obsługi nagłówków przekazywanych przez proxy (Tomcat `RemoteIpValve`) z jawną listą zaufanych proxy. W Spring Boot 4.2 to `server.request.header.forwarded.strategy: web-server` (stara `server.forward-headers-strategy` jest przestarzała od 4.2.0) i `server.tomcat.remoteip.internal-proxies`. Bez tego za reverse proxy `getRemoteAddr()` zwraca adres proxy, a wszyscy klienci dzielą jeden limit logowania. Test integracyjny sprawdza, że dwa różne `X-Forwarded-For` od zaufanego proxy mają osobne limity, a nagłówek od niezaufanego adresu jest ignorowany. Reverse proxy jest opcjonalne i służy tylko do zgrubnej ochrony per IP.
 - 429 zawsze ma nagłówek `Retry-After`.
 - Idempotencja w wersji KISS:
   - frontend nie ponawia mutacji sam;
@@ -216,6 +219,7 @@ Pełny model zagrożeń to backlog pkt 10, w etapie 8. Te zasady są jego punkte
 
 - Nowe zależności serwera: springdoc-openapi, Bean Validation (`spring-boot-starter-validation`), `spring-boot-starter-security`, `spring-boot-starter-oauth2-client`, `spring-session-jdbc`. W bramce zgodności na etapie 0 trzeba sprawdzić linię springdoc dla Boot 4 i wersjonowanie API w Spring Framework 7. Baza to wyłącznie PostgreSQL ([0008](0008-postgresql-only.md)).
 - Nowe zależności frontendu: zod, axios, dayjs, openapi-typescript (dev). Uzupełniają [0004-frontend.md](0004-frontend.md).
+- Nowe zależności serwera dla limitów (2026-11-28): Bucket4j (`bucket4j_jdk17-core`, `bucket4j_jdk17-caffeine`) i Caffeine. Własny `TokenBucketRateLimiter` z ręcznym LRU nie wchodzi do `main`.
 - Bez oasdiff zmianę łamiącą w `v1` wychwyci tylko review diffu kontraktu. To świadome ryzyko.
 - Kursor wszędzie oznacza, że lista checków nie ma numerów stron. UI używa „wczytaj więcej” albo przewijania, a liczniki pochodzą z podsumowania.
 - **Zmiana spec:** self-host potrzebuje dostawcy OIDC (np. Authelia, Pocket ID, Keycloak), więc zasada „self-host bez usług zewnętrznych do startu” ma ten wyjątek. Lokalny admin, 2FA i link w emailu przechodzą na później. Rola Admin z grup SSO wchodzi do MVP. Mapowanie grup na role w przestrzeniach zostaje w v1. Role upraszczają się do trzech: Admin (cała aplikacja), Edytor i Podgląd (przestrzeń).

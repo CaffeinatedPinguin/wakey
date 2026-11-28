@@ -8,6 +8,7 @@ import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditOutcome;
 import dev.wakey.audit.AuditPage;
 import dev.wakey.audit.AuditRecord;
+import dev.wakey.checks.internal.CheckResultConsumerFixture;
 import dev.wakey.settings.SettingError;
 import dev.wakey.settings.SettingValue;
 import dev.wakey.settings.SpaceSettings;
@@ -19,6 +20,7 @@ import dev.wakey.web.ApiFieldError;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
 import dev.wakey.web.ErrorCode;
+import java.net.InetAddress;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -150,6 +152,24 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theSavePathUsesTheInjectedEgressPolicy() {
+        // given
+        CheckDraft loopback = newCheck("loopback", CheckType.HTTP, "http://127.0.0.1/health");
+        CheckDraft metadata = newCheck("metadata", CheckType.TCP, "169.254.169.254:80");
+        EgressPolicy policy = bean(EgressPolicy.class);
+
+        // when
+        Throwable loopbackRejected = catchThrowable(() -> create(loopback));
+        Throwable metadataRejected = catchThrowable(() -> create(metadata));
+        boolean privateAllowed = policy.allows(InetAddress.ofLiteral("10.1.2.3"));
+
+        // then
+        assertThat(privateAllowed).isFalse();
+        assertInvalidField(loopbackRejected, "/target", CheckError.INVALID_TARGET);
+        assertInvalidField(metadataRejected, "/target", CheckError.INVALID_TARGET);
+    }
+
+    @Test
     void aCheckUsesThePlanOfItsSpaceWithoutTheCallerPassingIt() {
         // given
         SpaceService spaces = bean(SpaceService.class);
@@ -270,8 +290,8 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         create(charlie);
         CheckResult alphaResult = result(CheckState.UP, null, instant("2026-01-01T00:00:00Z"));
         CheckResult bravoResult = result(CheckState.DOWN, ErrorCategory.TARGET_DOWN, instant("2026-01-01T00:00:01Z"));
-        results.record(alphaCheck.id(), alphaResult);
-        results.record(bravoCheck.id(), bravoResult);
+        recordResult(alphaCheck.id(), alphaResult);
+        recordResult(bravoCheck.id(), bravoResult);
         checks.pause(spaceA, alphaCheck.id(), PausedReason.MANUAL, ACTOR);
 
         // when
@@ -346,7 +366,7 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         CheckResult result = result(CheckState.UP, null, instant("2026-01-01T00:00:10Z"));
 
         // when
-        results.record(check.id(), result);
+        recordResult(check.id(), result);
         Check read = checks.get(spaceA, check.id());
 
         // then
@@ -362,8 +382,8 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         CheckResult older = result(CheckState.DOWN, ErrorCategory.TARGET_DOWN, instant("2026-01-01T00:00:10Z"));
 
         // when
-        results.record(id, newer);
-        results.record(id, older);
+        recordResult(id, newer);
+        recordResult(id, older);
         Check read = checks.get(spaceA, id);
 
         // then
@@ -404,6 +424,28 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void reorderedTagsAreNotAuditedAsAChange() {
+        // given
+        List<String> tags = List.of("alpha", "beta");
+        CheckDraft draft = newCheckWithTags("reordered", CheckType.HTTP, "https://reordered.test", tags);
+        Check created = create(draft);
+        CheckDraft sameContent =
+                newCheckWithTags("reordered", CheckType.HTTP, "https://reordered.test", List.of("beta", "alpha"));
+        CheckUpdate update = new CheckUpdate(created.id(), sameContent, created.version());
+
+        // when
+        checks.update(spaceA, update, ACTOR);
+        String objectId = created.id().toString();
+        List<AuditRecord> history = auditLog.history(spaceA, "check", objectId, new AuditPage(null, 20));
+
+        // then
+        assertThat(history)
+                .filteredOn(event -> event.action().equals("check.update"))
+                .extracting(AuditRecord::details)
+                .containsExactly("{\"changed\":[]}");
+    }
+
+    @Test
     void aRolledBackWriteLeavesNoAuditEvent() {
         // given
         CheckDraft draft = newCheck("rolled back", CheckType.HTTP, "https://rolled-back.test");
@@ -439,8 +481,8 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         create(otherDraft);
         CheckResult upResult = result(CheckState.UP, null, instant("2026-01-01T00:00:00Z"));
         CheckResult downResult = result(CheckState.DOWN, ErrorCategory.TARGET_DOWN, instant("2026-01-01T00:00:01Z"));
-        results.record(up.id(), upResult);
-        results.record(down.id(), downResult);
+        recordResult(up.id(), upResult);
+        recordResult(down.id(), downResult);
 
         // when
         StateCounts counts = checks.counts(spaceA, groupFilter("web"));
@@ -465,10 +507,10 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         CheckResult third = result(CheckState.DOWN, ErrorCategory.TARGET_DOWN, instant("2026-01-01T00:00:20Z"));
 
         // when
-        results.record(id, first);
-        results.record(id, second);
+        recordResult(id, first);
+        recordResult(id, second);
         Check upToDate = checks.get(spaceA, id);
-        results.record(id, third);
+        recordResult(id, third);
         Check afterNewest = checks.get(spaceA, id);
         Optional<CheckResult> latest = checks.latest(id);
 
@@ -607,15 +649,16 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         CheckResult targetDown = result(CheckState.DOWN, ErrorCategory.TARGET_DOWN, instant("2026-01-01T00:00:02Z"));
 
         // when
-        Throwable rejected = catchThrowable(() -> results.record(id, rejectedResult));
+        recordResult(id, rejectedResult);
         Optional<CheckResult> afterRejection = checks.latest(id);
-        results.record(id, degradedResult);
-        results.record(id, targetDown);
+        recordResult(id, degradedResult);
+        recordResult(id, targetDown);
         Check afterTargetDown = checks.get(spaceA, id);
 
         // then
-        assertInvalidField(rejected, "/state", CheckError.LOCATION_ERROR_CANNOT_BE_DOWN);
-        assertThat(afterRejection).isEmpty();
+        assertThat(afterRejection).isPresent();
+        CheckResult rejected = afterRejection.orElseThrow();
+        assertThat(rejected.state()).isEqualTo(CheckState.UNKNOWN);
         assertThat(afterTargetDown.state()).isEqualTo(CheckState.DOWN);
     }
 
@@ -627,7 +670,7 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         Check check = create(draft);
         UUID id = check.id();
         CheckResult recorded = result(CheckState.UP, null, instant("2026-01-01T00:00:00Z"));
-        results.record(id, recorded);
+        recordResult(id, recorded);
 
         // when
         checks.delete(spaceA, id, ACTOR);
@@ -678,14 +721,15 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
 
         // when
         try {
-            Future<Void> first = executor.submit(recordConcurrently(id, older, start));
-            Future<Void> second = executor.submit(recordConcurrently(id, newer, start));
+            Future<Void> first = executor.submit(publishConcurrently(id, older, start));
+            Future<Void> second = executor.submit(publishConcurrently(id, newer, start));
             start.countDown();
             first.get();
             second.get();
         } finally {
             executor.shutdown();
         }
+        CheckResultConsumerFixture.of(applicationContext()).consumeBatch();
         Check read = checks.get(spaceA, id);
 
         // then
@@ -738,12 +782,19 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         }
     }
 
-    private Callable<Void> recordConcurrently(UUID id, CheckResult result, CountDownLatch start) {
+    private Callable<Void> publishConcurrently(UUID id, CheckResult result, CountDownLatch start) {
         return () -> {
             start.await();
-            results.record(id, result);
+            TransactionTemplate template = new TransactionTemplate(bean(PlatformTransactionManager.class));
+            template.executeWithoutResult(status -> results.publish(id, spaceA, result));
             return null;
         };
+    }
+
+    private void recordResult(UUID checkId, CheckResult result) {
+        TransactionTemplate template = new TransactionTemplate(bean(PlatformTransactionManager.class));
+        template.executeWithoutResult(status -> results.publish(checkId, spaceA, result));
+        CheckResultConsumerFixture.of(applicationContext()).consumeBatch();
     }
 
     private void insertResult(UUID id, UUID checkId, Instant checkedAt, CheckState state) {

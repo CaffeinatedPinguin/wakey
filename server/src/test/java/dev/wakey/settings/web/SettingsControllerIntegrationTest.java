@@ -11,7 +11,7 @@ import dev.wakey.audit.ActorKind;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditPage;
 import dev.wakey.audit.AuditRecord;
-import dev.wakey.checks.CheckSettingError;
+import dev.wakey.checks.CheckError;
 import dev.wakey.settings.SettingAuditAction;
 import dev.wakey.settings.SettingError;
 import dev.wakey.spaces.SpaceMember;
@@ -556,10 +556,10 @@ class SettingsControllerIntegrationTest extends SecurityIntegrationTest {
         JsonNode intervalError = intervalBody.path("errors").path(0);
         assertThat(statusOf(timeout)).isEqualTo(400);
         assertThat(codeOf(timeout)).isEqualTo(CommonError.VALIDATION_FAILED.getCode());
-        assertThat(text(timeoutError, "code")).isEqualTo(CheckSettingError.TIMEOUT_EXCEEDS_INTERVAL.getCode());
+        assertThat(text(timeoutError, "code")).isEqualTo(CheckError.TIMEOUT_EXCEEDS_INTERVAL.getCode());
         assertThat(statusOf(interval)).isEqualTo(400);
         assertThat(codeOf(interval)).isEqualTo(CommonError.VALIDATION_FAILED.getCode());
-        assertThat(text(intervalError, "code")).isEqualTo(CheckSettingError.TIMEOUT_EXCEEDS_INTERVAL.getCode());
+        assertThat(text(intervalError, "code")).isEqualTo(CheckError.TIMEOUT_EXCEEDS_INTERVAL.getCode());
     }
 
     @Test

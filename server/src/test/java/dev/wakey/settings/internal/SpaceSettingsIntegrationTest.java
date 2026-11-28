@@ -13,7 +13,7 @@ import dev.wakey.audit.AuditPage;
 import dev.wakey.audit.AuditRecord;
 import dev.wakey.checks.CheckDefaultsProperties;
 import dev.wakey.checks.CheckSettingDefinitions;
-import dev.wakey.checks.CheckSettingsConfiguration;
+import dev.wakey.checks.ChecksConfiguration;
 import dev.wakey.settings.EffectiveSetting;
 import dev.wakey.settings.EffectiveSettingEntry;
 import dev.wakey.settings.EffectiveSettings;
@@ -92,7 +92,7 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
     void aMissingInstanceDefaultStopsTheStartup() {
         // given
         ApplicationContextRunner runner = new ApplicationContextRunner()
-                .withUserConfiguration(PlansConfiguration.class, CheckSettingsConfiguration.class);
+                .withUserConfiguration(PlansConfiguration.class, ChecksConfiguration.class);
         List<String> sources = new ArrayList<>();
         for (SettingSource source : SettingSource.values()) {
             sources.add(source.name());
@@ -493,7 +493,7 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
     void instanceDefaultsComeFromConfiguration() {
         // given
         ApplicationContextRunner runner = new ApplicationContextRunner()
-                .withUserConfiguration(PlansConfiguration.class, CheckSettingsConfiguration.class);
+                .withUserConfiguration(PlansConfiguration.class, ChecksConfiguration.class);
 
         // when the configuration sets every field
         runner.withPropertyValues(

@@ -47,6 +47,7 @@ ma opisaną ścieżkę.
 | Natywne typy `UUID` i `TIMESTAMPTZ` w tabeli tokenów API | `server/src/main/resources/db/changelog/changes/0006-api-tokens.xml` | Zmienić kolumny na typ binarny i znacznik czasu z offsetem nowej bazy i usunąć znacznik. |
 | Natywne typy `UUID` i `TIMESTAMPTZ` w tabeli ustawień przestrzeni | `server/src/main/resources/db/changelog/changes/0007-space-settings.xml` | Zmienić kolumny na typ binarny i znacznik czasu z offsetem nowej bazy i usunąć znacznik. |
 | Natywne typy `UUID` i `TIMESTAMPTZ`, ograniczenia CHECK tabel checków oraz kolumna `space_id` w `check_tag` | `server/src/main/resources/db/changelog/changes/0008-checks.xml` | Zmienić kolumny na typ binarny i znacznik czasu z offsetem nowej bazy i usunąć znacznik. |
+| Natywne typy `UUID` i `TIMESTAMPTZ` w tabeli przedziałów stanu checków | `server/src/main/resources/db/changelog/changes/0011-check-state-interval.xml` | Zmienić kolumny na typ binarny i znacznik czasu z offsetem nowej bazy i usunąć znacznik. |
 
 ## Migracja na inną bazę
 

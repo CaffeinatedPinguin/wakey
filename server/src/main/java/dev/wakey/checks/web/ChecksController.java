@@ -1,5 +1,7 @@
 package dev.wakey.checks.web;
 
+import dev.wakey.checks.Check;
+import dev.wakey.checks.CheckResults;
 import dev.wakey.checks.CheckService;
 import dev.wakey.spaces.SpaceReader;
 import dev.wakey.spaces.SpaceWriter;
@@ -8,6 +10,8 @@ import dev.wakey.web.CursorPage;
 import dev.wakey.web.PageQuery;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -28,6 +32,8 @@ final class ChecksController {
 
     private final CheckService checks;
 
+    private final CheckResults results;
+
     private final ApiProperties apiProperties;
 
     @ListChecksOperation
@@ -37,7 +43,8 @@ final class ChecksController {
         int pageSize = page.pageSize(apiProperties);
         var after = CheckListCodec.decode(page.cursor());
         var rows = checks.list(space.id(), query.toFilter(), after, pageSize + 1);
-        return CursorPage.of(rows, pageSize, CheckListCodec::sortValue, CheckResponse::from);
+        Set<UUID> needsReview = results.checksNeedingConfigurationReview(idsOf(rows));
+        return CursorPage.of(rows, pageSize, CheckListCodec::sortValue, check -> response(check, needsReview));
     }
 
     @CountChecksOperation
@@ -58,33 +65,36 @@ final class ChecksController {
     @ResponseStatus(HttpStatus.CREATED)
     CheckResponse createCheck(@PathVariable String slug, SpaceWriter writer, @Valid @RequestBody CheckRequest request) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = writer.actor();
         var created = checks.create(space.id(), request.toDraft(), actor);
-        return CheckResponse.from(created);
+        UUID id = created.id();
+        boolean needsReview = results.needsConfigurationReview(id);
+        return CheckResponse.from(created, null, needsReview);
     }
 
     @UpdateCheckOperation
     CheckResponse updateCheck(
             CheckPath path, SpaceWriter writer, @RequestParam long version, @Valid @RequestBody CheckRequest request) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = writer.actor();
         UUID id = path.id();
         var updated = checks.update(space.id(), request.toUpdate(id, version), actor);
-        return CheckResponse.from(updated);
+        boolean needsReview = results.needsConfigurationReview(updated.id());
+        return CheckResponse.from(updated, null, needsReview);
     }
 
     @DeleteCheckOperation
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteCheck(CheckPath path, SpaceWriter writer) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = writer.actor();
         checks.delete(space.id(), path.id(), actor);
     }
 
     @PauseCheckOperation
     CheckResponse pauseCheck(CheckPath path, SpaceWriter writer, @Valid @RequestBody PauseCheckRequest request) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = writer.actor();
         UUID id = path.id();
         checks.pause(space.id(), id, request.reason(), actor);
         return read(space.id(), id);
@@ -93,7 +103,7 @@ final class ChecksController {
     @ResumeCheckOperation
     CheckResponse resumeCheck(CheckPath path, SpaceWriter writer) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = writer.actor();
         UUID id = path.id();
         checks.resume(space.id(), id, actor);
         return read(space.id(), id);
@@ -103,7 +113,7 @@ final class ChecksController {
     BulkChecksResponse bulkChecks(
             @PathVariable String slug, SpaceWriter writer, @Valid @RequestBody BulkChecksRequest request) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = writer.actor();
         var affected = checks.bulk(space.id(), request.toCommand(), actor);
         return BulkChecksResponse.from(affected);
     }
@@ -111,6 +121,17 @@ final class ChecksController {
     private CheckResponse read(UUID spaceId, UUID id) {
         var check = checks.get(spaceId, id);
         var latest = checks.latest(id);
-        return CheckResponse.from(check, latest.orElse(null));
+        boolean needsReview = results.needsConfigurationReview(id);
+        return CheckResponse.from(check, latest.orElse(null), needsReview);
+    }
+
+    private static List<UUID> idsOf(List<Check> checks) {
+        return checks.stream().map(Check::id).toList();
+    }
+
+    private static CheckResponse response(Check check, Set<UUID> needsReview) {
+        UUID id = check.id();
+        boolean needsConfigurationReview = needsReview.contains(id);
+        return CheckResponse.from(check, null, needsConfigurationReview);
     }
 }

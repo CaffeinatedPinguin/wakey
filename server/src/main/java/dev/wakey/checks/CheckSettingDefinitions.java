@@ -75,7 +75,7 @@ public class CheckSettingDefinitions implements SettingDefinitionProvider {
         long timeout = SettingType.INTEGER.number(timeoutValue);
         long interval = SettingType.INTEGER.number(intervalValue);
         if (!CheckLimits.timeoutWithinInterval(timeout, interval)) {
-            throw ApiException.invalidField(CheckSettingError.TIMEOUT_EXCEEDS_INTERVAL, "/value");
+            throw ApiException.invalidField(CheckError.TIMEOUT_EXCEEDS_INTERVAL, "/value");
         }
     }
 }

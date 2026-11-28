@@ -4,7 +4,6 @@ import dev.wakey.audit.AuditActor;
 import dev.wakey.checks.internal.CheckStore;
 import dev.wakey.checks.internal.CheckValidator;
 import dev.wakey.spaces.SpaceService;
-import dev.wakey.web.ApiException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -32,10 +31,12 @@ public class CheckService {
 
     private final CheckPlan planLimits;
 
+    private final EgressPolicy egressPolicy;
+
     /** Creates a check in the given space after validation against the plan bounds of its space. */
     @Transactional
     public Check create(UUID spaceId, CheckDraft check, AuditActor actor) {
-        CheckDraft validated = CheckValidator.validate(check);
+        CheckDraft validated = CheckValidator.validate(check, egressPolicy);
         spaces.lock(spaceId);
         planLimits.requireForNew(spaceId, validated);
         Check created = store.insert(spaceId, validated);
@@ -51,7 +52,7 @@ public class CheckService {
     @Transactional
     public Check update(UUID spaceId, CheckUpdate update, AuditActor actor) {
         Check existing = store.get(spaceId, update.id());
-        CheckDraft validated = CheckValidator.validate(update.changes());
+        CheckDraft validated = CheckValidator.validate(update.changes(), egressPolicy);
         planLimits.requireForUpdate(spaceId, validated);
         Check updated = store.update(existing, validated, update.expectedVersion());
         audit.updated(actor, spaceId, existing, validated);
@@ -128,7 +129,7 @@ public class CheckService {
         spaces.lock(spaceId);
         var targets = store.targets(spaceId, command.ids(), command.filter());
         int matched = targets.size();
-        requireMatchingCount(command, matched, spaceId);
+        command.requireMatchingCount(matched);
         int affected = switch (command.action()) {
             case PAUSE -> store.pauseAll(targets, PausedReason.MANUAL);
             case RESUME -> store.resumeAll(targets);
@@ -145,20 +146,5 @@ public class CheckService {
                 actor.kind(),
                 actor.subject());
         return affected;
-    }
-
-    private static void requireMatchingCount(CheckBulkCommand command, int matched, UUID spaceId) {
-        try {
-            command.requireMatchingCount(matched);
-        } catch (ApiException exception) {
-            Integer expected = command.expectedCount();
-            log.debug(
-                    "Bulk {} in space {} rejected: expected {} checks but {} matched",
-                    command.action(),
-                    spaceId,
-                    expected,
-                    matched);
-            throw exception;
-        }
     }
 }

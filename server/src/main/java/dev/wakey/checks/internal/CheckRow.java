@@ -29,7 +29,8 @@ public record CheckRow(
         CheckState lastState,
         long version,
         Instant createdAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        @Nullable Instant nextDueAt) {
 
     CheckEntity toEntity(Set<CheckTag> tags) {
         return new CheckEntity(

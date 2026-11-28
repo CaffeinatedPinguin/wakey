@@ -10,20 +10,25 @@ import dev.wakey.checks.CheckBulkCommand;
 import dev.wakey.checks.CheckDraft;
 import dev.wakey.checks.CheckFilter;
 import dev.wakey.checks.CheckPlan;
+import dev.wakey.checks.CheckSchedule;
 import dev.wakey.checks.CheckService;
 import dev.wakey.checks.CheckType;
+import dev.wakey.checks.EgressPolicy;
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.testsupport.QueryCountingConfiguration;
 import dev.wakey.testsupport.QueryCountingDataSource;
+import dev.wakey.testsupport.TestClock;
 import dev.wakey.web.CurrentUser;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.jdbc.core.JdbcAggregateOperations;
@@ -61,6 +66,52 @@ class CheckQueryCountTest extends PostgresIntegrationTest {
         assertThat(whole).allSatisfy(check -> assertThat(check.tags()).isNotEmpty());
         assertThat(singleQueries).isEqualTo(2);
         assertThat(wholeQueries).isEqualTo(2);
+    }
+
+    @AfterEach
+    void clearClockPin() {
+        bean(TestClock.class).clearPin();
+    }
+
+    @Test
+    void dueChecksUseAConstantNumberOfQueries() {
+        // given
+        UUID smallSpace = seedSpaceWithTaggedChecks(2);
+        CheckService checks = bean(CheckService.class);
+        CheckSchedule schedule = bean(CheckSchedule.class);
+        QueryCountingDataSource dataSource = bean(QueryCountingDataSource.class);
+        TestClock clock = bean(TestClock.class);
+        List<Check> small = checks.list(smallSpace, CheckFilter.all(), null, 100);
+        Check first = small.getFirst();
+        Instant due = first.createdAt().plusSeconds(first.intervalSeconds());
+        clock.pinAt(due);
+        seedSpaceWithTaggedChecks(8);
+        Instant later = due.plusSeconds(60);
+        AtomicInteger rowUpdates = new AtomicInteger();
+        AtomicInteger batchUpdates = new AtomicInteger();
+        CheckStore store = storeRecordingAggregateUpdates(rowUpdates, batchUpdates);
+
+        // when
+        dataSource.reset();
+        store.dueChecks(due, schedule.supportedTypes());
+        int smallSelects = dataSource.selectCount();
+        int smallRowUpdates = rowUpdates.get();
+        int smallBatchUpdates = batchUpdates.get();
+        dataSource.reset();
+        rowUpdates.set(0);
+        batchUpdates.set(0);
+        store.dueChecks(later, schedule.supportedTypes());
+        int largeSelects = dataSource.selectCount();
+        int largeRowUpdates = rowUpdates.get();
+        int largeBatchUpdates = batchUpdates.get();
+
+        // then
+        assertThat(smallSelects).isEqualTo(1);
+        assertThat(largeSelects).isEqualTo(1);
+        assertThat(smallRowUpdates).isZero();
+        assertThat(largeRowUpdates).isZero();
+        assertThat(smallBatchUpdates).isEqualTo(1);
+        assertThat(largeBatchUpdates).isEqualTo(1);
     }
 
     @Test
@@ -149,9 +200,53 @@ class CheckQueryCountTest extends PostgresIntegrationTest {
 
     private CheckService serviceWith(CheckTagRepository tags, JdbcAggregateOperations aggregates) {
         CheckQueries queries = new CheckQueries(tags, aggregates);
-        CheckStore store =
-                new CheckStore(bean(CheckRepository.class), queries, bean(CheckResultStore.class), bean(Clock.class));
-        return new CheckService(store, bean(CheckAuditLog.class), bean(SpaceService.class), bean(CheckPlan.class));
+        CheckDueQueries dueQueries = new CheckDueQueries(aggregates);
+        CheckStore store = new CheckStore(
+                bean(CheckRepository.class),
+                queries,
+                dueQueries,
+                bean(CheckResultStore.class),
+                bean(Clock.class),
+                new CheckStore.DueLimitProperties(500));
+        return new CheckService(
+                store,
+                bean(CheckAuditLog.class),
+                bean(SpaceService.class),
+                bean(CheckPlan.class),
+                bean(EgressPolicy.class));
+    }
+
+    private CheckStore storeRecordingAggregateUpdates(AtomicInteger rowUpdates, AtomicInteger batchUpdates) {
+        JdbcAggregateOperations aggregates =
+                recordingAggregateUpdates(bean(JdbcAggregateTemplate.class), rowUpdates, batchUpdates);
+        CheckDueQueries dueQueries = new CheckDueQueries(aggregates);
+        return new CheckStore(
+                bean(CheckRepository.class),
+                bean(CheckQueries.class),
+                dueQueries,
+                bean(CheckResultStore.class),
+                bean(Clock.class),
+                new CheckStore.DueLimitProperties(500));
+    }
+
+    private static JdbcAggregateOperations recordingAggregateUpdates(
+            JdbcAggregateOperations delegate, AtomicInteger rowUpdates, AtomicInteger batchUpdates) {
+        Object proxy = Proxy.newProxyInstance(
+                JdbcAggregateOperations.class.getClassLoader(),
+                new Class<?>[] {JdbcAggregateOperations.class},
+                (_, method, args) -> {
+                    if ("update".equals(method.getName())) {
+                        rowUpdates.incrementAndGet();
+                    } else if ("updateAll".equals(method.getName())) {
+                        batchUpdates.incrementAndGet();
+                    }
+                    try {
+                        return method.invoke(delegate, args);
+                    } catch (InvocationTargetException exception) {
+                        throw exception.getTargetException();
+                    }
+                });
+        return JdbcAggregateOperations.class.cast(proxy);
     }
 
     private UUID seedSpaceWithTaggedChecks(int count) {

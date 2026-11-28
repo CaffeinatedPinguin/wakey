@@ -48,6 +48,11 @@ public record CheckResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED, implementation = CheckState.class, enumAsRef = true)
         CheckState state,
 
+        @Schema(
+                description = "Whether the check has no successful result yet and needs a configuration review",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        boolean needsConfigurationReview,
+
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long version,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant createdAt,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Instant updatedAt,
@@ -55,11 +60,7 @@ public record CheckResponse(
         @Schema(description = "The newest result, present only when the caller reads one check") @Nullable
         CheckResultResponse lastResult) {
 
-    static CheckResponse from(Check check) {
-        return from(check, null);
-    }
-
-    static CheckResponse from(Check check, @Nullable CheckResult lastResult) {
+    static CheckResponse from(Check check, @Nullable CheckResult lastResult, boolean needsConfigurationReview) {
         @Nullable CheckResultResponse result = lastResult == null ? null : CheckResultResponse.from(lastResult);
         return new CheckResponse(
                 check.id(),
@@ -76,6 +77,7 @@ public record CheckResponse(
                 check.pausedReason(),
                 check.tags(),
                 check.state(),
+                needsConfigurationReview,
                 check.version(),
                 check.createdAt(),
                 check.updatedAt(),

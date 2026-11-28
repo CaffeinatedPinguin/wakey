@@ -48,6 +48,20 @@ public interface LeaderLeaseContract {
     }
 
     @Test
+    default void aSubSecondTtlIsNotTruncatedToZero() {
+        // given
+        String name = unique("checks");
+        LeaderLease lease = lease("holder-a", Duration.ofMillis(900));
+
+        // when
+        LeaseGrant grant = lease.acquireOrRenew(name).orElseThrow();
+        boolean held = lease.holds(name, grant.fencingToken());
+
+        // then
+        assertThat(held).isTrue();
+    }
+
+    @Test
     default void renewingOwnLeaseKeepsTokenAndExtendsExpiry() {
         // given
         String name = unique("checks");
@@ -122,6 +136,27 @@ public interface LeaderLeaseContract {
         LeaseGrant ownerRenewal = owner.acquireOrRenew(name).orElseThrow();
         assertThat(otherAcquire).isEmpty();
         assertThat(ownerRenewal.fencingToken()).isEqualTo(first.fencingToken());
+    }
+
+    @Test
+    default void holdsIsFalseAfterAnotherInstanceTookTheLease() {
+        // given
+        String name = unique("checks");
+        LeaderLease owner = lease("holder-a", TTL);
+        LeaseGrant first = owner.acquireOrRenew(name).orElseThrow();
+        boolean heldBeforeTakeover = owner.holds(name, first.fencingToken());
+
+        // when
+        jdbc().sql("UPDATE leader_lock SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1' SECOND WHERE name = :name")
+                .param("name", name)
+                .update();
+        LeaseGrant second = lease("holder-b", TTL).acquireOrRenew(name).orElseThrow();
+        boolean heldAfterTakeover = owner.holds(name, first.fencingToken());
+
+        // then
+        assertThat(heldBeforeTakeover).isTrue();
+        assertThat(second.fencingToken()).isEqualTo(first.fencingToken() + 1);
+        assertThat(heldAfterTakeover).isFalse();
     }
 
     @Test

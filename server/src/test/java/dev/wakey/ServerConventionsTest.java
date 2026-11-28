@@ -27,8 +27,8 @@ import java.util.Set;
 class ServerConventionsTest {
 
     /** The ports ADR 0005 allows with a single production implementation. */
-    private static final Set<String> PORTS =
-            Set.of("dev.wakey.leadership.LeaderLease", "dev.wakey.messaging.MessageQueue");
+    private static final Set<String> PORTS = Set.of(
+            "dev.wakey.leadership.LeaderLease", "dev.wakey.messaging.MessageQueue", "dev.wakey.checks.CheckExecutor");
 
     /** The modules that may use JdbcClient: hand-written SQL with locks and measurement results (ADR 0005). */
     private static final String[] JDBC_CLIENT_PACKAGES = {

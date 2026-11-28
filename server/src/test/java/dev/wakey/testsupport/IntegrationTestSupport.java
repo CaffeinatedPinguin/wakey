@@ -21,6 +21,10 @@ public abstract class IntegrationTestSupport {
         return jdbc;
     }
 
+    public ApplicationContext applicationContext() {
+        return applicationContext;
+    }
+
     public <T> T bean(Class<T> type) {
         return applicationContext.getBean(type);
     }
