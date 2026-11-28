@@ -3,6 +3,7 @@ package dev.wakey.checks.internal;
 import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.ErrorCategory;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -26,17 +27,25 @@ public record CheckResultEntity(
     static CheckResultEntity from(UUID checkId, CheckResult result) {
         @Nullable String providedLocation = result.locationId();
         String locationId = providedLocation == null ? CheckResult.SERVER_LOCATION : providedLocation;
+        Instant checkedAt = result.checkedAt();
+        UUID id = resultId(checkId, locationId, checkedAt);
         return new CheckResultEntity(
-                UUID.randomUUID(),
+                id,
                 checkId,
                 locationId,
-                result.checkedAt(),
+                checkedAt,
                 result.state(),
                 result.errorCategory(),
                 result.httpStatus(),
                 result.durationMs(),
                 result.protocolVersion(),
                 result.phases());
+    }
+
+    /** The same message always gets the same id, so the primary key rejects a redelivery. */
+    private static UUID resultId(UUID checkId, String locationId, Instant checkedAt) {
+        String key = checkId + "|" + locationId + "|" + checkedAt;
+        return UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8));
     }
 
     CheckResult toResult() {

@@ -8,6 +8,8 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -34,16 +36,41 @@ class CheckResultConsumer {
         List<QueuedMessage> messages = queue.poll(CONSUMER, CheckResultMessage.TOPIC, BATCH_SIZE);
         int stored = 0;
         for (QueuedMessage message : messages) {
-            CheckResultMessage decoded = decode(message);
-            if (decoded != null && results.recordFromMessage(decoded)) {
-                stored++;
-            }
+            stored += process(message);
         }
         if (!messages.isEmpty()) {
             QueuedMessage last = messages.getLast();
             queue.ack(CONSUMER, CheckResultMessage.TOPIC, last.cursor());
         }
-        log.debug("Consumed {} of {} check result messages", stored, messages.size());
+        if (stored > 0) {
+            log.debug("Consumed {} of {} check result messages", stored, messages.size());
+        }
+        return stored;
+    }
+
+    private int process(QueuedMessage message) {
+        CheckResultMessage decoded = decode(message);
+        int stored = 0;
+        if (decoded != null && decoded.version() != CheckResultMessage.VERSION) {
+            log.error(
+                    "Skipping a check result message with unknown version {} at cursor {}",
+                    decoded.version(),
+                    message.cursor());
+        } else if (decoded != null) {
+            stored = store(decoded, message);
+        }
+        return stored;
+    }
+
+    private int store(CheckResultMessage decoded, QueuedMessage message) {
+        int stored = 0;
+        try {
+            stored = results.recordFromMessage(decoded) ? 1 : 0;
+        } catch (DuplicateKeyException exception) {
+            log.debug("Skipping a duplicate check result at cursor {}", message.cursor(), exception);
+        } catch (DataIntegrityViolationException exception) {
+            log.warn("Skipping an unprocessable check result at cursor {}", message.cursor(), exception);
+        }
         return stored;
     }
 

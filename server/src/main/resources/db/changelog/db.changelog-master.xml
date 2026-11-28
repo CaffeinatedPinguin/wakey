@@ -16,5 +16,6 @@
   <include file="changes/0009-space-plan.xml" relativeToChangelogFile="true"/>
   <include file="changes/0010-check-result-index.xml" relativeToChangelogFile="true"/>
   <include file="changes/0011-check-state-interval.xml" relativeToChangelogFile="true"/>
+  <include file="changes/0013-check-configuration-review.xml" relativeToChangelogFile="true"/>
   <!-- SPRING_SESSION and SPRING_SESSION_ATTRIBUTES are created in changes/0003-spring-session.xml. -->
 </databaseChangeLog>

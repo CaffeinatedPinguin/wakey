@@ -1,7 +1,7 @@
 package dev.wakey.checks.internal;
 
 import dev.wakey.checks.ErrorCategory;
-import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -15,9 +15,7 @@ public interface CheckResultRepository extends ListCrudRepository<CheckResultEnt
 
     List<CheckResultEntity> findByCheckIdOrderByCheckedAtDescIdDesc(UUID checkId, Limit limit);
 
-    boolean existsByCheckIdAndCheckedAt(UUID checkId, Instant checkedAt);
-
     boolean existsByCheckIdAndErrorCategoryIsNull(UUID checkId);
 
-    boolean existsByCheckIdAndErrorCategory(UUID checkId, ErrorCategory errorCategory);
+    boolean existsByCheckIdAndErrorCategoryIn(UUID checkId, Collection<ErrorCategory> errorCategories);
 }

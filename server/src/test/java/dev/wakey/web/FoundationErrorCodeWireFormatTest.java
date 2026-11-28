@@ -26,7 +26,6 @@ class FoundationErrorCodeWireFormatTest {
         assertCode(CheckError.INVALID_RUNBOOK_URL, "invalid_runbook_url", HttpStatus.BAD_REQUEST);
         assertCode(CheckError.INVALID_GROUP_NAME, "invalid_group_name", HttpStatus.BAD_REQUEST);
         assertCode(CheckError.INVALID_DESCRIPTION, "invalid_description", HttpStatus.BAD_REQUEST);
-        assertCode(CheckError.LOCATION_ERROR_CANNOT_BE_DOWN, "location_error_cannot_be_down", HttpStatus.BAD_REQUEST);
         assertCode(SettingError.OUT_OF_PLAN, "out_of_plan", HttpStatus.BAD_REQUEST);
         assertCode(SettingError.UNKNOWN_PLAN, "unknown_plan", HttpStatus.BAD_REQUEST);
         assertCode(SettingError.INVALID_KEY, "invalid_key", HttpStatus.BAD_REQUEST);

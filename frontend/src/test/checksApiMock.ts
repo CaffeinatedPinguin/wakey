@@ -49,6 +49,7 @@ const CHECK_DEFAULTS: CheckResponse = {
   paused: false,
   tags: ['produkcja'],
   state: 'DOWN',
+  needsConfigurationReview: false,
   version: 1,
   createdAt: '2026-11-20T10:00:00Z',
   updatedAt: '2026-11-25T10:00:00Z',

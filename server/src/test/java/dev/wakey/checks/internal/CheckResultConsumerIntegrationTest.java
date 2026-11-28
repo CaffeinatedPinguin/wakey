@@ -7,30 +7,38 @@ import dev.wakey.checks.CheckActor;
 import dev.wakey.checks.CheckDraft;
 import dev.wakey.checks.CheckOutcome;
 import dev.wakey.checks.CheckResult;
+import dev.wakey.checks.CheckResultMessage;
 import dev.wakey.checks.CheckResults;
 import dev.wakey.checks.CheckService;
 import dev.wakey.checks.CheckState;
-import dev.wakey.checks.CheckStatePolicy;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.ErrorCategory;
+import dev.wakey.checks.domain.CheckStatePolicy;
 import dev.wakey.leadership.LeaderLease;
 import dev.wakey.leadership.LeaderLoopRunner;
 import dev.wakey.leadership.LeadershipProperties;
 import dev.wakey.leadership.LeaseGrant;
+import dev.wakey.messaging.MessageQueue;
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.web.CurrentUser;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 class CheckResultConsumerIntegrationTest extends PostgresIntegrationTest {
 
@@ -98,6 +106,144 @@ class CheckResultConsumerIntegrationTest extends PostgresIntegrationTest {
         assertThat(resultCount(id)).isEqualTo(1L);
         assertThat(intervals).hasSize(1);
         assertThat(read.state()).isEqualTo(CheckState.UP);
+    }
+
+    @Test
+    void theSameMessageTwiceStoresOneResult() {
+        // given
+        Check check = createCheck("same-message");
+        CheckResult result =
+                new CheckResult("eu", instant("2026-01-01T00:00:00Z"), CheckState.UP, null, 200, 5, "HTTP/2", "{}");
+        publish(check.id(), result);
+        publish(check.id(), result);
+
+        // when
+        int stored = consumer.consumeBatch();
+
+        // then
+        assertThat(stored).isEqualTo(1);
+        long results = resultCount(check.id());
+        assertThat(results).isEqualTo(1L);
+    }
+
+    @Test
+    void twoLocationsWithTheSameTimeStoreTwoResults() {
+        // given
+        Check check = createCheck("two-locations");
+        Instant checkedAt = instant("2026-01-01T00:00:00Z");
+        CheckResult europe = new CheckResult("eu", checkedAt, CheckState.UP, null, 200, 5, "HTTP/2", "{}");
+        CheckResult america = new CheckResult("us", checkedAt, CheckState.UP, null, 200, 5, "HTTP/2", "{}");
+        publish(check.id(), europe);
+        publish(check.id(), america);
+
+        // when
+        int stored = consumer.consumeBatch();
+
+        // then
+        assertThat(stored).isEqualTo(2);
+        long results = resultCount(check.id());
+        assertThat(results).isEqualTo(2L);
+    }
+
+    @Test
+    void aResultOfADeletedCheckIsSkipped() {
+        // given
+        Check deleted = createCheck("deleted");
+        Check kept = createCheck("kept");
+        Instant checkedAt = instant("2026-01-01T00:00:00Z");
+        publish(deleted.id(), result(CheckState.UP, null, checkedAt));
+        checks.delete(spaceId, deleted.id(), ACTOR);
+        publish(kept.id(), result(CheckState.UP, null, checkedAt));
+
+        // when
+        int stored = consumer.consumeBatch();
+        int drained = consumer.consumeBatch();
+
+        // then
+        assertThat(stored).isEqualTo(1);
+        assertThat(drained).isZero();
+        long keptResults = resultCount(kept.id());
+        Check keptAfter = checks.get(spaceId, kept.id());
+        assertThat(keptResults).isEqualTo(1L);
+        assertThat(keptAfter.state()).isEqualTo(CheckState.UP);
+    }
+
+    @Test
+    void theResultMessageMatchesItsPinnedJson() throws Exception {
+        // given
+        ObjectMapper mapper = bean(ObjectMapper.class);
+        UUID checkId = UUID.fromString("11111111-1111-1111-1111-111111111111");
+        UUID resultSpaceId = UUID.fromString("22222222-2222-2222-2222-222222222222");
+        CheckResult result =
+                new CheckResult("eu", instant("2026-01-01T00:00:00Z"), CheckState.UP, null, 200, 5, "HTTP/2", "{}");
+        CheckResultMessage message = new CheckResultMessage(CheckResultMessage.VERSION, checkId, resultSpaceId, result);
+        String pinned = readPinnedMessage();
+
+        // when
+        String actual = mapper.writeValueAsString(message);
+
+        // then
+        assertThat(mapper.readTree(actual)).isEqualTo(mapper.readTree(pinned));
+    }
+
+    @Test
+    void anUnknownMessageVersionIsSkipped() {
+        // given
+        Check skipped = createCheck("unknown-version");
+        Check stored = createCheck("after-unknown-version");
+        CheckResult result = result(CheckState.UP, null, instant("2026-01-01T00:00:00Z"));
+        CheckResultMessage unknownVersion = new CheckResultMessage(2, skipped.id(), spaceId, result);
+        publishRaw(unknownVersion);
+        publish(stored.id(), result);
+
+        // when
+        int consumed = consumer.consumeBatch();
+        int drained = consumer.consumeBatch();
+
+        // then
+        assertThat(consumed).isEqualTo(1);
+        assertThat(drained).isZero();
+        long skippedResults = resultCount(skipped.id());
+        long storedResults = resultCount(stored.id());
+        assertThat(skippedResults).isZero();
+        assertThat(storedResults).isEqualTo(1L);
+    }
+
+    @Test
+    void everyErrorCategoryIsClassifiedOnce() {
+        // given
+        Set<ErrorCategory> successful = CheckStatePolicy.successfulCategories();
+        Set<ErrorCategory> unsuccessful = CheckStatePolicy.unsuccessfulCategories();
+
+        // when
+        for (ErrorCategory category : ErrorCategory.values()) {
+            boolean inSuccessful = successful.contains(category);
+            boolean inUnsuccessful = unsuccessful.contains(category);
+
+            // then
+            assertThat(inSuccessful ^ inUnsuccessful).as(category.name()).isTrue();
+            assertThat(CheckStatePolicy.isSuccessful(category))
+                    .as(category.name())
+                    .isEqualTo(inSuccessful);
+        }
+    }
+
+    private static String readPinnedMessage() throws IOException {
+        Class<CheckResultConsumerIntegrationTest> type = CheckResultConsumerIntegrationTest.class;
+        try (InputStream input = type.getResourceAsStream("/checks/check-result-message.json")) {
+            InputStream source = Objects.requireNonNull(input);
+            byte[] bytes = source.readAllBytes();
+            return new String(bytes, StandardCharsets.UTF_8);
+        }
+    }
+
+    private void publishRaw(CheckResultMessage message) {
+        TransactionTemplate template = new TransactionTemplate(bean(PlatformTransactionManager.class));
+        ObjectMapper mapper = bean(ObjectMapper.class);
+        MessageQueue queue = bean(MessageQueue.class);
+        String payload = mapper.writeValueAsString(message);
+        String key = CheckResultMessage.key(message.checkId());
+        template.executeWithoutResult(status -> queue.publish(CheckResultMessage.TOPIC, key, payload));
     }
 
     @Test

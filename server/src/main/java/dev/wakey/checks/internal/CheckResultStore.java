@@ -3,12 +3,17 @@ package dev.wakey.checks.internal;
 import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.ErrorCategory;
+import dev.wakey.checks.domain.CheckStatePolicy;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jdbc.core.JdbcAggregateOperations;
 import org.springframework.stereotype.Component;
@@ -31,14 +36,19 @@ public class CheckResultStore {
      * Appends one result and copies the state of the newest result (by {@code checked_at} and
      * {@code id}) to the check row. The check row is locked first, so results that arrive from
      * several locations at the same time are written one after another and an older result can
-     * never overwrite the state of a newer one.
+     * never overwrite the state of a newer one. A missing check returns false, because a result of
+     * a check deleted after publication must not block the consumer.
      */
-    public void record(UUID checkId, CheckResult result) {
-        CheckEntity check = checks.findForUpdateById(checkId).orElseThrow();
+    public boolean record(UUID checkId, CheckResult result, boolean needsConfigurationReview) {
+        @Nullable CheckEntity check = checks.findForUpdateById(checkId).orElse(null);
+        if (check == null) {
+            return false;
+        }
         CheckResultEntity entity = CheckResultEntity.from(checkId, result);
         aggregates.insert(entity);
         CheckResultEntity newest = newest(checkId);
-        updateState(check, newest);
+        updateState(check, newest, needsConfigurationReview);
+        return true;
     }
 
     public Optional<CheckResult> latest(UUID checkId) {
@@ -54,24 +64,36 @@ public class CheckResultStore {
         return rows.stream().map(CheckResultEntity::toResult).toList();
     }
 
-    public boolean hasResult(UUID checkId, Instant checkedAt) {
-        return results.existsByCheckIdAndCheckedAt(checkId, checkedAt);
-    }
-
     /**
-     * A result is successful when the measurement itself worked; a location or authentication
-     * failure does not prove that the target answered.
+     * A result is successful when the measurement itself worked; the policy names the categories
+     * that prove it, while a result without an error category always proves it.
      */
     public boolean hasSuccessfulResult(UUID checkId) {
+        Set<ErrorCategory> successfulCategories = CheckStatePolicy.successfulCategories();
         return results.existsByCheckIdAndErrorCategoryIsNull(checkId)
-                || results.existsByCheckIdAndErrorCategory(checkId, ErrorCategory.TARGET_DOWN);
+                || results.existsByCheckIdAndErrorCategoryIn(checkId, successfulCategories);
+    }
+
+    /** The checks among the given ids that have no successful result yet. */
+    public Set<UUID> needsConfigurationReview(Collection<UUID> checkIds) {
+        if (checkIds.isEmpty()) {
+            return Set.of();
+        }
+        List<CheckStateEntity> rows = aggregates.findAllById(checkIds, CheckStateEntity.class);
+        Set<UUID> needsReview = new HashSet<>();
+        for (CheckStateEntity row : rows) {
+            if (row.needsConfigurationReview()) {
+                needsReview.add(row.id());
+            }
+        }
+        return Set.copyOf(needsReview);
     }
 
     private CheckResultEntity newest(UUID checkId) {
         return results.findFirstByCheckIdOrderByCheckedAtDescIdDesc(checkId).orElseThrow();
     }
 
-    private void updateState(CheckEntity check, CheckResultEntity newest) {
+    private void updateState(CheckEntity check, CheckResultEntity newest, boolean needsConfigurationReview) {
         CheckState next = newest.state();
         Instant at = newest.checkedAt();
         Optional<CheckStateIntervalEntity> open =
@@ -81,7 +103,7 @@ public class CheckResultStore {
             CheckStateIntervalEntity interval = CheckStateIntervalEntity.open(check.id(), check.spaceId(), next, at);
             aggregates.insert(interval);
         }
-        aggregates.update(new CheckStateEntity(check.id(), next));
+        aggregates.update(new CheckStateEntity(check.id(), next, needsConfigurationReview));
         if (check.lastState() != next) {
             log.info(
                     "Check {} in space {} changed state {} -> {}",

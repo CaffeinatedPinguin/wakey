@@ -24,6 +24,7 @@ import dev.wakey.checks.CheckState;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.ErrorCategory;
 import dev.wakey.checks.PausedReason;
+import dev.wakey.checks.internal.CheckResultConsumerFixture;
 import dev.wakey.spaces.PutResult;
 import dev.wakey.spaces.Space;
 import dev.wakey.spaces.SpaceMember;
@@ -50,6 +51,8 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -98,6 +101,33 @@ class ChecksControllerIntegrationTest extends SecurityIntegrationTest {
         assertThat(text(readBody, "id")).isEqualTo(id);
         assertThat(text(readBody, "state")).isEqualTo("UP");
         assertThat(text(lastResult, "state")).isEqualTo("UP");
+    }
+
+    @Test
+    void aCheckWithoutASuccessfulResultShowsTheConfigurationReviewInTheApi() throws Exception {
+        // given
+        String editor = uniqueSubject("editor");
+        String slug = uniqueSlug("review");
+        Space space = seedSpace(slug, editor, SpaceRole.EDITOR);
+        Check check = seedCheck(space, "review", CheckType.HTTP, "https://review.test");
+        CheckResult failure = new CheckResult(
+                null, CHECKED_AT, CheckState.UNKNOWN, ErrorCategory.LOCATION_NETWORK, null, 5, null, "{}");
+        recordResult(check, failure);
+
+        // when
+        String id = check.id().toString();
+        MvcResult details = getCheck(editor, slug, id);
+        JsonNode detailsBody = jsonOf(details);
+        MvcResult list = listChecks(editor, slug, "");
+        JsonNode listItem = jsonOf(list).path("items").path(0);
+        boolean detailsReview = detailsBody.path("needsConfigurationReview").asBoolean();
+        boolean listReview = listItem.path("needsConfigurationReview").asBoolean();
+
+        // then
+        assertThat(statusOf(details)).isEqualTo(200);
+        assertThat(text(detailsBody, "state")).isEqualTo(CheckState.UNKNOWN.name());
+        assertThat(detailsReview).isTrue();
+        assertThat(listReview).isTrue();
     }
 
     @Test
@@ -822,7 +852,14 @@ class ChecksControllerIntegrationTest extends SecurityIntegrationTest {
     private void recordResult(Check check, CheckState state) {
         @Nullable ErrorCategory category = state == CheckState.DOWN ? ErrorCategory.TARGET_DOWN : null;
         CheckResult result = new CheckResult(null, CHECKED_AT, state, category, 200, 5, "HTTP/2", "{}");
-        bean(CheckResults.class).record(check.id(), result);
+        recordResult(check, result);
+    }
+
+    private void recordResult(Check check, CheckResult result) {
+        CheckResults results = bean(CheckResults.class);
+        TransactionTemplate template = new TransactionTemplate(bean(PlatformTransactionManager.class));
+        template.executeWithoutResult(status -> results.publish(check.id(), check.spaceId(), result));
+        CheckResultConsumerFixture.of(applicationContext()).consumeBatch();
     }
 
     private void assertForbidden(MvcResult result) throws Exception {
