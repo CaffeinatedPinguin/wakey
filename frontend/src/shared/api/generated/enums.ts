@@ -56,7 +56,6 @@ export const ErrorCode = {
   INVALID_TIMEOUT: 'invalid_timeout',
   INVALID_TOKEN: 'invalid_token',
   INVALID_VALUE: 'invalid_value',
-  LOCATION_ERROR_CANNOT_BE_DOWN: 'location_error_cannot_be_down',
   METHOD_NOT_ALLOWED: 'method_not_allowed',
   NOT_ACCEPTABLE: 'not_acceptable',
   NOT_FOUND: 'not_found',

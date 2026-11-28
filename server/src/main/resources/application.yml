@@ -44,6 +44,22 @@ wakey:
       interval: 60
       timeout: 10
       retries: 1
+  checks:
+    consumer:
+      # The result consumer runs only on the leader; the test profile switches both loops off.
+      enabled: true
+      # The number of queue messages one consumed batch may hold.
+      batch-size: 100
+    scheduler:
+      enabled: true
+      # The number of due checks selected in one cycle and run at the same time.
+      batch-size: 500
+      parallelism: 4
+      # How long a stopping check executor waits for its running checks.
+      task-termination-timeout: 5s
+    dns:
+      # Extra time on top of the check budget for the DNS query itself.
+      query-timeout-margin: 1s
   # postgres-only: idle_in_transaction_session_timeout and lock_timeout are PostgreSQL server settings.
   database:
     idle-in-transaction-timeout: 60s
@@ -51,11 +67,42 @@ wakey:
   leadership:
     holder-id: ${random.uuid}
     ttl: 30s
+    tick: 500ms
+  queue:
+    # Publishing above this wait logs a warning.
+    slow-publish-wait: 500ms
   security:
     admin-claim: groups
     admin-group: ""
     frontend-url: /
     session-max-age: 12h
+  egress:
+    # A self-hosted instance that monitors LAN targets may allow private and CGNAT ranges. The
+    # blocked ranges (cloud metadata, reserved, documentation, transition and discard space) are
+    # checked in every configuration.
+    allow-private-networks: false
+    blocked-ranges:
+      - 169.254.169.254/32
+      - 100.100.100.200/32
+      - fd00:ec2::254/128
+      - 0.0.0.0/8
+      - 192.0.0.0/24
+      - 192.0.2.0/24
+      - 198.18.0.0/15
+      - 198.51.100.0/24
+      - 203.0.113.0/24
+      - 240.0.0.0/4
+      - 2001::/32
+      - 2001:db8::/32
+      - 2002::/16
+      - 3fff::/20
+      - 100::/64
+    private-ranges:
+      - 10.0.0.0/8
+      - 172.16.0.0/12
+      - 192.168.0.0/16
+      - 100.64.0.0/10
+      - fc00::/7
 
 logging:
   pattern:

@@ -8,6 +8,7 @@ import {
 } from '../../../shared/api/generated/enums'
 import { settingSourceSchema } from '../../settings/api/settings.schemas'
 import {
+  checkSchema,
   checkStateSchema,
   checkTypeSchema,
   errorCategorySchema,
@@ -37,5 +38,38 @@ describe('closed sets of the client', () => {
     expectExactContractValues(pausedReasonSchema, Object.values(PausedReason))
     expectExactContractValues(errorCategorySchema, Object.values(ErrorCategory))
     expectExactContractValues(settingSourceSchema, Object.values(SettingSource))
+  })
+})
+
+describe('check schema', () => {
+  const baseCheck = {
+    id: 'c1',
+    name: 'API',
+    type: CheckType.HTTP,
+    target: 'https://example.test/health',
+    intervalSeconds: 60,
+    timeoutSeconds: 10,
+    retries: 1,
+    paused: false,
+    tags: [],
+    state: CheckState.UP,
+    needsConfigurationReview: false,
+    version: 1,
+    createdAt: '2026-11-20T10:00:00Z',
+    updatedAt: '2026-11-20T10:00:00Z',
+  }
+
+  it('the configuration review flag is required and boolean', () => {
+    // given a check as the server always sends it
+    // when the flag is missing or has another type
+    const withoutFlag: Record<string, unknown> = { ...baseCheck }
+    delete withoutFlag.needsConfigurationReview
+
+    // then only the complete, boolean check is accepted
+    expect(checkSchema.safeParse(baseCheck).success).toBe(true)
+    expect(checkSchema.safeParse(withoutFlag).success).toBe(false)
+    expect(checkSchema.safeParse({ ...baseCheck, needsConfigurationReview: 'yes' }).success).toBe(
+      false,
+    )
   })
 })

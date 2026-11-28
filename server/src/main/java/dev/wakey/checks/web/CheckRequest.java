@@ -1,12 +1,10 @@
 package dev.wakey.checks.web;
 
-import dev.wakey.checks.CheckActor;
 import dev.wakey.checks.CheckDraft;
 import dev.wakey.checks.CheckFieldLimits;
 import dev.wakey.checks.CheckLimits;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.CheckUpdate;
-import dev.wakey.spaces.web.SpaceWriter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -58,10 +56,7 @@ public record CheckRequest(
         @Schema(description = "The optional description") @Nullable @Size(max = CheckFieldLimits.MAX_DESCRIPTION_LENGTH)
         String description,
 
-        @Schema(description = "The optional runbook address")
-        @Nullable
-        @Size(max = CheckFieldLimits.MAX_RUNBOOK_LENGTH)
-        @HttpUrl
+        @Schema(description = "The optional runbook address") @Nullable @Size(max = CheckFieldLimits.MAX_RUNBOOK_LENGTH)
         String runbookUrl,
 
         @Schema(description = "The optional tags") @NotNull @Size(max = CheckFieldLimits.MAX_TAGS)
@@ -75,11 +70,5 @@ public record CheckRequest(
 
     CheckUpdate toUpdate(UUID id, long expectedVersion) {
         return new CheckUpdate(id, toDraft(), expectedVersion);
-    }
-
-    /** The one place that turns the resolved writer of a write into the actor of the audit entry. */
-    static CheckActor actorOf(SpaceWriter writer) {
-        var user = writer.user();
-        return CheckActor.of(user.subject(), writer.viaToken());
     }
 }
