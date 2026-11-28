@@ -38,15 +38,17 @@ it('the filter bar shows facet counts and reports changes', () => {
   expect(screen.getByText('7')).toBeDefined()
   expect(screen.getByText('219')).toBeDefined()
 
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Nie działa' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Nie działa' }))
 
-  expect(result.viewProps.onFiltersChange).toHaveBeenCalledWith({
-    q: '',
-    state: ['DOWN'],
-    type: [],
-    tag: [],
-    group: [],
-  })
+  expect(result.viewProps.onFiltersChange).toHaveBeenCalledWith({ q: '', state: 'DOWN' })
+})
+
+it('the page checkbox is indeterminate when only some rows are selected', () => {
+  renderChecksList({ selection: { mode: 'page', ids: ['c1'] } })
+
+  const checkbox = screen.getByRole('checkbox', { name: 'Zaznacz stronę' })
+
+  expect(checkbox).toHaveProperty('indeterminate', true)
 })
 
 it('selecting the page shows a banner to select all results', () => {

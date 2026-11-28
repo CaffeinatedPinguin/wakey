@@ -1,29 +1,24 @@
 import { useNavigate } from '@tanstack/react-router'
 import type { ChecksSearch } from './api/checks.search'
-import { clearListFilters, withListFilters } from './api/checks.search'
-import type { ListFilters } from './list/types'
 
 export interface ChecksNavigation {
-  onFiltersChange: (filters: ListFilters) => void
+  onFiltersChange: (filters: ChecksSearch) => void
   onClearFilters: () => void
 }
 
-export function useChecksNavigation(space: string, search: ChecksSearch): ChecksNavigation {
+export function useChecksNavigation(): ChecksNavigation {
   const navigate = useNavigate()
 
   function go(next: ChecksSearch): void {
-    // Replace the list filters instead of merging, so removing a filter (or
-    // clearing them all) also removes it from the URL and the API query.
-    const target = { ...next, space }
-    void navigate({ to: '/checks', search: target })
+    // The panel middleware keeps the space, so the list filters are the only
+    // thing this navigation changes.
+    void navigate({ to: '/checks', search: next })
   }
 
   return {
-    onFiltersChange: (filters) => {
-      go(withListFilters(search, filters))
-    },
+    onFiltersChange: go,
     onClearFilters: () => {
-      go(clearListFilters())
+      go({})
     },
   }
 }

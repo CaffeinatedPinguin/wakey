@@ -11,11 +11,11 @@ import { ChecksTable } from './ChecksTable'
 import type { ChecksTableProps } from './ChecksTable'
 import { EmptyState, ErrorState, LoadingState, NoResultsState, ResultsFooter } from './ListStates'
 import { SelectionMode } from './types'
-import type { CheckRowData, FilterFacet, ListFilters, SelectionState } from './types'
+import type { CheckRowData, ListFilters, SelectionState, StateFacets } from './types'
 
 export interface ChecksListData {
   rows: CheckRowData[]
-  facets: FilterFacet[]
+  facets: StateFacets
   filters: ListFilters
   selection: SelectionState
   totalCount: number

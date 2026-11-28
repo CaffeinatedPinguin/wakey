@@ -1,7 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { MockInstance } from 'vitest'
-import type { AppRouter } from '../../app/router'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Me } from '../../features/auth'
 import { ErrorCode } from '../../shared/api/generated/enums'
 import type { SpaceRole } from '../../shared/api/generated/enums'
@@ -192,19 +190,32 @@ describe('space resolution', () => {
 describe('default space', () => {
   it('the default space is put in the URL once', async () => {
     api.spaces = [alpha, beta]
-    let navigateSpy: MockInstance<AppRouter['navigate']> | undefined
-    const { router } = renderApp('/checks', {
-      beforeRender: (created) => {
-        navigateSpy = vi.spyOn(created, 'navigate')
-      },
-    })
+    const { router } = renderApp('/checks')
 
     await waitFor(() => {
       expect(router.state.location.search).toEqual({ space: 'alpha' })
     })
 
-    const replaceCalls = navigateSpy?.mock.calls.filter(([options]) => options.replace === true)
-    expect(replaceCalls).toHaveLength(1)
+    // The redirect replaces the entry instead of pushing a second one.
+    expect(router.history.length).toBe(1)
+  })
+})
+
+describe('space list requests', () => {
+  it('navigating within the panel with a space in the URL does not reload the space list', async () => {
+    api.spaces = [alpha, beta]
+    const { router } = renderApp('/checks?space=alpha')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Checki' })).toBeDefined()
+    await screen.findByText('Przestrzeń: Alpha')
+    const requestsBeforeNavigation = api.listRequests
+
+    const nav = screen.getByRole('navigation', { name: 'Nawigacja główna' })
+    fireEvent.click(within(nav).getByRole('link', { name: 'Ustawienia' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ustawienia' })).toBeDefined()
+    expect(router.state.location.search).toEqual({ space: 'alpha' })
+    expect(api.listRequests).toBe(requestsBeforeNavigation)
   })
 })
 

@@ -1,4 +1,10 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  infiniteQueryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import type {
   InfiniteData,
   UseInfiniteQueryResult,
@@ -16,13 +22,22 @@ export const spacesQueryKeys = {
   detail: (slug: string) => ['spaces', 'detail', slug] as const,
 }
 
+export const spacesListQueryOptions = infiniteQueryOptions({
+  queryKey: spacesQueryKeys.list,
+  queryFn: ({ pageParam, signal }) => fetchSpaces(pageParam, signal),
+  initialPageParam: undefined as string | undefined,
+  getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+  // The panel asks for the list before the first render; a failed request must
+  // stay visible with its retry action instead of being repeated on mount.
+  retryOnMount: false,
+})
+
+export function firstSpaceSlug(pages: InfiniteData<SpacesPage> | undefined): string | undefined {
+  return pages?.pages[0]?.items[0]?.slug
+}
+
 export function useSpaces(): UseInfiniteQueryResult<InfiniteData<SpacesPage>> {
-  return useInfiniteQuery({
-    queryKey: spacesQueryKeys.list,
-    queryFn: ({ pageParam, signal }) => fetchSpaces(pageParam, signal),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
-  })
+  return useInfiniteQuery(spacesListQueryOptions)
 }
 
 export function useSpace(slug: string | undefined): UseQueryResult<SpaceDetail> {

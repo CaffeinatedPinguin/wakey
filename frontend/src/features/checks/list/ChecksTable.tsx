@@ -6,6 +6,7 @@ import { StatusBadge } from '../../../shared/ui'
 import { monoStyle } from './listStyles'
 import { RowMenu } from './RowMenu'
 import { isRowSelected, pageSelection, rowSelection } from './selection'
+import { SelectionMode } from './types'
 import type { CheckRowData, SelectionState } from './types'
 
 export interface ChecksTableProps {
@@ -97,8 +98,23 @@ interface TableHeadProps {
   onSelectionChange: (selection: SelectionState) => void
 }
 
+function headerSelection(
+  rows: CheckRowData[],
+  selection: SelectionState,
+): { checked: boolean; indeterminate: boolean } {
+  if (selection.mode === SelectionMode.ALL) {
+    return { checked: true, indeterminate: false }
+  }
+  const selected = rows.filter((row) => selection.ids.includes(row.id)).length
+  return {
+    checked: rows.length > 0 && selected === rows.length,
+    indeterminate: selected > 0 && selected < rows.length,
+  }
+}
+
 function TableHead({ rows, selection, onSelectionChange }: TableHeadProps): ReactElement {
   const { t } = useTranslation()
+  const header = headerSelection(rows, selection)
 
   return (
     <Table.Thead>
@@ -106,7 +122,8 @@ function TableHead({ rows, selection, onSelectionChange }: TableHeadProps): Reac
         <Table.Th>
           <Checkbox
             aria-label={t('checks.list.columns.selectPage')}
-            checked={selection.mode !== 'none'}
+            checked={header.checked}
+            indeterminate={header.indeterminate}
             onChange={(event) => {
               onSelectionChange(pageSelection(rows, event.currentTarget.checked))
             }}

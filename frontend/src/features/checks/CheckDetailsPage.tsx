@@ -26,7 +26,7 @@ function CheckDetailsContent({ space, checkId }: CheckDetailsContentProps): Reac
       {
         onSuccess: () => {
           if (action === BulkCheckAction.DELETE) {
-            void navigate({ to: '/checks', search: (previous) => ({ ...previous, space }) })
+            void navigate({ to: '/checks', search: (previous) => previous })
           }
         },
       },

@@ -6,8 +6,7 @@ import type {
   ChecksListData,
   ChecksListViewProps,
 } from '../features/checks/list/ChecksListView'
-import { FacetKey } from '../features/checks/list/types'
-import type { CheckRowData, FilterFacet, ListFilters } from '../features/checks/list/types'
+import type { CheckRowData, ListFilters, StateFacets } from '../features/checks/list/types'
 import { CheckState } from '../shared/api/generated/enums'
 import { renderWithProviders } from './providers'
 
@@ -35,22 +34,13 @@ export const testRows: CheckRowData[] = [
   },
 ]
 
-export const testFacets: FilterFacet[] = [
-  {
-    key: FacetKey.STATE,
-    options: [
-      { value: CheckState.DOWN, label: 'Nie działa', count: 7 },
-      { value: CheckState.UP, label: 'Działa', count: 219 },
-    ],
-  },
+export const testFacets: StateFacets = [
+  { value: CheckState.DOWN, label: 'Nie działa', count: 7 },
+  { value: CheckState.UP, label: 'Działa', count: 219 },
 ]
 
 export const testFilters: ListFilters = {
   q: '',
-  state: [],
-  type: [],
-  tag: [],
-  group: [],
 }
 
 type ChecksListTestProps = ChecksListData & ChecksListActions

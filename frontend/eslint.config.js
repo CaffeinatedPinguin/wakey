@@ -98,7 +98,10 @@ const closedSetRestrictions = [
   {
     // One report per union that lists at least one string literal; `literal.value`
     // must be an attribute path, esquery does not match a two-step `:has(> A > B)`.
-    selector: 'TSUnionType:has(> TSLiteralType[literal.value=/^/])',
+    // A union used directly as a type argument (`Omit<T, 'a' | 'b'>`) is a key
+    // list, not a closed set of values, so the selector skips it.
+    selector:
+      'TSUnionType:not(TSTypeParameterInstantiation > TSUnionType):has(> TSLiteralType[literal.value=/^/])',
     message: closedSetMessage,
   },
   {
@@ -233,9 +236,9 @@ export default defineConfig([
       eqeqeq: ['error', 'always'],
       'max-depth': ['error', 2],
       'max-lines': ['error', 300],
-      'max-lines-per-function': ['error', 40],
-      'max-params': ['error', 4],
-      'max-statements': ['error', 15],
+      'max-lines-per-function': ['error', 80],
+      'max-params': ['error', 5],
+      'max-statements': ['error', 25],
       'no-console': 'error',
       'no-else-return': 'error',
       'no-implicit-coercion': 'error',

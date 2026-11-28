@@ -1,16 +1,16 @@
-import { Button, Checkbox, Drawer, Group, Stack, Text, TextInput } from '@mantine/core'
+import { Button, Drawer, Group, Radio, Stack, Text, TextInput } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
 import { IconFilter } from '@tabler/icons-react'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useIsMobile } from '../../../shared/ui'
 import { sheetStyles, touchStyle } from '../../../shared/theme/mantine/styles'
-import { isFacetChosen, withFacetChoice } from './filterUtils'
-import type { FacetOption, FilterFacet, ListFilters } from './types'
+import { checkStateSchema } from '../api/checks.schemas'
+import type { ListFilters, StateFacets } from './types'
 
 interface FilterControlsProps {
   filters: ListFilters
-  facets: FilterFacet[]
+  facets: StateFacets
   onFiltersChange: (filters: ListFilters) => void
 }
 
@@ -18,76 +18,49 @@ interface ChecksFilterBarProps extends FilterControlsProps {
   totalCount: number
 }
 
-interface FacetGroupProps {
-  facet: FilterFacet
-  filters: ListFilters
-  onFiltersChange: (filters: ListFilters) => void
+function withoutState(filters: ListFilters): ListFilters {
+  const next = { ...filters }
+  delete next.state
+  return next
 }
 
-interface FacetOptionRowProps {
-  facet: FilterFacet
-  option: FacetOption
-  filters: ListFilters
-  onFiltersChange: (filters: ListFilters) => void
-}
-
-function FacetOptionRow(props: FacetOptionRowProps): ReactElement {
-  const { filters, facet, option, onFiltersChange } = props
-
-  return (
-    <Group justify="space-between" wrap="nowrap">
-      <Checkbox
-        label={option.label}
-        checked={isFacetChosen(filters, facet, option.value)}
-        onChange={() => {
-          onFiltersChange(withFacetChoice(filters, facet, option.value))
-        }}
-      />
-      <Text size="xs" c="dimmed">
-        {option.count}
-      </Text>
-    </Group>
-  )
-}
-
-interface FacetOptionsProps<Value extends string> {
-  facet: FilterFacet
-  options: FacetOption<Value>[]
-  filters: ListFilters
-  onFiltersChange: (filters: ListFilters) => void
-}
-
-function FacetOptions<Value extends string>(props: FacetOptionsProps<Value>): ReactElement {
-  const { facet, options, filters, onFiltersChange } = props
-  return (
-    <>
-      {options.map((option) => (
-        <FacetOptionRow
-          key={option.value}
-          facet={facet}
-          option={option}
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-        />
-      ))}
-    </>
-  )
-}
-
-function FacetGroup({ facet, filters, onFiltersChange }: FacetGroupProps): ReactElement {
+// The server accepts one state, so the facet is a radio group: a second choice
+// replaces the first and clicking the selected option again clears the filter.
+function FacetGroup({ filters, facets, onFiltersChange }: FilterControlsProps): ReactElement {
   const { t } = useTranslation()
 
   return (
     <Stack gap="xs">
       <Text size="xs" fw={600} tt="uppercase" c="dimmed">
-        {t(`checks.list.facets.${facet.key}`)}
+        {t('checks.list.facets.state')}
       </Text>
-      <FacetOptions
-        facet={facet}
-        options={facet.options}
-        filters={filters}
-        onFiltersChange={onFiltersChange}
-      />
+      <Radio.Group
+        value={filters.state ?? ''}
+        onChange={(value) => {
+          const parsed = checkStateSchema.safeParse(value)
+          const next = parsed.success ? { ...filters, state: parsed.data } : withoutState(filters)
+          onFiltersChange(next)
+        }}
+      >
+        <Stack gap="xs">
+          {facets.map((option) => (
+            <Group key={option.value} justify="space-between" wrap="nowrap">
+              <Radio
+                value={option.value}
+                label={option.label}
+                onClick={() => {
+                  if (filters.state === option.value) {
+                    onFiltersChange(withoutState(filters))
+                  }
+                }}
+              />
+              <Text size="xs" c="dimmed">
+                {option.count}
+              </Text>
+            </Group>
+          ))}
+        </Stack>
+      </Radio.Group>
     </Stack>
   )
 }
@@ -100,19 +73,14 @@ function FilterControls({ filters, facets, onFiltersChange }: FilterControlsProp
       <TextInput
         label={t('checks.list.filters.search')}
         placeholder={t('checks.list.filters.searchPlaceholder')}
-        value={filters.q}
+        value={filters.q ?? ''}
         onChange={(event) => {
           onFiltersChange({ ...filters, q: event.currentTarget.value })
         }}
       />
-      {facets.map((facet) => (
-        <FacetGroup
-          key={facet.key}
-          facet={facet}
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-        />
-      ))}
+      {facets.length === 0 ? null : (
+        <FacetGroup filters={filters} facets={facets} onFiltersChange={onFiltersChange} />
+      )}
     </Stack>
   )
 }

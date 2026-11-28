@@ -4,7 +4,7 @@ import { Outlet } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMe } from '../../features/auth'
-import { SpaceNotFoundView, useCurrentSpace, useDefaultSpaceRedirect } from '../../features/spaces'
+import { SpaceNotFoundView, useCurrentSpace } from '../../features/spaces'
 import { MOBILE_BREAKPOINT, useIsMobile } from '../../shared/ui'
 import { MobilePanelNav } from './MobilePanelNav'
 import { PanelHeader } from './PanelHeader'
@@ -29,7 +29,6 @@ export function PanelShell(): ReactElement {
   const { data: me } = useMe()
   const isMobile = useIsMobile()
   const { isUnknown } = useCurrentSpace()
-  useDefaultSpaceRedirect()
   const content = isUnknown ? <SpaceNotFoundView /> : <Outlet />
 
   return (

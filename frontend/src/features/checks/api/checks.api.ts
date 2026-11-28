@@ -2,7 +2,6 @@ import { contract } from '../../../shared/api/generated/contract'
 import { serverClient } from '../../../shared/api/instances'
 import { operationPath } from '../../../shared/api/operationPath'
 import { PausedReason } from '../../../shared/api/generated/enums'
-import type { CheckState, CheckType } from '../../../shared/api/generated/enums'
 import type { BulkChecksRequest, ListChecksQuery } from '../../../shared/api/generated/types'
 import {
   bulkChecksResponseSchema,
@@ -14,31 +13,14 @@ import type { BulkChecksResult, CheckPage, CheckRecord, StateCounts } from './ch
 
 const CHECK_PAGE_LIMIT = 50
 
-export interface CheckApiFilters {
-  q?: string
-  state?: CheckState
-  type?: CheckType
-  tag?: string
-  group?: string
-  pausedReason?: PausedReason
-}
-
-function filterParams(filters: CheckApiFilters): ListChecksQuery {
-  return {
-    ...(filters.q === undefined ? {} : { q: filters.q }),
-    ...(filters.state === undefined ? {} : { state: filters.state }),
-    ...(filters.type === undefined ? {} : { type: filters.type }),
-    ...(filters.tag === undefined ? {} : { tag: filters.tag }),
-    ...(filters.group === undefined ? {} : { group: filters.group }),
-    ...(filters.pausedReason === undefined ? {} : { pausedReason: filters.pausedReason }),
-  }
-}
+// Paging is owned by the list query; every other contract parameter is a filter.
+export type CheckApiFilters = Omit<ListChecksQuery, 'limit' | 'cursor'>
 
 function listParams(cursor: string | undefined, filters: CheckApiFilters): ListChecksQuery {
   return {
     limit: CHECK_PAGE_LIMIT,
     ...(cursor === undefined ? {} : { cursor }),
-    ...filterParams(filters),
+    ...filters,
   }
 }
 
@@ -66,7 +48,7 @@ export async function fetchCheckCounts(
   const response = await serverClient.get<unknown>(
     operationPath(contract.countChecks.path, { slug }),
     {
-      params: filterParams(filters),
+      params: filters,
       signal,
     },
   )
