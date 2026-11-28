@@ -29,7 +29,7 @@ final class SpaceMembersResources {
     }
 
     ResponseEntity<SpaceMemberResponse> add(SpaceWriter writer, String slug, AddSpaceMemberRequest request) {
-        AddMemberResult result = members.addMember(writer.user(), slug, request.toMember(), writer.viaToken());
+        AddMemberResult result = members.addMember(writer.user(), slug, request.toMember(), writer.actor());
         SpaceMemberResponse response = SpaceMemberResponse.from(result.member());
         if (result.created()) {
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
@@ -39,10 +39,10 @@ final class SpaceMembersResources {
 
     void changeRole(SpaceWriter writer, String slug, SpaceMemberQuery member, ChangeSpaceMemberRoleRequest request) {
         SpaceMemberId memberId = member.toId();
-        members.changeRole(writer.user(), slug, request.toMember(memberId), writer.viaToken());
+        members.changeRole(writer.user(), slug, request.toMember(memberId), writer.actor());
     }
 
     void remove(SpaceWriter writer, String slug, SpaceMemberQuery member) {
-        members.removeMember(writer.user(), slug, member.toId(), writer.viaToken());
+        members.removeMember(writer.user(), slug, member.toId(), writer.actor());
     }
 }

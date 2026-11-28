@@ -35,26 +35,26 @@ final class SettingsController {
             SpaceWriter writer,
             @Valid @RequestBody SetSpaceSettingRequest request) {
         SettingValue value = new SettingValue(key, request.value());
-        resources.set(writer.user(), writer.space(), value, writer.viaToken());
+        resources.set(writer.space(), value, writer.actor());
         return ResponseEntity.noContent().build();
     }
 
     @ResetSpaceSettingsOperation
     ResponseEntity<Void> resetSpaceSettings(@PathVariable String slug, SpaceWriter writer) {
-        resources.resetAll(writer.user(), writer.space(), writer.viaToken());
+        resources.resetAll(writer.space(), writer.actor());
         return ResponseEntity.noContent().build();
     }
 
     @DeleteSpaceSettingOperation
     ResponseEntity<Void> deleteSpaceSetting(@PathVariable String slug, @PathVariable String key, SpaceWriter writer) {
-        resources.reset(writer.user(), writer.space(), key, writer.viaToken());
+        resources.reset(writer.space(), key, writer.actor());
         return ResponseEntity.noContent().build();
     }
 
     @PutSpacePlanOperation
     ResponseEntity<Void> putSpacePlan(
             @PathVariable String slug, SpaceWriter writer, @Valid @RequestBody PutSpacePlanRequest request) {
-        resources.assign(writer.user(), slug, request.plan(), writer.viaToken());
+        resources.assign(writer.user(), slug, request.plan(), writer.actor());
         return ResponseEntity.noContent().build();
     }
 }

@@ -1,16 +1,9 @@
 package dev.wakey.tokens.internal;
 
-import dev.wakey.audit.ActorKind;
-import dev.wakey.audit.AuditActor;
-import dev.wakey.audit.AuditChange;
-import dev.wakey.audit.AuditLog;
-import dev.wakey.tokens.TokenError;
 import dev.wakey.tokens.TokenOwner;
 import dev.wakey.tokens.TokenSummary;
-import dev.wakey.web.ApiException;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -32,32 +25,12 @@ public class TokenStore {
 
     private final JdbcAggregateTemplate aggregates;
 
-    private final AuditLog audit;
-
-    private final TokenProperties properties;
-
     public void insert(TokenEntity token) {
         aggregates.insert(token);
     }
 
     public Optional<TokenEntity> findByHash(String tokenHash) {
         return tokenRows.findByTokenHash(tokenHash);
-    }
-
-    /** Rejects one more token of the owner when the space reached the configured owner limit. */
-    public void requireCapacity(UUID spaceId, TokenOwner owner, Instant now) {
-        int maxPerOwner = properties.maxPerOwner();
-        long active = countActive(spaceId, owner, now);
-        if (active >= maxPerOwner) {
-            log.debug(
-                    "Space {} reached the token limit of {} for subject {} with {} active tokens",
-                    spaceId,
-                    maxPerOwner,
-                    owner.subject(),
-                    active);
-            Map<String, Object> params = Map.of("bound", maxPerOwner);
-            throw new ApiException(TokenError.TOKEN_LIMIT, params);
-        }
     }
 
     public long countActive(UUID spaceId, TokenOwner owner, Instant now) {
@@ -96,8 +69,8 @@ public class TokenStore {
     }
 
     /**
-     * Revokes every active token of one owner in one space; the member-removal listener uses it.
-     * The active rows are read with one query and then updated in place, so a token keeps its id,
+     * Revokes every active token of one owner in one space; the member-removal path calls it. The
+     * active rows are read with one query and then updated in place, so a token keeps its id,
      * version and dependent rows; the owner's token limit bounds the number of updates.
      */
     @Transactional
@@ -111,20 +84,7 @@ public class TokenStore {
             revokeNow(token, now);
         }
         log.info("Revoked {} tokens of user {} in space {}", active.size(), ownerSubject, spaceId);
-        recordRevokedAll(spaceId, ownerIssuer, ownerSubject, active.size());
         return active.size();
-    }
-
-    private void recordRevokedAll(UUID spaceId, String ownerIssuer, String ownerSubject, int revoked) {
-        if (revoked == 0) {
-            return;
-        }
-        Map<String, Object> details =
-                Map.<String, Object>of("issuer", ownerIssuer, "subject", ownerSubject, "revoked", revoked);
-        String objectId = spaceId.toString();
-        AuditActor actor = new AuditActor(null, ActorKind.SYSTEM);
-        AuditChange change = new AuditChange("token.revoke_all", "space_member", objectId, spaceId, actor, details);
-        audit.record(change);
     }
 
     private static Criteria ownerCriteria(UUID spaceId, TokenOwner owner) {

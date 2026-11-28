@@ -9,6 +9,7 @@ import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.web.CurrentUser;
 import java.util.List;
@@ -63,7 +64,8 @@ class AuditSubjectIntegrationTest extends SecurityIntegrationTest {
         SpaceService spaces = bean(SpaceService.class);
         spaces.put(ADMIN, slug, "Long subject", null);
         spaces.assignPlan(ADMIN, slug, "small");
-        bean(SpaceMembers.class).addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), false);
+        bean(SpaceMembers.class)
+                .addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
         UUID spaceId = spaces.view(ADMIN, slug).id();
         MockHttpServletRequestBuilder write = put(SPACES + "/" + slug + "/settings/check.interval")
                 .contentType(MediaType.APPLICATION_JSON)

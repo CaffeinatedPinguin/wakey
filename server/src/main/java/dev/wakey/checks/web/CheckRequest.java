@@ -79,7 +79,6 @@ public record CheckRequest(
 
     /** The one place that turns the resolved writer of a write into the actor of the audit entry. */
     static AuditActor actorOf(SpaceWriter writer) {
-        var user = writer.user();
-        return AuditActor.of(user.subject(), writer.viaToken());
+        return writer.actor();
     }
 }

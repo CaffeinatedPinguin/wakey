@@ -3,15 +3,14 @@ package dev.wakey.tokens;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
-import dev.wakey.audit.AuditLog;
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMemberId;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.spaces.SpaceView;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.PostgresIntegrationTest;
-import dev.wakey.tokens.internal.TokenProperties;
 import dev.wakey.tokens.internal.TokenRepository;
 import dev.wakey.tokens.internal.TokenStore;
 import dev.wakey.web.CurrentUser;
@@ -39,12 +38,12 @@ class MemberRemovalRollbackIntegrationTest extends PostgresIntegrationTest {
         String slug = uniqueSlug("rollback");
         String subject = uniqueSubject("removed");
         service.put(ADMIN, slug, "Rollback space", null);
-        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), false);
+        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
         CurrentUser member = new CurrentUser(ISSUER, subject, false);
 
         // when
-        Throwable failure =
-                catchThrowable(() -> members.removeMember(ADMIN, slug, new SpaceMemberId(ISSUER, subject), false));
+        Throwable failure = catchThrowable(
+                () -> members.removeMember(ADMIN, slug, new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN)));
         SpaceView view = service.view(member, slug);
 
         // then
@@ -65,23 +64,15 @@ class MemberRemovalRollbackIntegrationTest extends PostgresIntegrationTest {
 
         @Bean
         @Primary
-        TokenStore failingTokenStore(
-                TokenRepository tokenRows,
-                JdbcAggregateTemplate aggregates,
-                AuditLog audit,
-                TokenProperties properties) {
-            return new FailingTokenStore(tokenRows, aggregates, audit, properties);
+        TokenStore failingTokenStore(TokenRepository tokenRows, JdbcAggregateTemplate aggregates) {
+            return new FailingTokenStore(tokenRows, aggregates);
         }
     }
 
     static class FailingTokenStore extends TokenStore {
 
-        FailingTokenStore(
-                TokenRepository tokenRows,
-                JdbcAggregateTemplate aggregates,
-                AuditLog audit,
-                TokenProperties properties) {
-            super(tokenRows, aggregates, audit, properties);
+        FailingTokenStore(TokenRepository tokenRows, JdbcAggregateTemplate aggregates) {
+            super(tokenRows, aggregates);
         }
 
         @Override

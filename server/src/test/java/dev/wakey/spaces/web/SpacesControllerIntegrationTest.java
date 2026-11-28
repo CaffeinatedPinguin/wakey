@@ -15,6 +15,7 @@ import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
@@ -715,7 +716,7 @@ class SpacesControllerIntegrationTest extends SecurityIntegrationTest {
         SpaceService service = bean(SpaceService.class);
         CurrentUser admin = fixtureAdmin();
         PutResult created = service.put(admin, slug, name, null);
-        bean(SpaceMembers.class).addMember(admin, slug, new SpaceMember(ISSUER, member, role), false);
+        bean(SpaceMembers.class).addMember(admin, slug, new SpaceMember(ISSUER, member, role), AuditActors.user(admin));
         return created.space();
     }
 

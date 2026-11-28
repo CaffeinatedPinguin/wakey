@@ -1,18 +1,18 @@
 package dev.wakey.tokens;
 
-import dev.wakey.audit.AuditActor;
-import dev.wakey.audit.AuditChange;
-import dev.wakey.audit.AuditLog;
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.tokens.internal.SpaceAccess;
+import dev.wakey.tokens.internal.TokenAudit;
 import dev.wakey.tokens.internal.TokenEntity;
+import dev.wakey.tokens.internal.TokenProperties;
 import dev.wakey.tokens.internal.TokenSecrets;
 import dev.wakey.tokens.internal.TokenStore;
 import dev.wakey.tokens.internal.TokenValidation;
+import dev.wakey.web.ApiException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -22,9 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The module's public service. A token belongs to one space and one owner, and its effective scope
- * never exceeds the owner's current role in that space. Every failure is an
- * {@link dev.wakey.web.ApiException}; a caller that cannot see the space gets the spaces module's
- * not-found error.
+ * never exceeds the owner's current role in that space. Every failure is an {@link ApiException}; a
+ * caller that cannot see the space gets the spaces module's not-found error.
  */
 @Slf4j
 @Service
@@ -32,8 +31,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class ApiTokens {
 
     private static final int LAST_USED_REFRESH_SECONDS = 60;
-
-    private static final String OBJECT_TYPE = "api_token";
 
     private final TokenStore store;
 
@@ -43,7 +40,9 @@ public class ApiTokens {
 
     private final Clock clock;
 
-    private final AuditLog audit;
+    private final TokenAudit audit;
+
+    private final TokenProperties properties;
 
     /**
      * Creates a token and returns its secret once; only the SHA-256 hash is stored. The secret is
@@ -73,11 +72,7 @@ public class ApiTokens {
                 null,
                 null);
         store.insert(token);
-        Map<String, Object> details = Map.<String, Object>of("name", checkedName, "scope", scope.name());
-        String objectId = token.id().toString();
-        AuditActor actor = AuditActor.of(owner.subject(), false);
-        AuditChange change = new AuditChange("token.create", OBJECT_TYPE, objectId, space.id(), actor, details);
-        audit.record(change);
+        audit.created(token);
         TokenSummary summary = new TokenSummary(token.id(), checkedName, scope, now, options.expiresAt(), null, null);
         log.info(
                 "Created {} token {} for subject {} in space {} expiring at {}",
@@ -129,11 +124,21 @@ public class ApiTokens {
                     space.id());
             return;
         }
-        Map<String, Object> details = Map.of();
-        String objectId = tokenId.toString();
-        AuditActor actor = AuditActor.of(owner.subject(), false);
-        AuditChange change = new AuditChange("token.revoke", OBJECT_TYPE, objectId, space.id(), actor, details);
-        audit.record(change);
+        audit.revoked(tokenId, space.id(), owner.subject());
+    }
+
+    /**
+     * Revokes every active token of a member who left the space and records one aggregate audit
+     * entry; the member-removal listener calls it inside the removal transaction.
+     */
+    @Transactional
+    public void revokeAllOfRemovedMember(UUID spaceId, String ownerIssuer, String ownerSubject) {
+        Instant now = Instant.now(clock);
+        int revoked = store.revokeAll(spaceId, ownerIssuer, ownerSubject, now);
+        if (revoked == 0) {
+            return;
+        }
+        audit.revokedAll(spaceId, ownerIssuer, ownerSubject, revoked);
     }
 
     private Optional<TokenIdentity> authenticateStored(TokenEntity token, Instant now) {
@@ -171,7 +176,19 @@ public class ApiTokens {
 
     private void requireTokenLimit(UUID spaceId, TokenOwner owner, Instant now) {
         spaceService.lock(spaceId);
-        store.requireCapacity(spaceId, owner, now);
+        int maxPerOwner = properties.maxPerOwner();
+        long active = store.countActive(spaceId, owner, now);
+        if (active >= maxPerOwner) {
+            log.debug(
+                    "Space {} reached the token limit of {} for subject {} with {} active tokens",
+                    spaceId,
+                    maxPerOwner,
+                    owner.subject(),
+                    active);
+            var params = new LinkedHashMap<String, Object>();
+            params.put("bound", maxPerOwner);
+            throw new ApiException(TokenError.TOKEN_LIMIT, params);
+        }
     }
 
     private static boolean isExpired(TokenEntity token, Instant now) {

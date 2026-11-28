@@ -28,16 +28,17 @@ public class PlanAssignment {
     /**
      * Assigns a configured plan idempotently and records the change when the plan differs. The
      * writer checks the admin rule before the requested name is resolved, so a non-admin cannot
-     * probe plan names; an unknown plan rolls the transaction back.
+     * probe plan names; the plan is validated before the space is written, so an unknown plan
+     * changes nothing and leaves no assignment log.
      */
     @Transactional
-    public void assign(CurrentUser actor, String slug, String planName, boolean token) {
+    public void assign(CurrentUser actor, String slug, String planName, AuditActor auditActor) {
         SpaceView view = spaces.view(actor, slug);
         String oldPlan = plans.nameOrDefault(view.planName());
-        spaces.assignPlan(actor, slug, planName);
+        spaces.requireAdmin(actor);
         plans.plan(planName);
+        spaces.assignPlan(actor, slug, planName);
         if (!oldPlan.equals(planName)) {
-            AuditActor auditActor = AuditActor.of(actor.subject(), token);
             audit.planChanged(view, oldPlan, planName, auditActor);
             log.info(
                     "Assigned plan {} to space {} (was {}) by {} {}",

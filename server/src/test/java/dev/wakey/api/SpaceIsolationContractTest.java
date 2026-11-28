@@ -9,6 +9,7 @@ import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.ContractFile;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.tokens.ApiTokens;
@@ -204,7 +205,7 @@ class SpaceIsolationContractTest extends SecurityIntegrationTest {
 
     private void addMember(String slug, String subject, SpaceRole role) {
         SpaceMembers members = bean(SpaceMembers.class);
-        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, role), false);
+        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, role), AuditActors.user(ADMIN));
     }
 
     private CreatedToken createToken(String subject, String slug, TokenScope scope) {

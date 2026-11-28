@@ -29,6 +29,7 @@ import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.tokens.ApiTokens;
 import dev.wakey.tokens.CreatedToken;
@@ -803,7 +804,8 @@ class ChecksControllerIntegrationTest extends SecurityIntegrationTest {
     private Space seedSpace(String slug, String member, SpaceRole role) {
         SpaceService spaces = bean(SpaceService.class);
         PutResult put = spaces.put(FIXTURE_ADMIN, slug, "Checks", null);
-        bean(SpaceMembers.class).addMember(FIXTURE_ADMIN, slug, new SpaceMember(ISSUER, member, role), false);
+        bean(SpaceMembers.class)
+                .addMember(FIXTURE_ADMIN, slug, new SpaceMember(ISSUER, member, role), AuditActors.user(FIXTURE_ADMIN));
         return put.space();
     }
 

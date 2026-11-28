@@ -40,22 +40,19 @@ class SettingsResources {
         return new CursorPage<>(response, null);
     }
 
-    void set(CurrentUser actor, SpaceView view, SettingValue value, boolean token) {
-        AuditActor auditActor = AuditActor.of(actor.subject(), token);
-        settings.set(view.id(), value, auditActor);
+    void set(SpaceView view, SettingValue value, AuditActor actor) {
+        settings.set(view.id(), value, actor);
     }
 
-    void reset(CurrentUser actor, SpaceView view, String key, boolean token) {
-        AuditActor auditActor = AuditActor.of(actor.subject(), token);
-        settings.reset(view.id(), key, auditActor);
+    void reset(SpaceView view, String key, AuditActor actor) {
+        settings.reset(view.id(), key, actor);
     }
 
-    void resetAll(CurrentUser actor, SpaceView view, boolean token) {
-        AuditActor auditActor = AuditActor.of(actor.subject(), token);
-        settings.resetAll(view.id(), auditActor);
+    void resetAll(SpaceView view, AuditActor actor) {
+        settings.resetAll(view.id(), actor);
     }
 
-    void assign(CurrentUser actor, String slug, String requestedPlan, boolean token) {
-        assignments.assign(actor, slug, requestedPlan, token);
+    void assign(CurrentUser actor, String slug, String requestedPlan, AuditActor auditActor) {
+        assignments.assign(actor, slug, requestedPlan, auditActor);
     }
 }

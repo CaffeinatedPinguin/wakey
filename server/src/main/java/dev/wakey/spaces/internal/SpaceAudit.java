@@ -21,11 +21,6 @@ public class SpaceAudit {
 
     private final AuditLog auditLog;
 
-    /** The actor of one membership write, resolved from the caller's subject and its token provenance. */
-    public static AuditActor actor(String subject, boolean viaToken) {
-        return AuditActor.of(subject, viaToken);
-    }
-
     public void memberAdded(AuditActor actor, UUID spaceId, SpaceMember member) {
         Map<String, Object> details = memberDetails(member.issuer(), member.subject(), member.role());
         Target target = new Target("space_member.add", spaceId.toString(), spaceId);

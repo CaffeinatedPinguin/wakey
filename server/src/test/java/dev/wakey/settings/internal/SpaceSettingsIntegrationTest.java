@@ -35,6 +35,7 @@ import dev.wakey.web.CurrentUser;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -96,10 +97,24 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         runner.run(context -> {
             // then the missing values are rejected instead of starting with null and zero
             assertThat(context).hasFailed();
+            Throwable failure = Objects.requireNonNull(context.getStartupFailure());
+            assertThat(causeChain(failure))
+                    .anyMatch(text -> text.contains("wakey.defaults") || text.contains("BindValidationException"));
         });
 
         // then there is no fourth, built-in source
         assertThat(sources).doesNotContain("DEFAULT");
+    }
+
+    private static List<String> causeChain(Throwable failure) {
+        List<String> texts = new ArrayList<>();
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            Class<?> type = cause.getClass();
+            texts.add(type.getName());
+            String message = cause.getMessage();
+            texts.add(String.valueOf(message));
+        }
+        return texts;
     }
 
     @Test

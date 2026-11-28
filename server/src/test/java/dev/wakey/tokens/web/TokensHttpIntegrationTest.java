@@ -16,6 +16,7 @@ import dev.wakey.spaces.SpaceMemberId;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.tokens.ApiTokens;
 import dev.wakey.tokens.CreatedToken;
@@ -235,8 +236,13 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
 
         // when
         MvcResult beforeRemoval = performWithToken(get("/api/v1/me"), old);
-        members().removeMember(ADMIN, space.slug(), new SpaceMemberId(ISSUER, subject), false);
-        members().addMember(ADMIN, space.slug(), new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), false);
+        members().removeMember(ADMIN, space.slug(), new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN));
+        members()
+                .addMember(
+                        ADMIN,
+                        space.slug(),
+                        new SpaceMember(ISSUER, subject, SpaceRole.EDITOR),
+                        AuditActors.user(ADMIN));
         MvcResult afterReInvite = performWithToken(get("/api/v1/me"), old);
         CreatedToken fresh = createToken(subject, space.slug(), TokenScope.WRITE);
         MvcResult freshUse = performWithToken(get("/api/v1/me"), fresh);
@@ -398,7 +404,12 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
         String tokenIssuer = "https://token-owner.example.com";
         PutResult created = spaces().put(ADMIN, uniqueSlug("owner-issuer"), "Owner issuer", null);
         Space space = created.space();
-        members().addMember(ADMIN, space.slug(), new SpaceMember(tokenIssuer, subject, SpaceRole.EDITOR), false);
+        members()
+                .addMember(
+                        ADMIN,
+                        space.slug(),
+                        new SpaceMember(tokenIssuer, subject, SpaceRole.EDITOR),
+                        AuditActors.user(ADMIN));
         TokenOwner owner = new TokenOwner(tokenIssuer, subject);
         CreatedToken token =
                 bean(ApiTokens.class).create(owner, space.slug(), "owner", new TokenOptions(TokenScope.READ, null));
@@ -728,7 +739,12 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
 
         // when
         MvcResult before = performWithToken(post(WRITE_CALL), token);
-        members().changeRole(ADMIN, space.slug(), new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), false);
+        members()
+                .changeRole(
+                        ADMIN,
+                        space.slug(),
+                        new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
+                        AuditActors.user(ADMIN));
         MvcResult after = performWithToken(post(WRITE_CALL), token);
 
         // then
@@ -790,7 +806,7 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
         String slug = uniqueSlug(prefix);
         PutResult created = service.put(ADMIN, slug, "Space " + prefix, null);
         Space space = created.space();
-        members().addMember(ADMIN, space.slug(), new SpaceMember(ISSUER, subject, role), false);
+        members().addMember(ADMIN, space.slug(), new SpaceMember(ISSUER, subject, role), AuditActors.user(ADMIN));
         return space;
     }
 

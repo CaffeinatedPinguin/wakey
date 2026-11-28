@@ -7,6 +7,7 @@ import dev.wakey.web.CurrentUser;
 import dev.wakey.web.TokenSpaces;
 import java.security.Principal;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -54,10 +55,7 @@ final class SpaceActors implements HandlerMethodArgumentResolver {
             NativeWebRequest request,
             @Nullable WebDataBinderFactory binderFactory) {
         Class<?> type = parameter.getParameterType();
-        Function<NativeWebRequest, Object> resolver = resolvers.get(type);
-        if (resolver == null) {
-            throw new IllegalStateException("Unsupported space actor type " + type.getName());
-        }
+        Function<NativeWebRequest, Object> resolver = Objects.requireNonNull(resolvers.get(type));
         return resolver.apply(request);
     }
 
@@ -70,8 +68,9 @@ final class SpaceActors implements HandlerMethodArgumentResolver {
     private Object spaceWriter(NativeWebRequest request) {
         String slug = slug(request);
         CurrentUser user = spaceUser(request, slug);
-        boolean viaToken = TokenSpaces.of(authentication(request)).isPresent();
-        return new SpaceWriter(user, spaces.viewForWrite(user, slug), viaToken);
+        boolean token = TokenSpaces.of(authentication(request)).isPresent();
+        var view = spaces.viewForWrite(user, slug);
+        return SpaceWriter.of(user, view, token);
     }
 
     private Object spaceUpsert(NativeWebRequest request) {

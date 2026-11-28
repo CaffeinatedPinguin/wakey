@@ -18,6 +18,7 @@ import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.tokens.ApiTokens;
 import dev.wakey.tokens.CreatedToken;
@@ -435,7 +436,8 @@ class SpaceMembersControllerIntegrationTest extends SecurityIntegrationTest {
 
     private void addMemberToSpace(String slug, String issuer, String subject, SpaceRole role) {
         SpaceMembers members = bean(SpaceMembers.class);
-        members.addMember(fixtureAdmin(), slug, new SpaceMember(issuer, subject, role), false);
+        CurrentUser admin = fixtureAdmin();
+        members.addMember(admin, slug, new SpaceMember(issuer, subject, role), AuditActors.user(admin));
     }
 
     private Session createSession(String subject) {

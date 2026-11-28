@@ -159,16 +159,20 @@ public class SpaceService {
         return visible;
     }
 
+    /** Rejects a caller who is not an application Admin; a use case can check it before resolving input. */
+    public void requireAdmin(CurrentUser actor) {
+        actor.requireAdmin();
+    }
+
     /** Stores the plan of a space; the caller must be an application Admin. Repeating it changes nothing. */
     public void assignPlan(CurrentUser actor, @InvalidSlug String slug, String planName) {
         actor.requireAdmin();
         SpaceEntity space = requireSpace(slug);
-        if (!planName.equals(space.planName())) {
-            store.updatePlan(space, planName);
-            log.info("Assigned plan {} to space {} by {} (admin: {})", planName, slug, actor.subject(), actor.admin());
-        } else {
+        if (planName.equals(space.planName())) {
             log.debug("Space {} already uses plan {}; nothing to change", slug, planName);
+            return;
         }
+        store.updatePlan(space, planName);
     }
 
     private Optional<SpaceEntity> insert(String slug, String name) {
@@ -244,5 +248,9 @@ public class SpaceService {
 
     private static ApiException slugTaken() {
         return ApiException.withField(SpaceError.SLUG_TAKEN, "/slug");
+    }
+
+    static ApiException notFound() {
+        return new ApiException(CommonError.NOT_FOUND);
     }
 }
