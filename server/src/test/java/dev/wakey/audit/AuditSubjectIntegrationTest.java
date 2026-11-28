@@ -14,7 +14,13 @@ import dev.wakey.web.CurrentUser;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.event.AuthenticationSuccessEvent;
+import org.springframework.security.authentication.event.LogoutSuccessEvent;
+import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -27,6 +33,27 @@ class AuditSubjectIntegrationTest extends SecurityIntegrationTest {
     private static final CurrentUser ADMIN = new CurrentUser(ISSUER, "fixture-admin", true);
 
     private static final String SPACES = "/api/v1/spaces";
+
+    private static final String SESSION = "session";
+
+    @Autowired
+    private ApplicationEventPublisher events;
+
+    @Test
+    void aLoginWithTheLongestSubjectIsAudited() {
+        // given
+        String subject = "s".repeat(SpaceMember.SUBJECT_MAX_LENGTH);
+        Authentication authentication = new UsernamePasswordAuthenticationToken(subject, "n/a");
+
+        // when
+        events.publishEvent(new AuthenticationSuccessEvent(authentication));
+        events.publishEvent(new LogoutSuccessEvent(authentication));
+        List<AuditRecord> history = bean(AuditLog.class).history(null, SESSION, subject, new AuditPage(null, 10));
+
+        // then
+        assertThat(history).hasSize(2);
+        assertThat(history).extracting(AuditRecord::action).containsExactlyInAnyOrder("login", "logout");
+    }
 
     @Test
     void aLongSubjectIsAudited() throws Exception {

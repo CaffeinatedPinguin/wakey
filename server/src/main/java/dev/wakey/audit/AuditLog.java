@@ -25,8 +25,8 @@ public class AuditLog {
     private final Clock clock;
 
     /**
-     * Appends one successful API write as part of the caller's transaction. It is the single write
-     * path of the audit log: it serializes the details once and builds the entry.
+     * Appends one successful API write as part of the caller's transaction. This class owns the
+     * only JSON serialization of the audit details and builds the stored entry.
      *
      * @param change the write to append
      */
@@ -46,24 +46,24 @@ public class AuditLog {
     }
 
     /**
-     * Appends one entry as part of the caller's transaction, so the entry exists only when that
-     * transaction commits. It requires an active transaction.
+     * Appends one security event in its own transaction. Use it for events that are not part of a
+     * business write, such as a login or a rejected request. This class owns the only JSON
+     * serialization of the audit details and builds the stored entry.
      *
-     * @param entry the event to append
-     */
-    @Transactional(propagation = Propagation.MANDATORY)
-    public void record(AuditEntry entry) {
-        append(entry);
-    }
-
-    /**
-     * Appends one event in its own transaction. Use it for events that are not part of a business
-     * write, such as a login or a rejected request.
-     *
-     * @param entry the event to append
+     * @param event the event to append
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recordSecurityEvent(AuditEntry entry) {
+    public void recordSecurityEvent(AuditSecurityEvent event) {
+        String details = JSON.writeValueAsString(event.details());
+        AuditEntry entry = new AuditEntry(
+                event.action(),
+                event.objectType(),
+                event.objectId(),
+                event.outcome(),
+                event.source(),
+                event.actor(),
+                event.spaceId(),
+                details);
         append(entry);
     }
 

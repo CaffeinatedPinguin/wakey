@@ -1,20 +1,15 @@
 package dev.wakey.security;
 
-import dev.wakey.audit.ActorKind;
-import dev.wakey.audit.AuditActor;
-import dev.wakey.audit.AuditEntry;
-import dev.wakey.audit.AuditLog;
-import dev.wakey.audit.AuditOutcome;
-import dev.wakey.audit.AuditSource;
 import dev.wakey.web.ApiException;
+import dev.wakey.web.ApiRequestDenied;
 import dev.wakey.web.CommonError;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -33,15 +28,14 @@ final class ForbiddenRequestLog implements AccessDeniedHandler {
 
     private static final String INSUFFICIENT_SCOPE_CHALLENGE = "Bearer error=\"insufficient_scope\"";
 
-    private static final String REQUEST_OBJECT_TYPE = "request";
-
     private final HandlerExceptionResolver resolver;
 
-    private final AuditLog auditLog;
+    private final RequestAudit requestAudit;
 
-    ForbiddenRequestLog(@Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver, AuditLog auditLog) {
+    ForbiddenRequestLog(
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver, RequestAudit requestAudit) {
         this.resolver = resolver;
-        this.auditLog = auditLog;
+        this.requestAudit = requestAudit;
     }
 
     @Override
@@ -49,8 +43,9 @@ final class ForbiddenRequestLog implements AccessDeniedHandler {
         if (isInsufficientScope(request)) {
             rejectInsufficientScope(request, response);
         } else {
-            RejectReason reason = reasonFor(exception);
-            logRejected(reason.getWireName(), request);
+            String reason = reasonFor(exception).getWireName();
+            logRejected(reason, request);
+            requestAudit.denied(reason);
             render(request, response, exception);
         }
     }
@@ -63,6 +58,12 @@ final class ForbiddenRequestLog implements AccessDeniedHandler {
         }
         response.setHeader(HttpHeaders.WWW_AUTHENTICATE, INSUFFICIENT_SCOPE_CHALLENGE);
         render(request, response, new ApiException(CommonError.INSUFFICIENT_SCOPE));
+    }
+
+    /** Audits a domain 403 that the MVC advice reports instead of the security filter chain. */
+    @EventListener
+    void onApiRequestDenied(ApiRequestDenied denied) {
+        requestAudit.denied(denied.reason());
     }
 
     private void render(HttpServletRequest request, HttpServletResponse response, RuntimeException exception) {
@@ -83,25 +84,6 @@ final class ForbiddenRequestLog implements AccessDeniedHandler {
         String method = request.getMethod();
         String path = request.getRequestURI();
         log.warn("request rejected: reason={} method={} path={}", reason, method, path);
-        AuditEntry entry = new AuditEntry(
-                "access.denied",
-                REQUEST_OBJECT_TYPE,
-                reason,
-                AuditOutcome.DENIED,
-                AuditSource.API,
-                actor(),
-                null,
-                "{}");
-        auditLog.recordSecurityEvent(entry);
-    }
-
-    private static AuditActor actor() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || authentication instanceof AnonymousAuthenticationToken) {
-            return new AuditActor(null, ActorKind.SYSTEM);
-        }
-        boolean token = authentication instanceof ApiTokenAuthentication;
-        return AuditActor.of(authentication.getName(), token);
     }
 
     private static RejectReason reasonFor(AccessDeniedException exception) {

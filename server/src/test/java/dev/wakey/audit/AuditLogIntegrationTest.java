@@ -9,6 +9,7 @@ import java.lang.reflect.Modifier;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -31,10 +32,10 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
     void recordedEntryIsReadBackWithAllFields() {
         // given
         String objectId = uniqueObjectId();
-        AuditEntry entry = entry(objectId, "{\"name\":\"after\"}");
+        AuditChange change = change(objectId, Map.of("name", "after"));
 
         // when
-        record(entry);
+        record(change);
         List<AuditRecord> history = auditLog().history(SPACE_ID, OBJECT_TYPE, objectId, page(null, 10));
 
         // then
@@ -42,24 +43,24 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
         AuditRecord stored = history.get(0);
         assertThat(stored.id()).isNotNull();
         assertThat(stored.occurredAt()).isNotNull();
-        assertThat(stored.action()).isEqualTo(entry.action());
-        assertThat(stored.objectType()).isEqualTo(entry.objectType());
-        assertThat(stored.objectId()).isEqualTo(entry.objectId());
-        assertThat(stored.outcome()).isEqualTo(entry.outcome());
-        assertThat(stored.source()).isEqualTo(entry.source());
-        assertThat(stored.actor()).isEqualTo(entry.actor());
-        assertThat(stored.spaceId()).isEqualTo(entry.spaceId());
-        assertThat(stored.details()).isEqualTo(entry.details());
+        assertThat(stored.action()).isEqualTo(change.action());
+        assertThat(stored.objectType()).isEqualTo(change.objectType());
+        assertThat(stored.objectId()).isEqualTo(change.objectId());
+        assertThat(stored.outcome()).isEqualTo(AuditOutcome.SUCCESS);
+        assertThat(stored.source()).isEqualTo(AuditSource.API);
+        assertThat(stored.actor()).isEqualTo(change.actor());
+        assertThat(stored.spaceId()).isEqualTo(change.spaceId());
+        assertThat(stored.details()).isEqualTo("{\"name\":\"after\"}");
     }
 
     @Test
     void recordWithoutATransactionIsRejected() {
         // given
         String objectId = uniqueObjectId();
-        AuditEntry entry = entry(objectId, "{}");
+        AuditChange change = change(objectId, Map.of());
 
         // when
-        Throwable rejection = catchThrowable(() -> auditLog().record(entry));
+        Throwable rejection = catchThrowable(() -> auditLog().record(change));
         List<AuditRecord> history = auditLog().history(SPACE_ID, OBJECT_TYPE, objectId, page(null, 10));
 
         // then
@@ -70,11 +71,10 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
     @Test
     void recordingWithoutATransactionFails() {
         // given
-        String objectId = uniqueObjectId();
-        AuditEntry entry = entry(objectId, "{}");
+        AuditChange change = change(uniqueObjectId(), Map.of());
 
         // when
-        Throwable rejection = catchThrowable(() -> auditLog().record(entry));
+        Throwable rejection = catchThrowable(() -> auditLog().record(change));
 
         // then
         assertThat(rejection).isInstanceOf(IllegalTransactionStateException.class);
@@ -84,12 +84,12 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
     void rolledBackChangeLeavesNoEntry() {
         // given
         String objectId = uniqueObjectId();
-        AuditEntry entry = entry(objectId, "{}");
+        AuditChange change = change(objectId, Map.of());
         TransactionTemplate template = transactionTemplate();
 
         // when
         template.executeWithoutResult(status -> {
-            auditLog().record(entry);
+            auditLog().record(change);
             status.setRollbackOnly();
         });
         List<AuditRecord> history = auditLog().history(SPACE_ID, OBJECT_TYPE, objectId, page(null, 10));
@@ -102,9 +102,9 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
     void historyReturnsOneObjectNewestFirst() {
         // given
         String objectId = uniqueObjectId();
-        record(entry(objectId, "{\"step\":1}"));
-        record(entry(objectId, "{\"step\":2}"));
-        record(entry(objectId, "{\"step\":3}"));
+        recordStep(objectId, 1);
+        recordStep(objectId, 2);
+        recordStep(objectId, 3);
 
         // when
         List<AuditRecord> history = auditLog().history(SPACE_ID, OBJECT_TYPE, objectId, page(null, 10));
@@ -119,11 +119,11 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
     void historyResumesAfterACursor() {
         // given
         String objectId = uniqueObjectId();
-        record(entry(objectId, "{\"step\":1}"));
-        record(entry(objectId, "{\"step\":2}"));
-        record(entry(objectId, "{\"step\":3}"));
-        record(entry(objectId, "{\"step\":4}"));
-        record(entry(objectId, "{\"step\":5}"));
+        recordStep(objectId, 1);
+        recordStep(objectId, 2);
+        recordStep(objectId, 3);
+        recordStep(objectId, 4);
+        recordStep(objectId, 5);
 
         // when
         List<AuditRecord> firstPage = auditLog().history(SPACE_ID, OBJECT_TYPE, objectId, page(null, 2));
@@ -156,18 +156,10 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
     void deniedOutcomeIsStored() {
         // given
         String objectId = uniqueObjectId();
-        AuditEntry entry = new AuditEntry(
-                "access.denied",
-                OBJECT_TYPE,
-                objectId,
-                AuditOutcome.DENIED,
-                AuditSource.API,
-                new AuditActor(USER_SUBJECT, ActorKind.TOKEN),
-                SPACE_ID,
-                "{\"reason\":\"missing role\"}");
+        AuditSecurityEvent event = securityEvent(objectId, Map.of("reason", "missing role"));
 
         // when
-        record(entry);
+        auditLog().recordSecurityEvent(event);
         List<AuditRecord> history = auditLog().history(SPACE_ID, OBJECT_TYPE, objectId, page(null, 10));
 
         // then
@@ -183,9 +175,9 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
         UUID ownSpace = UUID.randomUUID();
         UUID foreignSpace = UUID.randomUUID();
         String objectId = uniqueObjectId();
-        record(entryFor(ownSpace, objectId, "{\"space\":\"own\"}"));
-        record(entryFor(foreignSpace, objectId, "{\"space\":\"foreign\"}"));
-        record(entryFor(null, objectId, "{\"space\":\"none\"}"));
+        recordSpace(ownSpace, objectId, "own");
+        recordSpace(foreignSpace, objectId, "foreign");
+        recordSpace(null, objectId, "none");
 
         // when
         List<AuditRecord> own = auditLog().history(ownSpace, OBJECT_TYPE, objectId, page(null, 10));
@@ -204,8 +196,8 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
         UUID ownSpace = UUID.randomUUID();
         UUID foreignSpace = UUID.randomUUID();
         String objectId = uniqueObjectId();
-        record(entryFor(ownSpace, objectId, "{\"space\":\"own\"}"));
-        record(entryFor(foreignSpace, objectId, "{\"space\":\"foreign\"}"));
+        recordSpace(ownSpace, objectId, "own");
+        recordSpace(foreignSpace, objectId, "foreign");
 
         // when
         List<AuditRecord> own = auditLog().history(ownSpace, OBJECT_TYPE, objectId, page(null, 10));
@@ -218,9 +210,10 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
     void detailsLongerThanTheLimitAreRejected() {
         // given
         String details = "x".repeat(AuditEntry.MAX_DETAILS_LENGTH + 1);
+        AuditSecurityEvent event = securityEvent(uniqueObjectId(), Map.of("text", details));
 
         // when
-        Throwable rejection = catchThrowable(() -> entry(uniqueObjectId(), details));
+        Throwable rejection = catchThrowable(() -> auditLog().recordSecurityEvent(event));
 
         // then
         assertThat(rejection).isInstanceOf(IllegalArgumentException.class);
@@ -230,7 +223,8 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
     void anAuditEventCannotBeUpdatedOrDeleted() {
         // given
         String objectId = uniqueObjectId();
-        record(entry(objectId, "{}"));
+        AuditChange entry = change(objectId, Map.of());
+        record(entry);
         List<AuditRecord> recorded = auditLog().history(SPACE_ID, OBJECT_TYPE, objectId, page(null, 10));
         UUID id = recorded.getFirst().id();
 
@@ -254,9 +248,19 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
         return bean(AuditLog.class);
     }
 
-    private void record(AuditEntry entry) {
+    private void record(AuditChange change) {
         TransactionTemplate template = transactionTemplate();
-        template.executeWithoutResult(status -> auditLog().record(entry));
+        template.executeWithoutResult(status -> auditLog().record(change));
+    }
+
+    private void recordStep(String objectId, int step) {
+        Map<String, Object> details = Map.of("step", step);
+        record(change(objectId, details));
+    }
+
+    private void recordSpace(@Nullable UUID spaceId, String objectId, String value) {
+        Map<String, Object> details = Map.of("space", value);
+        record(changeFor(spaceId, objectId, details));
     }
 
     private TransactionTemplate transactionTemplate() {
@@ -264,19 +268,24 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
         return new TransactionTemplate(manager);
     }
 
-    private static AuditEntry entry(String objectId, String details) {
-        return entryFor(SPACE_ID, objectId, details);
+    private static AuditChange change(String objectId, Map<String, ?> details) {
+        return changeFor(SPACE_ID, objectId, details);
     }
 
-    private static AuditEntry entryFor(@Nullable UUID spaceId, String objectId, String details) {
-        return new AuditEntry(
-                "space.put",
+    private static AuditChange changeFor(@Nullable UUID spaceId, String objectId, Map<String, ?> details) {
+        return new AuditChange(
+                "space.put", OBJECT_TYPE, objectId, spaceId, new AuditActor(USER_SUBJECT, ActorKind.USER), details);
+    }
+
+    private static AuditSecurityEvent securityEvent(String objectId, Map<String, ?> details) {
+        return new AuditSecurityEvent(
+                "access.denied",
                 OBJECT_TYPE,
                 objectId,
-                AuditOutcome.SUCCESS,
-                AuditSource.UI,
-                new AuditActor(USER_SUBJECT, ActorKind.USER),
-                spaceId,
+                AuditOutcome.DENIED,
+                AuditSource.API,
+                new AuditActor(USER_SUBJECT, ActorKind.TOKEN),
+                SPACE_ID,
                 details);
     }
 

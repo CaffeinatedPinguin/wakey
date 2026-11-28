@@ -1,11 +1,5 @@
 package dev.wakey.security;
 
-import dev.wakey.audit.ActorKind;
-import dev.wakey.audit.AuditActor;
-import dev.wakey.audit.AuditEntry;
-import dev.wakey.audit.AuditLog;
-import dev.wakey.audit.AuditOutcome;
-import dev.wakey.audit.AuditSource;
 import dev.wakey.tokens.TokenError;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.CommonError;
@@ -19,7 +13,7 @@ import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
-/** Logs and audits every 401 with a fixed reason and renders it through the single MVC exception advice. */
+/** Logs every 401 and audits only a rejected token, then renders it through the single MVC exception advice. */
 @Slf4j
 @Component
 final class UnauthorizedRequestLog implements AuthenticationEntryPoint {
@@ -29,16 +23,14 @@ final class UnauthorizedRequestLog implements AuthenticationEntryPoint {
 
     private static final String INVALID_TOKEN_CHALLENGE = "Bearer error=\"invalid_token\"";
 
-    private static final String REQUEST_OBJECT_TYPE = "request";
-
     private final HandlerExceptionResolver resolver;
 
-    private final AuditLog auditLog;
+    private final RequestAudit requestAudit;
 
     UnauthorizedRequestLog(
-            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver, AuditLog auditLog) {
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver, RequestAudit requestAudit) {
         this.resolver = resolver;
-        this.auditLog = auditLog;
+        this.requestAudit = requestAudit;
     }
 
     @Override
@@ -54,7 +46,9 @@ final class UnauthorizedRequestLog implements AuthenticationEntryPoint {
 
     /** Rejects a presented token with the RFC 6750 challenge and a fixed reason. */
     void rejectInvalidToken(HttpServletRequest request, HttpServletResponse response) {
-        logRejected(RejectReason.INVALID_TOKEN.getWireName(), request);
+        String reason = RejectReason.INVALID_TOKEN.getWireName();
+        logRejected(reason, request);
+        requestAudit.deniedAsSystem(reason);
         if (response.isCommitted()) {
             return;
         }
@@ -69,15 +63,5 @@ final class UnauthorizedRequestLog implements AuthenticationEntryPoint {
         String method = request.getMethod();
         String path = request.getRequestURI();
         log.info("request rejected: reason={} method={} path={}", reason, method, path);
-        AuditEntry entry = new AuditEntry(
-                "access.denied",
-                REQUEST_OBJECT_TYPE,
-                reason,
-                AuditOutcome.DENIED,
-                AuditSource.API,
-                new AuditActor(null, ActorKind.SYSTEM),
-                null,
-                "{}");
-        auditLog.recordSecurityEvent(entry);
     }
 }

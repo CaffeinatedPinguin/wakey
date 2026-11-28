@@ -2,10 +2,12 @@ package dev.wakey.security;
 
 import dev.wakey.audit.ActorKind;
 import dev.wakey.audit.AuditActor;
-import dev.wakey.audit.AuditEntry;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditOutcome;
+import dev.wakey.audit.AuditSecurityEvent;
 import dev.wakey.audit.AuditSource;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -18,7 +20,6 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.json.JsonMapper;
 
 /** INFO on successful login and logout, WARN on a failed login; never logs tokens or secrets. */
 @Slf4j
@@ -32,8 +33,6 @@ final class AuthenticationLog {
 
     private static final String[] USER_NAME_CLAIMS = {"preferred_username", "email", "name"};
 
-    private static final JsonMapper JSON = JsonMapper.builder().build();
-
     private final AuditLog auditLog;
 
     @EventListener
@@ -43,8 +42,8 @@ final class AuthenticationLog {
         String username = userName(authentication);
         boolean admin = AdminAuthoritiesMapper.isAdmin(authentication);
         log.info("login succeeded for subject {} (username: {}, admin: {})", subject, username, admin);
-        String details = JSON.writeValueAsString(new LoginDetails(username, issuer(authentication)));
-        recordSession("login", subject, AuditActor.of(subject, false), details);
+        String issuer = issuer(authentication);
+        recordSession("login", subject, AuditActor.of(subject, false), loginDetails(username, issuer));
     }
 
     @EventListener
@@ -54,8 +53,7 @@ final class AuthenticationLog {
         String address = address(authentication);
         String username = userName(authentication);
         log.warn("login failed: reason={} address={} username={}", reason, address, username);
-        String details = JSON.writeValueAsString(new LoginFailureDetails(reason, address, username));
-        recordFailure(details);
+        recordFailure(failureDetails(reason, address, username));
     }
 
     @EventListener
@@ -64,18 +62,18 @@ final class AuthenticationLog {
         String subject = authentication.getName();
         String username = userName(authentication);
         log.info("logout succeeded for subject {} (username: {})", subject, username);
-        String details = JSON.writeValueAsString(new LoginDetails(username, issuer(authentication)));
-        recordSession("logout", subject, AuditActor.of(subject, false), details);
+        String issuer = issuer(authentication);
+        recordSession("logout", subject, AuditActor.of(subject, false), loginDetails(username, issuer));
     }
 
-    private void recordSession(String action, String subject, AuditActor actor, String details) {
-        AuditEntry entry = new AuditEntry(
+    private void recordSession(String action, String subject, AuditActor actor, Map<String, ?> details) {
+        AuditSecurityEvent event = new AuditSecurityEvent(
                 action, SESSION_OBJECT_TYPE, subject, AuditOutcome.SUCCESS, AuditSource.UI, actor, null, details);
-        auditLog.recordSecurityEvent(entry);
+        auditLog.recordSecurityEvent(event);
     }
 
-    private void recordFailure(String details) {
-        AuditEntry entry = new AuditEntry(
+    private void recordFailure(Map<String, ?> details) {
+        AuditSecurityEvent event = new AuditSecurityEvent(
                 "login",
                 SESSION_OBJECT_TYPE,
                 ANONYMOUS_OBJECT_ID,
@@ -84,7 +82,23 @@ final class AuthenticationLog {
                 new AuditActor(null, ActorKind.SYSTEM),
                 null,
                 details);
-        auditLog.recordSecurityEvent(entry);
+        auditLog.recordSecurityEvent(event);
+    }
+
+    private static Map<String, Object> loginDetails(@Nullable String username, @Nullable String issuer) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("username", username);
+        details.put("issuer", issuer);
+        return details;
+    }
+
+    private static Map<String, Object> failureDetails(
+            String reason, @Nullable String address, @Nullable String username) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("reason", reason);
+        details.put("address", address);
+        details.put("username", username);
+        return details;
     }
 
     private static String reason(RuntimeException exception) {
@@ -127,12 +141,4 @@ final class AuthenticationLog {
         }
         return null;
     }
-
-    private record LoginDetails(
-            @Nullable String username, @Nullable String issuer) {}
-
-    private record LoginFailureDetails(
-            String reason,
-            @Nullable String address,
-            @Nullable String username) {}
 }

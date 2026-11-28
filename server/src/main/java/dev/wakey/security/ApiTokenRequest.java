@@ -1,6 +1,7 @@
 package dev.wakey.security;
 
 import java.util.List;
+import lombok.Getter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 
 /** An unauthenticated API token secret presented in an {@code Authorization: Bearer} header. */
@@ -10,6 +11,9 @@ final class ApiTokenRequest extends AbstractAuthenticationToken {
 
     private final transient String secret;
 
+    @Getter
+    private final transient String credentials = "";
+
     ApiTokenRequest(String secret) {
         super(List.of());
         this.secret = secret;
@@ -17,11 +21,6 @@ final class ApiTokenRequest extends AbstractAuthenticationToken {
 
     String secret() {
         return secret;
-    }
-
-    @Override
-    public Object getCredentials() {
-        return "";
     }
 
     @Override
