@@ -13,6 +13,8 @@ public interface CheckRepository extends ListCrudRepository<CheckEntity, UUID> {
 
     long countBySpaceId(UUID spaceId);
 
+    boolean existsByIdAndPausedFalse(UUID id);
+
     @Lock(LockMode.PESSIMISTIC_WRITE)
     Optional<CheckEntity> findForUpdateById(UUID id);
 }

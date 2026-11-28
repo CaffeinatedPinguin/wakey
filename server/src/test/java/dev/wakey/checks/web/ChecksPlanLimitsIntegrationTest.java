@@ -129,7 +129,7 @@ class ChecksPlanLimitsIntegrationTest extends SecurityIntegrationTest {
         assertThat(text(targetError, "code")).isEqualTo(CheckError.INVALID_TARGET.getCode());
         assertThat(statusOf(runbookResult)).isEqualTo(400);
         assertThat(text(runbookError, "pointer")).isEqualTo("/runbookUrl");
-        assertThat(text(runbookError, "code")).isEqualTo("http_url");
+        assertThat(text(runbookError, "code")).isEqualTo(CheckError.INVALID_RUNBOOK_URL.getCode());
     }
 
     private void seedSpace(String slug, String member, SpaceRole role) {

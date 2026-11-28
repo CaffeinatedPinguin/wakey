@@ -47,6 +47,7 @@ export const checkSchema = z.object({
   pausedReason: pausedReasonSchema.optional(),
   tags: z.array(z.string()),
   state: checkStateSchema,
+  needsConfigurationReview: z.boolean(),
   version: z.number().int(),
   createdAt: z.string(),
   updatedAt: z.string(),

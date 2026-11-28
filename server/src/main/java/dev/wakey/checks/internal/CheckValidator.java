@@ -5,22 +5,25 @@ import dev.wakey.checks.CheckError;
 import dev.wakey.checks.CheckFieldLimits;
 import dev.wakey.checks.CheckLimits;
 import dev.wakey.checks.CheckType;
-import dev.wakey.checks.HttpUrlRule;
+import dev.wakey.checks.EgressPolicy;
 import dev.wakey.spaces.SpaceError;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.ApiFieldError;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.DisplayText;
 import dev.wakey.web.ErrorCode;
+import java.net.InetAddress;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 
 /** Normalizes the editable check fields and applies the domain rules the request contract cannot express. */
+@Slf4j
 public final class CheckValidator {
 
     private static final int MIN_PORT = 1;
@@ -37,9 +40,9 @@ public final class CheckValidator {
 
     private CheckValidator() {}
 
-    public static CheckDraft validate(CheckDraft draft) {
+    public static CheckDraft validate(CheckDraft draft, EgressPolicy egressPolicy) {
         String name = requireName(draft.name());
-        String target = requireTarget(draft.target(), draft.type());
+        String target = requireTarget(draft.target(), draft.type(), egressPolicy);
         int intervalSeconds = draft.intervalSeconds();
         int timeoutSeconds = draft.timeoutSeconds();
         int retries = draft.retries();
@@ -69,21 +72,77 @@ public final class CheckValidator {
         return normalized;
     }
 
-    private static String requireTarget(String target, CheckType type) {
+    private static String requireTarget(String target, CheckType type, EgressPolicy egressPolicy) {
         String normalized = DisplayText.normalize(target);
         boolean withinLimits = DisplayText.isValid(normalized, CheckFieldLimits.MAX_TARGET_LENGTH, false);
         if (!withinLimits || !targetMatchesType(normalized, type)) {
             throw invalid(CheckError.INVALID_TARGET, "target");
         }
+        requireAllowedLiteralTarget(normalized, type, egressPolicy);
         return normalized;
+    }
+
+    private static void requireAllowedLiteralTarget(String target, CheckType type, EgressPolicy egressPolicy) {
+        @Nullable String host = hostOf(target, type);
+        if (host == null) {
+            return;
+        }
+        @Nullable InetAddress address = literalAddress(host);
+        if (address != null && !egressPolicy.allows(address)) {
+            throw invalid(CheckError.INVALID_TARGET, "target");
+        }
+    }
+
+    private static @Nullable String hostOf(String target, CheckType type) {
+        URI uri = type == CheckType.HTTP ? httpUri(target) : targetAuthority(target);
+        @Nullable String host = uri.getHost();
+        if (host == null) {
+            return null;
+        }
+        return stripBrackets(host);
+    }
+
+    private static URI httpUri(String value) {
+        try {
+            return new URI(value);
+        } catch (URISyntaxException exception) {
+            throw invalid(CheckError.INVALID_TARGET, "target", exception);
+        }
+    }
+
+    private static String stripBrackets(String host) {
+        boolean bracketed = host.startsWith("[") && host.endsWith("]");
+        return bracketed ? host.substring(1, host.length() - 1) : host;
+    }
+
+    private static @Nullable InetAddress literalAddress(String host) {
+        try {
+            return InetAddress.ofLiteral(host);
+        } catch (IllegalArgumentException exception) {
+            log.trace("Target host {} is not an IP literal", host, exception);
+            return null;
+        }
     }
 
     private static boolean targetMatchesType(String target, CheckType type) {
         return switch (type) {
-            case HTTP -> HttpUrlRule.isHttpUrl(target);
+            case HTTP -> isHttpUrl(target);
             case TCP -> isHostAndPort(target);
             case CERTIFICATE -> isCertificateTarget(target);
         };
+    }
+
+    private static boolean isHttpUrl(String value) {
+        try {
+            URI uri = new URI(value);
+            String scheme = uri.getScheme();
+            boolean httpScheme = "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+            String host = uri.getHost();
+            return httpScheme && host != null && !host.isBlank();
+        } catch (URISyntaxException exception) {
+            log.debug("Rejected an address that is not a URI", exception);
+            return false;
+        }
     }
 
     private static void requireTimeout(int timeoutSeconds, int intervalSeconds) {
@@ -118,7 +177,7 @@ public final class CheckValidator {
             return null;
         }
         boolean withinLimits = DisplayText.isValid(normalized, CheckFieldLimits.MAX_RUNBOOK_LENGTH, false);
-        if (!withinLimits || !HttpUrlRule.isHttpUrl(normalized)) {
+        if (!withinLimits || !isHttpUrl(normalized)) {
             throw invalid(CheckError.INVALID_RUNBOOK_URL, "runbookUrl");
         }
         return normalized;

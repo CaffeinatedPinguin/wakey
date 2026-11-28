@@ -16,8 +16,8 @@ public enum CheckError implements ErrorCode {
     INVALID_RUNBOOK_URL(HttpStatus.BAD_REQUEST, "The runbook URL is invalid."),
     INVALID_GROUP_NAME(HttpStatus.BAD_REQUEST, "The check group name is invalid."),
     INVALID_DESCRIPTION(HttpStatus.BAD_REQUEST, "The check description is invalid."),
-    LOCATION_ERROR_CANNOT_BE_DOWN(HttpStatus.BAD_REQUEST, "A location network error cannot make the target down."),
-    BULK_COUNT_CHANGED(HttpStatus.CONFLICT, "The number of matching checks changed since the dialog was shown.");
+    BULK_COUNT_CHANGED(HttpStatus.CONFLICT, "The number of matching checks changed since the dialog was shown."),
+    TIMEOUT_EXCEEDS_INTERVAL(HttpStatus.BAD_REQUEST, "The timeout must not exceed the interval.");
 
     private final HttpStatus status;
 

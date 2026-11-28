@@ -10,24 +10,26 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Binds the check instance defaults and publishes the plan and check setting codes to the API
- * contract. The codes stay in the modules that own them; this list only fixes their public order.
+ * Binds the check instance defaults and publishes the plan and check codes to the API contract.
+ * The codes stay in the modules that own them; this list only fixes their public order.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(CheckDefaultsProperties.class)
-public class CheckSettingsConfiguration {
+public class ChecksConfiguration {
 
     @Bean
-    ErrorCodeSet checkSettingErrorCodes() {
+    ErrorCodeSet checkErrorCodes() {
         List<ErrorCode> codes = new ArrayList<>();
         codes.add(SettingError.OUT_OF_PLAN);
-        List<ErrorCode> checkCodes = List.of(CheckError.values());
-        codes.addAll(checkCodes);
+        for (CheckError error : CheckError.values()) {
+            if (error != CheckError.TIMEOUT_EXCEEDS_INTERVAL) {
+                codes.add(error);
+            }
+        }
         codes.add(SettingError.UNKNOWN_PLAN);
         codes.add(SettingError.INVALID_KEY);
         codes.add(SettingError.INVALID_VALUE);
-        List<ErrorCode> checkSettingCodes = List.of(CheckSettingError.values());
-        codes.addAll(checkSettingCodes);
+        codes.add(CheckError.TIMEOUT_EXCEEDS_INTERVAL);
         return new ErrorCodeSet(codes);
     }
 }
