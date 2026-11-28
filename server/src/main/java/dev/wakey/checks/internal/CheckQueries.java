@@ -8,17 +8,21 @@ import dev.wakey.checks.CheckType;
 import dev.wakey.checks.PausedReason;
 import dev.wakey.checks.StateCounts;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jdbc.core.JdbcAggregateOperations;
+import org.springframework.data.relational.core.dialect.Escaper;
 import org.springframework.data.relational.core.query.Criteria;
 import org.springframework.data.relational.core.query.Query;
 import org.springframework.stereotype.Component;
 
-/** Builds the filtered list and the four state counters with Spring Data criteria, never SQL. */
+/** Builds the filtered list and the state counters with Spring Data criteria, never SQL. */
 @Component
 @RequiredArgsConstructor
 public class CheckQueries {
@@ -35,11 +39,15 @@ public class CheckQueries {
 
     StateCounts counts(UUID spaceId, CheckFilter filter) {
         Criteria criteria = filterCriteria(spaceId, filter);
-        long up = count(criteria, CheckState.UP);
-        long degraded = count(criteria, CheckState.DEGRADED);
-        long down = count(criteria, CheckState.DOWN);
-        long unknown = count(criteria, CheckState.UNKNOWN);
-        return new StateCounts(up, degraded, down, unknown);
+        Map<CheckState, Long> byState = new EnumMap<>(CheckState.class);
+        for (CheckState state : CheckState.values()) {
+            byState.put(state, count(criteria, state));
+        }
+        return new StateCounts(
+                byState.getOrDefault(CheckState.UP, 0L),
+                byState.getOrDefault(CheckState.DEGRADED, 0L),
+                byState.getOrDefault(CheckState.DOWN, 0L),
+                byState.getOrDefault(CheckState.UNKNOWN, 0L));
     }
 
     List<CheckEntity> entities(UUID spaceId, List<UUID> ids) {
@@ -160,18 +168,12 @@ public class CheckQueries {
     }
 
     private List<CheckRow> findRows(Query query) {
-        List<CheckRow> rows = new ArrayList<>();
-        Iterable<CheckRow> found = aggregates.findAll(query, CheckRow.class);
-        found.forEach(rows::add);
-        return rows;
+        return aggregates.findAll(query, CheckRow.class);
     }
 
     private static String likePattern(String q) {
-        String escaped = escapeLike(q.strip());
+        String stripped = q.strip();
+        String escaped = Objects.requireNonNull(Escaper.DEFAULT.escape(stripped));
         return "%" + escaped + "%";
-    }
-
-    private static String escapeLike(String text) {
-        return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

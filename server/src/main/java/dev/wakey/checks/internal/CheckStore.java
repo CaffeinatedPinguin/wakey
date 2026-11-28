@@ -18,13 +18,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Component;
 
 /** The persistence adapter of the check aggregate: Spring Data JDBC repositories and criteria. */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class CheckStore {
@@ -79,14 +76,9 @@ public class CheckStore {
         return checks;
     }
 
-    /** The stored check when it still exists and is not paused; the scheduler publishes only then. */
-    public Optional<CheckEntity> active(UUID id) {
-        return checks.findById(id).filter(entity -> !entity.paused());
-    }
-
     /** Tells whether the check still exists and is not paused. */
     public boolean isActive(UUID id) {
-        return active(id).isPresent();
+        return checks.existsByIdAndPausedFalse(id);
     }
 
     public List<CheckEntity> targets(UUID spaceId, @Nullable List<UUID> ids, @Nullable CheckFilter filter) {
@@ -114,18 +106,8 @@ public class CheckStore {
         var now = clock.instant();
         CheckEntity updated = CheckEntity.updated(existing, changes, expectedVersion, now);
         Instant nextDueAt = now.plusSeconds(changes.intervalSeconds());
-        try {
-            checks.save(updated);
-            dueQueries.nextDue(existing.id(), nextDueAt);
-        } catch (OptimisticLockingFailureException exception) {
-            log.debug(
-                    "Version conflict updating check {} in space {} with expected version {}",
-                    existing.id(),
-                    existing.spaceId(),
-                    expectedVersion,
-                    exception);
-            throw exception;
-        }
+        checks.save(updated);
+        dueQueries.nextDue(existing.id(), nextDueAt);
         return get(existing.spaceId(), existing.id());
     }
 
@@ -168,23 +150,12 @@ public class CheckStore {
 
     public boolean pause(UUID spaceId, UUID id, PausedReason reason) {
         CheckEntity existing = requiredEntity(spaceId, id);
-        boolean unchanged = existing.paused() && existing.pausedReason() == reason;
-        if (unchanged) {
-            return false;
-        }
-        var now = clock.instant();
-        checks.save(existing.paused(reason, now));
-        return true;
+        return pauseAll(List.of(existing), reason) > 0;
     }
 
     public boolean resume(UUID spaceId, UUID id) {
         CheckEntity existing = requiredEntity(spaceId, id);
-        if (!existing.paused()) {
-            return false;
-        }
-        var now = clock.instant();
-        checks.save(existing.resumed(now));
-        return true;
+        return resumeAll(List.of(existing)) > 0;
     }
 
     public Check delete(UUID spaceId, UUID id) {
