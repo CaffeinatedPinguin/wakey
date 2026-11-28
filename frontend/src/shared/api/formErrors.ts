@@ -19,7 +19,11 @@ export function pointerToPath(pointer: string): string {
   return pointer.slice(1).replaceAll('/', '.')
 }
 
-function translateCode(t: TFunction, code: string, params: Readonly<Record<string, unknown>>): string {
+function translateCode(
+  t: TFunction,
+  code: string,
+  params: Readonly<Record<string, unknown>>,
+): string {
   const generic = t(GENERIC_ERROR_KEY)
   return t(`${ERROR_KEY_PREFIX}${code}`, { ...params, defaultValue: generic })
 }
