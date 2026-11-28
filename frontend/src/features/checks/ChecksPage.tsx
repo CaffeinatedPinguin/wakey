@@ -1,11 +1,12 @@
 import { Alert } from '@mantine/core'
+import { modals } from '@mantine/modals'
 import { useNavigate, useRouterState, useSearch } from '@tanstack/react-router'
+import type { TFunction } from 'i18next'
 import type { Dispatch, ReactElement, SetStateAction } from 'react'
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { validateChecksSearch } from './api/checks.search'
 import type { ChecksSearch } from './api/checks.search'
-
-import { BulkDeleteDialog } from './BulkDeleteDialog'
 import { ChecksListView } from './list/ChecksListView'
 import { MissingSpaceState } from './list/ListStates'
 import type { ChecksListViewProps } from './list/ChecksListView'
@@ -19,6 +20,19 @@ import { useChecksNavigation } from './useChecksNavigation'
 import type { ChecksNavigation } from './useChecksNavigation'
 
 const NO_SELECTION: SelectionState = { mode: SelectionMode.NONE, ids: [] }
+
+function openDeleteConfirm(t: TFunction, count: number, run: () => void): void {
+  modals.openConfirmModal({
+    title: t('checks.page.delete.title'),
+    children: t('checks.page.delete.body', { count }),
+    labels: {
+      confirm: t('checks.page.delete.confirm'),
+      cancel: t('checks.page.delete.cancel'),
+    },
+    confirmProps: { color: 'danger' },
+    onConfirm: run,
+  })
+}
 
 // The list knows no sort, so an old or hand-edited URL is rewritten to the
 // search the route validates. The address and the API query then say the same.
@@ -85,11 +99,20 @@ function buildViewProps(args: ViewPropsArgs): ChecksListViewProps {
 }
 
 function ChecksPageContent({ space, search }: ChecksPageContentProps): ReactElement {
+  const { t } = useTranslation()
   const data = useChecksData(space, search)
   const navigation = useChecksNavigation(space, search)
   const [selection, setSelection] = useState<SelectionState>(NO_SELECTION)
-  const bulk = useChecksBulkActions(space, data.apiFilters, data.totalCount, () => {
-    setSelection(NO_SELECTION)
+  const bulk = useChecksBulkActions({
+    space,
+    filters: data.apiFilters,
+    totalCount: data.totalCount,
+    onFinished: () => {
+      setSelection(NO_SELECTION)
+    },
+    confirmDelete: (count, run) => {
+      openDeleteConfirm(t, count, run)
+    },
   })
   const viewProps = buildViewProps({ data, bulk, navigation, selection, setSelection })
 
@@ -101,12 +124,6 @@ function ChecksPageContent({ space, search }: ChecksPageContentProps): ReactElem
         </Alert>
       )}
       <ChecksListView {...viewProps} />
-      <BulkDeleteDialog
-        opened={bulk.deleteOpen}
-        count={bulk.deleteCount}
-        onCancel={bulk.cancelDelete}
-        onConfirm={bulk.confirmDelete}
-      />
     </>
   )
 }

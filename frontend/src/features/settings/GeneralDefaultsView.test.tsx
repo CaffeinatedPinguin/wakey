@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../../app/i18n'
-import { ErrorCode, SettingGroup, SettingSource } from '../../shared/api/generated/enums'
+import { SettingGroup, SettingSource } from '../../shared/api/generated/enums'
 import { renderWithProviders } from '../../test/providers'
 import { installViewport } from '../../test/viewport'
 import { GeneralDefaultsView } from './GeneralDefaultsView'
@@ -197,7 +197,7 @@ describe('settings editing', () => {
     const onChange = vi.fn()
     renderView({
       onChange,
-      fieldErrors: { interval: { code: ErrorCode.OUT_OF_PLAN, bound: '300 s' } },
+      fieldErrors: { interval: 'Poza planem: maksymalnie 300 s.' },
     })
 
     expect(screen.getByText('Poza planem: maksymalnie 300 s.')).toBeDefined()

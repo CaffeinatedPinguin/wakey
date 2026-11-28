@@ -1,20 +1,12 @@
 import { Alert } from '@mantine/core'
-import type { QueryStatus, UseQueryResult } from '@tanstack/react-query'
+import type { QueryStatus } from '@tanstack/react-query'
 import type { ReactElement } from 'react'
-import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  useChangeSetting,
-  useRestoreAllSettings,
-  useRestoreSetting,
-  useSpaceSettings,
-} from './api/settings.queries'
-import type { RestoreHandlers } from './api/settings.queries'
+import { useSpaceSettings } from './api/settings.queries'
 import type { SpaceAccess, SpaceSetting } from './api/settings.schemas'
-import { apiErrorMessage } from '../../shared/api/formErrors'
 import { GeneralDefaultsView } from './GeneralDefaultsView'
-import { buildSettingsGroups, canEditSpace, settingFieldError } from './settingsModel'
-import type { SettingFieldError, SettingFieldErrors } from './types'
+import { buildSettingsGroups, canEditSpace } from './settingsModel'
+import { useSettingsEditor } from './useSettingsEditor'
 
 export interface SettingsPageProps {
   spaceSlug: string | undefined
@@ -23,121 +15,10 @@ export interface SettingsPageProps {
   accessLoading: boolean
 }
 
-const NO_FIELD_ERRORS: SettingFieldErrors = {}
+const noChange = (): void => undefined
 
-function withoutKey(errors: SettingFieldErrors, key: string): SettingFieldErrors {
-  if (errors[key] === undefined) {
-    return errors
-  }
-  const next: Record<string, SettingFieldError> = {}
-  for (const [name, error] of Object.entries(errors)) {
-    if (name !== key) {
-      next[name] = error
-    }
-  }
-  return next
-}
-
-interface SettingsActions {
-  fieldErrors: SettingFieldErrors
-  restoreError: string | null
-  restoring: boolean
-  onChange: (key: string, value: string) => void
-  onRestore: (key: string) => void
-  onRestoreAll: () => void
-}
-
-interface SettingChanges {
-  fieldErrors: SettingFieldErrors
-  onChange: (key: string, value: string) => void
-}
-
-function unitFor(settings: readonly SpaceSetting[], key: string): string | undefined {
-  return settings.find((setting) => setting.key === key)?.unit ?? undefined
-}
-
-function useSettingChanges(
-  spaceSlug: string | undefined,
-  settings: readonly SpaceSetting[],
-): SettingChanges {
-  const change = useChangeSetting(spaceSlug)
-  const [fieldErrors, setFieldErrors] = useState<SettingFieldErrors>(NO_FIELD_ERRORS)
-  const onChange = (key: string, value: string): void => {
-    setFieldErrors((previous) => withoutKey(previous, key))
-    change.mutate(
-      { key, value },
-      {
-        onError: (error) => {
-          const fieldError = settingFieldError(error, unitFor(settings, key))
-          if (fieldError !== undefined) {
-            setFieldErrors((previous) => ({ ...previous, [key]: fieldError }))
-          }
-        },
-      },
-    )
-  }
-  return { fieldErrors, onChange }
-}
-
-interface SettingRestores {
-  restoreError: string | null
-  restoring: boolean
-  onRestore: (key: string) => void
-  onRestoreAll: () => void
-}
-
-function useSettingRestores(spaceSlug: string | undefined): SettingRestores {
-  const { t } = useTranslation()
-  const [restoreError, setRestoreError] = useState<string | null>(null)
-  const [restoring, setRestoring] = useState(false)
-  const restoringRef = useRef(false)
-  const handlers: RestoreHandlers = {
-    onError: (error) => {
-      setRestoreError(apiErrorMessage(t, error))
-    },
-    onSettled: () => {
-      restoringRef.current = false
-      setRestoring(false)
-    },
-  }
-  const restore = useRestoreSetting(spaceSlug, handlers)
-  const restoreAll = useRestoreAllSettings(spaceSlug, handlers)
-  const beginRestore = (): boolean => {
-    if (restoringRef.current) {
-      return false
-    }
-    restoringRef.current = true
-    setRestoring(true)
-    setRestoreError(null)
-    return true
-  }
-  const onRestore = (key: string): void => {
-    if (beginRestore()) {
-      restore.mutate(key)
-    }
-  }
-  const onRestoreAll = (): void => {
-    if (beginRestore()) {
-      restoreAll.mutate()
-    }
-  }
-  return { restoreError, restoring, onRestore, onRestoreAll }
-}
-
-function useSettingsActions(
-  spaceSlug: string | undefined,
-  settings: readonly SpaceSetting[],
-): SettingsActions {
-  const changes = useSettingChanges(spaceSlug, settings)
-  const restores = useSettingRestores(spaceSlug)
-  return { ...changes, ...restores }
-}
-
-function settingsStatus(
-  settings: UseQueryResult<SpaceSetting[]>,
-  accessLoading: boolean,
-): QueryStatus {
-  return settings.status === 'success' && accessLoading ? 'pending' : settings.status
+function settingsStatus(status: QueryStatus, accessLoading: boolean): QueryStatus {
+  return status === 'success' && accessLoading ? 'pending' : status
 }
 
 function RestoreErrorAlert({ message }: { message: string | null }): ReactElement | null {
@@ -151,38 +32,93 @@ function RestoreErrorAlert({ message }: { message: string | null }): ReactElemen
   )
 }
 
-export function SettingsPage({
-  spaceSlug,
-  access,
-  accessLoading,
-  isAdmin,
-}: SettingsPageProps): ReactElement {
+interface StatusViewProps {
+  status: QueryStatus
+  accessLoading: boolean
+  canEdit: boolean
+  onRetry: () => void
+}
+
+function SettingsStatusView(props: StatusViewProps): ReactElement {
+  return (
+    <GeneralDefaultsView
+      data={{
+        groups: [],
+        status: settingsStatus(props.status, props.accessLoading),
+        canEdit: props.canEdit,
+        embedded: true,
+      }}
+      actions={{
+        onChange: noChange,
+        onRestore: noChange,
+        onRestoreAll: noChange,
+        onRetry: props.onRetry,
+      }}
+    />
+  )
+}
+
+interface SettingsEditorProps {
+  slug: string
+  settings: SpaceSetting[]
+  access: SpaceAccess | undefined
+  isAdmin: boolean
+  accessLoading: boolean
+}
+
+function SettingsEditor(props: SettingsEditorProps): ReactElement {
   const { t } = useTranslation()
-  const settings = useSpaceSettings(spaceSlug)
-  const actions = useSettingsActions(spaceSlug, settings.data ?? [])
-  const groups = buildSettingsGroups(settings.data ?? [], t)
+  const editor = useSettingsEditor(props.slug, props.settings)
+  const groups = buildSettingsGroups(props.settings, t)
 
   return (
     <>
-      <RestoreErrorAlert message={actions.restoreError} />
+      <RestoreErrorAlert message={editor.restoreError} />
       <GeneralDefaultsView
+        form={editor.form}
         data={{
           groups,
-          status: settingsStatus(settings, accessLoading),
-          canEdit: canEditSpace(access, isAdmin),
-          fieldErrors: actions.fieldErrors,
+          status: settingsStatus('success', props.accessLoading),
+          canEdit: canEditSpace(props.access, props.isAdmin),
+          fieldErrors: editor.form.errors,
           embedded: true,
         }}
         actions={{
-          onChange: actions.onChange,
-          onRestore: actions.onRestore,
-          onRestoreAll: actions.onRestoreAll,
-          onRetry: () => {
-            void settings.refetch()
-          },
-          restoring: actions.restoring,
+          onChange: editor.commit,
+          onRestore: editor.restore,
+          onRestoreAll: editor.restoreAll,
+          onRetry: noChange,
+          restoring: editor.restoring,
         }}
       />
     </>
+  )
+}
+
+export function SettingsPage(props: SettingsPageProps): ReactElement {
+  const settings = useSpaceSettings(props.spaceSlug)
+  const canEdit = canEditSpace(props.access, props.isAdmin)
+
+  if (props.spaceSlug !== undefined && settings.status === 'success') {
+    return (
+      <SettingsEditor
+        slug={props.spaceSlug}
+        settings={settings.data}
+        access={props.access}
+        isAdmin={props.isAdmin}
+        accessLoading={props.accessLoading}
+      />
+    )
+  }
+
+  return (
+    <SettingsStatusView
+      status={settings.status}
+      accessLoading={props.accessLoading}
+      canEdit={canEdit}
+      onRetry={() => {
+        void settings.refetch()
+      }}
+    />
   )
 }

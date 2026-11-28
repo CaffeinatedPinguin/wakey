@@ -1,35 +1,45 @@
-import { Button, Group, Stack, Title } from '@mantine/core'
+import { Button, Group, Stack, Text, Title } from '@mantine/core'
+import { useForm } from '@mantine/form'
+import type { UseFormReturnType } from '@mantine/form'
+import { modals } from '@mantine/modals'
 import { IconArrowBackUp } from '@tabler/icons-react'
+import type { TFunction } from 'i18next'
 import type { ReactElement } from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SettingSource } from '../../shared/api/generated/enums'
 import { PageFrame } from '../../shared/ui/PageFrame'
 import { useIsMobile } from '../../shared/ui/useIsMobile'
-import { RestoreAllDialog } from './RestoreAllDialog'
 import { SettingsList } from './SettingsList'
 import { SettingsSheet } from './SettingsSheet'
 import { SettingsEmpty, SettingsError, SettingsLoading } from './SettingsStates'
 import { SettingsTable } from './SettingsTable'
+import { rowsValues } from './settingsForm'
+import type { SettingsFormValues } from './settingsForm'
 import type {
   GeneralDefaultsActions,
   GeneralDefaultsData,
   GeneralDefaultsViewProps,
-  SettingFieldErrors,
+  SettingErrors,
   SettingRowData,
   SettingsGroup,
 } from './types'
 
-const EMPTY_FIELD_ERRORS: SettingFieldErrors = {}
+const EMPTY_FIELD_ERRORS: SettingErrors = {}
+
+interface RestoreControl {
+  restoring: boolean
+  onRestore: (key: string) => void
+}
 
 interface GroupsProps {
   groups: readonly SettingsGroup[]
+  form: UseFormReturnType<SettingsFormValues>
   canEdit: boolean
   isMobile: boolean
-  restoring: boolean
-  fieldErrors: SettingFieldErrors
+  fieldErrors: SettingErrors
   onChange: (key: string, value: string) => void
-  onRestore: (key: string) => void
+  restore: RestoreControl
   onOpen: (key: string) => void
 }
 
@@ -44,11 +54,12 @@ function Groups(props: GroupsProps): ReactElement {
           ) : (
             <SettingsTable
               group={group}
+              form={props.form}
               canEdit={props.canEdit}
-              restoring={props.restoring}
+              restoring={props.restore.restoring}
               fieldErrors={props.fieldErrors}
               onChange={props.onChange}
-              onRestore={props.onRestore}
+              onRestore={props.restore.onRestore}
             />
           )}
         </Stack>
@@ -59,11 +70,12 @@ function Groups(props: GroupsProps): ReactElement {
 
 interface BodyProps {
   data: GeneralDefaultsData
+  form: UseFormReturnType<SettingsFormValues>
   state: ViewState
   actions: GeneralDefaultsActions
 }
 
-function SettingsBody({ data, state, actions }: BodyProps): ReactElement {
+function SettingsBody({ data, form, state, actions }: BodyProps): ReactElement {
   if (data.status === 'pending') {
     return <SettingsLoading />
   }
@@ -77,12 +89,12 @@ function SettingsBody({ data, state, actions }: BodyProps): ReactElement {
   return (
     <Groups
       groups={data.groups}
+      form={form}
       canEdit={data.canEdit}
       isMobile={state.isMobile}
-      restoring={actions.restoring === true}
       fieldErrors={state.fieldErrors}
       onChange={actions.onChange}
-      onRestore={state.restoreOne}
+      restore={{ restoring: actions.restoring === true, onRestore: state.restoreOne }}
       onOpen={state.openSheet}
     />
   )
@@ -110,21 +122,31 @@ function RestoreAllAction({
 
 interface ViewState {
   isMobile: boolean
-  fieldErrors: SettingFieldErrors
+  fieldErrors: SettingErrors
   showRestoreAll: boolean
-  restoreAllOpened: boolean
   sheetRow: SettingRowData | null
   openRestoreAll: () => void
-  closeRestoreAll: () => void
-  confirmRestoreAll: () => void
   openSheet: (key: string) => void
   closeSheet: () => void
   restoreOne: (key: string) => void
 }
 
+function openRestoreAllConfirm(t: TFunction, onConfirm: () => void): void {
+  modals.openConfirmModal({
+    title: t('settings.restoreAllTitle'),
+    children: <Text size="sm">{t('settings.restoreAllBody')}</Text>,
+    labels: {
+      confirm: t('settings.restoreAllConfirm'),
+      cancel: t('settings.cancel'),
+    },
+    confirmProps: { color: 'danger' },
+    onConfirm,
+  })
+}
+
 function useSettingsView(props: GeneralDefaultsViewProps): ViewState {
+  const { t } = useTranslation()
   const isMobile = useIsMobile()
-  const [restoreAllOpened, setRestoreAllOpened] = useState(false)
   const [sheetKey, setSheetKey] = useState<string | null>(null)
   const { data, actions } = props
   const rows = data.groups.flatMap((group) => group.rows)
@@ -136,17 +158,9 @@ function useSettingsView(props: GeneralDefaultsViewProps): ViewState {
     isMobile,
     fieldErrors,
     sheetRow,
-    restoreAllOpened,
     showRestoreAll: data.status === 'success' && data.canEdit && overrides > 0,
     openRestoreAll: () => {
-      setRestoreAllOpened(true)
-    },
-    closeRestoreAll: () => {
-      setRestoreAllOpened(false)
-    },
-    confirmRestoreAll: () => {
-      setRestoreAllOpened(false)
-      actions.onRestoreAll()
+      openRestoreAllConfirm(t, actions.onRestoreAll)
     },
     openSheet: (key) => {
       setSheetKey(key)
@@ -163,23 +177,21 @@ function useSettingsView(props: GeneralDefaultsViewProps): ViewState {
 
 interface SurfaceProps {
   viewProps: GeneralDefaultsViewProps
+  form: UseFormReturnType<SettingsFormValues>
   state: ViewState
 }
 
-function SettingsContent({ viewProps, state }: SurfaceProps): ReactElement {
+function SettingsContent({ viewProps, form, state }: SurfaceProps): ReactElement {
+  const sheetRow = state.sheetRow
   return (
     <>
-      <SettingsBody data={viewProps.data} state={state} actions={viewProps.actions} />
-      <RestoreAllDialog
-        opened={state.restoreAllOpened}
-        onClose={state.closeRestoreAll}
-        onConfirm={state.confirmRestoreAll}
-      />
+      <SettingsBody data={viewProps.data} form={form} state={state} actions={viewProps.actions} />
       <SettingsSheet
-        row={state.sheetRow}
+        row={sheetRow}
+        form={form}
         canEdit={viewProps.data.canEdit}
         restoring={viewProps.actions.restoring === true}
-        error={state.sheetRow === null ? undefined : state.fieldErrors[state.sheetRow.key]}
+        error={sheetRow === null ? undefined : state.fieldErrors[sheetRow.path ?? sheetRow.key]}
         onChange={viewProps.actions.onChange}
         onRestore={state.restoreOne}
         onClose={state.closeSheet}
@@ -207,7 +219,7 @@ function EmbeddedSurface({ content, restoreAll }: EmbeddedSurfaceProps): ReactEl
   )
 }
 
-function GeneralDefaultsSurface({ viewProps, state }: SurfaceProps): ReactElement {
+function GeneralDefaultsSurface({ viewProps, form, state }: SurfaceProps): ReactElement {
   const { t } = useTranslation()
   const restoreAll = state.showRestoreAll ? (
     <RestoreAllAction
@@ -215,7 +227,7 @@ function GeneralDefaultsSurface({ viewProps, state }: SurfaceProps): ReactElemen
       onClick={state.openRestoreAll}
     />
   ) : undefined
-  const content = <SettingsContent viewProps={viewProps} state={state} />
+  const content = <SettingsContent viewProps={viewProps} form={form} state={state} />
   if (viewProps.data.embedded === true) {
     return <EmbeddedSurface content={content} restoreAll={restoreAll} />
   }
@@ -227,7 +239,22 @@ function GeneralDefaultsSurface({ viewProps, state }: SurfaceProps): ReactElemen
   )
 }
 
-export function GeneralDefaultsView(props: GeneralDefaultsViewProps): ReactElement {
+function FormView(
+  props: GeneralDefaultsViewProps & { form: UseFormReturnType<SettingsFormValues> },
+): ReactElement {
   const state = useSettingsView(props)
-  return <GeneralDefaultsSurface viewProps={props} state={state} />
+  return <GeneralDefaultsSurface viewProps={props} form={props.form} state={state} />
+}
+
+function LocalFormView(props: GeneralDefaultsViewProps): ReactElement {
+  const rows = props.data.groups.flatMap((group) => group.rows)
+  const form = useForm<SettingsFormValues>({ initialValues: rowsValues(rows) })
+  return <FormView data={props.data} actions={props.actions} form={form} />
+}
+
+export function GeneralDefaultsView(props: GeneralDefaultsViewProps): ReactElement {
+  if (props.form === undefined) {
+    return <LocalFormView data={props.data} actions={props.actions} />
+  }
+  return <FormView data={props.data} actions={props.actions} form={props.form} />
 }

@@ -1,7 +1,7 @@
 import { useForm } from '@mantine/form'
 import type { UseFormReturnType } from '@mantine/form'
 import type { TFunction } from 'i18next'
-import type { ChangeEvent } from 'react'
+import type { ChangeEvent, Dispatch, SetStateAction } from 'react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { applyApiException } from '../../../shared/api/formErrors'
@@ -12,8 +12,7 @@ import {
 } from '../../../shared/api/generated/limits'
 import type { CreateSpaceRequest } from '../../../shared/api/generated/types'
 import { useCreateSpace } from '../api/spaces.queries'
-import { isValidSlug } from '../slug'
-import { createClose, createHandlers, createSubmit } from './createSpaceFormActions'
+import { isValidSlug, slugFromName } from '../slug'
 
 export interface UseCreateSpaceFormOptions {
   onClose: () => void
@@ -28,6 +27,34 @@ export interface CreateSpaceForm {
   submit: (values: CreateSpaceRequest) => void
   onNameChange: (event: ChangeEvent<HTMLInputElement>) => void
   onSlugChange: (event: ChangeEvent<HTMLInputElement>) => void
+}
+
+type CreateSpaceMutation = ReturnType<typeof useCreateSpace>
+type BooleanSetter = Dispatch<SetStateAction<boolean>>
+type ErrorSetter = Dispatch<SetStateAction<string | null>>
+
+interface SubmitArgs {
+  values: CreateSpaceRequest
+  create: CreateSpaceMutation
+  form: UseFormReturnType<CreateSpaceRequest>
+  close: () => void
+  onCreated: (slug: string) => void
+  setFormError: ErrorSetter
+  t: TFunction
+}
+
+interface CloseArgs {
+  create: CreateSpaceMutation
+  form: UseFormReturnType<CreateSpaceRequest>
+  setSlugEdited: BooleanSetter
+  setFormError: ErrorSetter
+  onClose: () => void
+}
+
+interface ChangeArgs {
+  form: UseFormReturnType<CreateSpaceRequest>
+  slugEdited: boolean
+  setSlugEdited: BooleanSetter
 }
 
 function validateSpace(values: CreateSpaceRequest, t: TFunction): Record<string, string> {
@@ -49,6 +76,43 @@ function validateSpace(values: CreateSpaceRequest, t: TFunction): Record<string,
   return errors
 }
 
+function closeForm({ create, form, setSlugEdited, setFormError, onClose }: CloseArgs): void {
+  create.reset()
+  form.reset()
+  setSlugEdited(false)
+  setFormError(null)
+  onClose()
+}
+
+function submitForm({ values, create, form, close, onCreated, setFormError, t }: SubmitArgs): void {
+  setFormError(null)
+  create.mutate(
+    { name: values.name.trim(), slug: values.slug },
+    {
+      onSuccess: (space) => {
+        close()
+        onCreated(space.slug)
+      },
+      onError: (error) => {
+        setFormError(applyApiException(form, error, t))
+      },
+    },
+  )
+}
+
+function nameChange(event: ChangeEvent<HTMLInputElement>, args: ChangeArgs): void {
+  const value = event.currentTarget.value
+  args.form.setFieldValue('name', value)
+  if (!args.slugEdited) {
+    args.form.setFieldValue('slug', slugFromName(value))
+  }
+}
+
+function slugChange(event: ChangeEvent<HTMLInputElement>, args: ChangeArgs): void {
+  args.setSlugEdited(true)
+  args.form.setFieldValue('slug', event.currentTarget.value)
+}
+
 export function useCreateSpaceForm({
   onClose,
   onCreated,
@@ -61,22 +125,8 @@ export function useCreateSpaceForm({
     initialValues: { name: '', slug: '' },
     validate: (values) => validateSpace(values, t),
   })
-  const resetForm = (): void => {
-    create.reset()
-    form.reset()
-    form.clearErrors()
-    setSlugEdited(false)
-    setFormError(null)
-  }
-  const handlers = createHandlers(form, slugEdited, setSlugEdited)
-  const close = createClose(resetForm, onClose)
-  const onError = (error: unknown): void => {
-    setFormError(applyApiException(form, error, t))
-  }
-  const submitValues = createSubmit(create, close, onCreated, onError)
-  const submit = (values: CreateSpaceRequest): void => {
-    setFormError(null)
-    submitValues(values)
+  const close = (): void => {
+    closeForm({ create, form, setSlugEdited, setFormError, onClose })
   }
 
   return {
@@ -84,7 +134,14 @@ export function useCreateSpaceForm({
     formError,
     isPending: create.isPending,
     close,
-    submit,
-    ...handlers,
+    submit: (values) => {
+      submitForm({ values, create, form, close, onCreated, setFormError, t })
+    },
+    onNameChange: (event) => {
+      nameChange(event, { form, slugEdited, setSlugEdited })
+    },
+    onSlugChange: (event) => {
+      slugChange(event, { form, slugEdited, setSlugEdited })
+    },
   }
 }

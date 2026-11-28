@@ -4,27 +4,27 @@ import { ApiException } from '../shared/api/apiException'
 import { ErrorCode, Language } from '../shared/api/generated/enums'
 import { LIST_CHECKS_QUERY_Q_MAX_LENGTH } from '../shared/api/generated/limits'
 import { validateChecksSearch } from '../features/checks/api/checks.search'
-import { settingFieldError } from '../features/settings/settingsModel'
-import { SettingFieldClientErrorCode } from '../features/settings/types'
+import { isRetryableSettingError, settingErrorMessage } from '../features/settings/settingsForm'
 
-it('the contract error codes have one vocabulary in the client', () => {
-  // given the codes the server sends and the codes the client adds
-  const contractCodes: readonly string[] = Object.values(ErrorCode)
-  const localCodes: readonly string[] = Object.values(SettingFieldClientErrorCode)
-
-  // then the client adds no second name for a contract code
-  expect(localCodes.filter((code) => contractCodes.includes(code))).toEqual([])
-
-  // and each field failure keeps the code its source assigns
+it('the settings field errors come from the contract vocabulary', () => {
+  // given the form mapping and errors the server can return
+  const form = { getValues: () => ({}), setErrors: () => undefined }
   const outOfPlan = new ApiException({ code: ErrorCode.OUT_OF_PLAN, params: { bound: 300 } })
   const validation = new ApiException({ code: ErrorCode.VALIDATION_FAILED })
+  const forbidden = new ApiException({ code: ErrorCode.FORBIDDEN })
   const serverFailure = new ApiException({ code: ErrorCode.INTERNAL_ERROR })
 
-  expect(settingFieldError(outOfPlan, 's')?.code).toBe(ErrorCode.OUT_OF_PLAN)
-  expect(settingFieldError(validation, undefined)?.code).toBe(ErrorCode.VALIDATION_FAILED)
-  expect(settingFieldError(serverFailure, undefined)?.code).toBe(
-    SettingFieldClientErrorCode.SAVE_FAILED,
+  // then the plan bound carries the setting unit
+  expect(settingErrorMessage(form, outOfPlan, i18n.t, 's')).toBe('Poza planem: maksymalnie 300 s.')
+  // then a rejected value and a forbidden change have distinct messages
+  expect(settingErrorMessage(form, validation, i18n.t, undefined)).toBe('Nieprawidłowa wartość.')
+  expect(settingErrorMessage(form, forbidden, i18n.t, undefined)).toBe(
+    'Brak uprawnień do tej operacji.',
   )
+
+  // then only a transient server failure can be retried by the next blur
+  expect(isRetryableSettingError(serverFailure)).toBe(true)
+  expect(isRetryableSettingError(validation)).toBe(false)
 })
 
 it('the app languages come from the contract', () => {

@@ -1,7 +1,7 @@
 import { notifications } from '@mantine/notifications'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { TFunction } from 'i18next'
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiException } from '../../shared/api/apiException'
 import { BulkCheckAction, ErrorCode } from '../../shared/api/generated/enums'
@@ -11,24 +11,23 @@ import type { CheckApiFilters } from './api/checks.api'
 import { checksQueryKeys } from './api/checks.queries'
 import { SelectionMode } from './list/types'
 import type { SelectionState } from './list/types'
-import { applyRow } from './rowActions'
-import { showActionError, useCheckActions } from './useCheckActions'
-import type { CheckActions } from './useCheckActions'
+import { showActionError, useCheckActionMutation } from './useCheckActions'
+
+export type DeleteConfirmation = (count: number, run: () => void) => void
 
 export interface ChecksBulkActions {
   onBulkAction: (action: BulkCheckAction, selection: SelectionState) => void
   onRowAction: (id: string, action: BulkCheckAction) => void
   message: string | null
   running: boolean
-  deleteOpen: boolean
-  deleteCount: number
-  cancelDelete: () => void
-  confirmDelete: () => void
 }
 
-interface PendingDelete {
-  request: BulkChecksRequest
-  count: number
+export interface UseChecksBulkActionsOptions {
+  space: string
+  filters: CheckApiFilters
+  totalCount: number
+  onFinished: () => void
+  confirmDelete: DeleteConfirmation
 }
 
 function requestOf(
@@ -45,27 +44,6 @@ function requestOf(
 
 function deleteCount(selection: SelectionState, totalCount: number): number {
   return selection.mode === SelectionMode.ALL ? totalCount : selection.ids.length
-}
-
-interface RunRowDeps {
-  actions: CheckActions
-  busy: { current: boolean }
-  t: TFunction
-}
-
-function runRow(id: string, action: BulkCheckAction, deps: RunRowDeps): void {
-  if (deps.busy.current) {
-    return
-  }
-  deps.busy.current = true
-  void applyRow(action, id, deps.actions)
-    .catch((error: unknown) => {
-      showActionError(deps.t, error)
-    })
-    .finally(() => {
-      deps.busy.current = false
-      deps.actions.refresh()
-    })
 }
 
 function showBulkError(t: TFunction, error: unknown): void {
@@ -85,7 +63,6 @@ function showBulkError(t: TFunction, error: unknown): void {
 function useBulkMutation(space: string, onFinished: () => void) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const busy = useRef(false)
   const [message, setMessage] = useState<string | null>(null)
   const mutation = useMutation({
     mutationFn: (request: BulkChecksRequest) => bulkChecks(space, request),
@@ -102,80 +79,40 @@ function useBulkMutation(space: string, onFinished: () => void) {
   })
 
   function start(request: BulkChecksRequest): void {
-    if (busy.current) {
-      return
-    }
-    busy.current = true
     setMessage(null)
-    mutation.mutate(request, {
-      onSettled: () => {
-        busy.current = false
-      },
-    })
+    mutation.mutate(request)
   }
 
-  return { message, running: mutation.isPending, busy, start }
+  return { message, running: mutation.isPending, start }
 }
 
-interface DeleteFlowDeps {
-  filters: CheckApiFilters
-  totalCount: number
-  start: (request: BulkChecksRequest) => void
-}
-
-function useDeleteFlow(deps: DeleteFlowDeps) {
-  const [pending, setPending] = useState<PendingDelete | null>(null)
-
-  function open(action: BulkCheckAction, selection: SelectionState): void {
-    const count = deleteCount(selection, deps.totalCount)
-    setPending({
-      request: requestOf(action, selection, deps.filters, count),
-      count,
-    })
-  }
-
-  function confirm(): void {
-    if (pending === null) {
-      return
-    }
-    setPending(null)
-    deps.start(pending.request)
-  }
-
-  return {
-    pending,
-    open,
-    confirm,
-    cancel: () => {
-      setPending(null)
-    },
-  }
-}
-
-function useRowAction(actions: CheckActions, busy: { current: boolean }) {
-  const { t } = useTranslation()
-  return (id: string, action: BulkCheckAction): void => {
-    runRow(id, action, { actions, busy, t })
-  }
-}
-
-export function useChecksBulkActions(
-  space: string,
-  filters: CheckApiFilters,
-  totalCount: number,
-  onFinished: () => void,
-): ChecksBulkActions {
-  const actions = useCheckActions(space)
+export function useChecksBulkActions({
+  space,
+  filters,
+  totalCount,
+  onFinished,
+  confirmDelete,
+}: UseChecksBulkActionsOptions): ChecksBulkActions {
   const bulk = useBulkMutation(space, onFinished)
-  const deletion = useDeleteFlow({ filters, totalCount, start: bulk.start })
-  const onRowAction = useRowAction(actions, bulk.busy)
+  const rowAction = useCheckActionMutation(space)
 
   function onBulkAction(action: BulkCheckAction, selection: SelectionState): void {
+    const count = deleteCount(selection, totalCount)
+    const request = requestOf(action, selection, filters, count)
     if (action === BulkCheckAction.DELETE) {
-      deletion.open(action, selection)
+      confirmDelete(count, () => {
+        bulk.start(request)
+      })
       return
     }
-    bulk.start(requestOf(action, selection, filters, deleteCount(selection, totalCount)))
+    bulk.start(request)
+  }
+
+  function onRowAction(id: string, action: BulkCheckAction): void {
+    if (bulk.running) {
+      return
+    }
+    rowAction.mutate({ action, id })
   }
 
   return {
@@ -183,9 +120,5 @@ export function useChecksBulkActions(
     onRowAction,
     message: bulk.message,
     running: bulk.running,
-    deleteOpen: deletion.pending !== null,
-    deleteCount: deletion.pending?.count ?? 0,
-    cancelDelete: deletion.cancel,
-    confirmDelete: deletion.confirm,
   }
 }
