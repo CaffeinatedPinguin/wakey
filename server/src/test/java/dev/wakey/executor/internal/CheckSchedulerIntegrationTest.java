@@ -26,6 +26,8 @@ import dev.wakey.checks.internal.CheckResultConsumerFixture;
 import dev.wakey.checks.internal.CheckResultStore;
 import dev.wakey.checks.internal.CheckStore;
 import dev.wakey.leadership.LeaderLease;
+import dev.wakey.leadership.LeaderLoopRunner;
+import dev.wakey.leadership.LeadershipProperties;
 import dev.wakey.leadership.LeaseGrant;
 import dev.wakey.spaces.Space;
 import dev.wakey.spaces.SpaceMember;
@@ -36,11 +38,14 @@ import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.testsupport.TestClock;
 import dev.wakey.web.CurrentUser;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
@@ -83,6 +88,8 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
 
     private CheckSchedulerTasks tasks;
 
+    private ExecutorService taskExecutor;
+
     private String subject;
 
     private String slug;
@@ -97,7 +104,8 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         results = bean(CheckResults.class);
         consumer = CheckResultConsumerFixture.of(applicationContext());
         transactions = bean(PlatformTransactionManager.class);
-        tasks = new CheckSchedulerTasks(PARALLELISM);
+        taskExecutor = Executors.newVirtualThreadPerTaskExecutor();
+        tasks = new CheckSchedulerTasks(PARALLELISM, taskExecutor);
         SpaceService spaces = bean(SpaceService.class);
         subject = uniqueSubject("scheduler");
         slug = uniqueSlug("scheduler");
@@ -109,7 +117,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
     @AfterEach
     void tearDown() {
         clock.clearPin();
-        tasks.close();
+        taskExecutor.shutdownNow();
     }
 
     @Test
@@ -185,15 +193,18 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         RecordingExecutor executor = new RecordingExecutor(clock);
         CheckScheduler scheduler = scheduler(executor);
         clock.pinAt(dueAt(check));
+        LeadershipProperties properties = new LeadershipProperties("holder", Duration.ofSeconds(30));
+        CheckSchedulerLoop loop = new CheckSchedulerLoop(scheduler);
         LeaderLease followerLease = lease(Optional.empty());
         LeaderLease leaderLease = lease(grant());
-        CheckSchedulerLoop follower = new CheckSchedulerLoop(followerLease, scheduler, clock);
-        CheckSchedulerLoop leader = new CheckSchedulerLoop(leaderLease, scheduler, clock);
+        LeaderLoopRunner follower =
+                new LeaderLoopRunner(followerLease, properties, List.of(loop), Runnable::run, clock);
+        LeaderLoopRunner leader = new LeaderLoopRunner(leaderLease, properties, List.of(loop), Runnable::run, clock);
 
         // when
-        boolean followerScheduled = follower.runOnce();
+        boolean followerScheduled = follower.runOnce(loop);
         int callsAfterFollower = executor.calls();
-        boolean leaderScheduled = leader.runOnce();
+        boolean leaderScheduled = leader.runOnce(loop);
         int callsAfterLeader = executor.calls();
 
         // then
@@ -256,8 +267,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
             Check check = checks.get(space.id(), id);
             clock.pinAt(dueAt(check));
             CheckScheduler scheduler = scheduler(HttpCheckFixture.executor(address -> true));
-            LeaderLease leaderLease = lease(grant());
-            CheckSchedulerLoop loop = new CheckSchedulerLoop(leaderLease, scheduler, clock);
+            CheckSchedulerLoop loop = new CheckSchedulerLoop(scheduler);
 
             // when
             loop.runOnce();
@@ -345,6 +355,11 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
 
             @Override
             public void release(String name) {}
+
+            @Override
+            public boolean holds(String name, long token) {
+                return grant.isPresent();
+            }
         };
     }
 

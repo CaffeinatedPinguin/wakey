@@ -14,6 +14,8 @@ import dev.wakey.checks.CheckStatePolicy;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.ErrorCategory;
 import dev.wakey.leadership.LeaderLease;
+import dev.wakey.leadership.LeaderLoopRunner;
+import dev.wakey.leadership.LeadershipProperties;
 import dev.wakey.leadership.LeaseGrant;
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.testsupport.PostgresIntegrationTest;
@@ -200,13 +202,16 @@ class CheckResultConsumerIntegrationTest extends PostgresIntegrationTest {
         Optional<LeaseGrant> noGrant = Optional.empty();
         LeaderLease followerLease = lease(noGrant);
         LeaderLease leaderLease = bean(LeaderLease.class);
-        CheckResultConsumerLoop follower = new CheckResultConsumerLoop(followerLease, consumer, clock);
-        CheckResultConsumerLoop leader = new CheckResultConsumerLoop(leaderLease, consumer, clock);
+        LeadershipProperties properties = bean(LeadershipProperties.class);
+        CheckResultConsumerLoop loop = new CheckResultConsumerLoop(consumer);
+        LeaderLoopRunner follower =
+                new LeaderLoopRunner(followerLease, properties, List.of(loop), Runnable::run, clock);
+        LeaderLoopRunner leader = new LeaderLoopRunner(leaderLease, properties, List.of(loop), Runnable::run, clock);
 
         // when
-        boolean followerConsumed = follower.runOnce();
+        boolean followerConsumed = follower.runOnce(loop);
         Check afterFollower = checks.get(spaceId, id);
-        boolean leaderConsumed = leader.runOnce();
+        boolean leaderConsumed = leader.runOnce(loop);
         Check afterLeader = checks.get(spaceId, id);
 
         // then
@@ -270,6 +275,11 @@ class CheckResultConsumerIntegrationTest extends PostgresIntegrationTest {
 
             @Override
             public void release(String name) {}
+
+            @Override
+            public boolean holds(String name, long token) {
+                return grant.isPresent();
+            }
         };
     }
 

@@ -125,6 +125,27 @@ public interface LeaderLeaseContract {
     }
 
     @Test
+    default void holdsIsFalseAfterAnotherInstanceTookTheLease() {
+        // given
+        String name = unique("checks");
+        LeaderLease owner = lease("holder-a", TTL);
+        LeaseGrant first = owner.acquireOrRenew(name).orElseThrow();
+        boolean heldBeforeTakeover = owner.holds(name, first.fencingToken());
+
+        // when
+        jdbc().sql("UPDATE leader_lock SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1' SECOND WHERE name = :name")
+                .param("name", name)
+                .update();
+        LeaseGrant second = lease("holder-b", TTL).acquireOrRenew(name).orElseThrow();
+        boolean heldAfterTakeover = owner.holds(name, first.fencingToken());
+
+        // then
+        assertThat(heldBeforeTakeover).isTrue();
+        assertThat(second.fencingToken()).isEqualTo(first.fencingToken() + 1);
+        assertThat(heldAfterTakeover).isFalse();
+    }
+
+    @Test
     default void leasesWithDifferentNamesAreIndependent() {
         // given
         String checks = unique("checks");

@@ -4,24 +4,24 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.Semaphore;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Runs the checks of one scheduler cycle on virtual threads. The semaphore bounds how many
- * measurements run at the same time; the cycle waits for all of them so no check of the same
- * selection starts twice.
+ * Runs the checks of one scheduler cycle on the Spring-managed virtual-thread executor. The
+ * semaphore bounds how many measurements run at the same time; the cycle waits for all of them so
+ * no check of the same selection starts twice.
  */
 @Slf4j
-final class CheckSchedulerTasks implements AutoCloseable {
+final class CheckSchedulerTasks {
 
-    private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+    private final ExecutorService executor;
 
     private final Semaphore permits;
 
-    CheckSchedulerTasks(int parallelism) {
+    CheckSchedulerTasks(int parallelism, ExecutorService executor) {
+        this.executor = executor;
         this.permits = new Semaphore(parallelism);
     }
 
@@ -68,10 +68,5 @@ final class CheckSchedulerTasks implements AutoCloseable {
                 log.warn("Check scheduler task failed", exception.getCause());
             }
         }
-    }
-
-    @Override
-    public void close() {
-        executor.shutdownNow();
     }
 }

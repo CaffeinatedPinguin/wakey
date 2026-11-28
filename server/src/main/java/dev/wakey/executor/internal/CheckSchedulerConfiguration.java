@@ -1,5 +1,6 @@
 package dev.wakey.executor.internal;
 
+import java.util.concurrent.ExecutorService;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -9,8 +10,8 @@ import org.springframework.context.annotation.Configuration;
 @EnableConfigurationProperties(CheckSchedulerProperties.class)
 class CheckSchedulerConfiguration {
 
-    @Bean(destroyMethod = "close")
-    CheckSchedulerTasks checkSchedulerTasks(CheckSchedulerProperties properties) {
-        return new CheckSchedulerTasks(properties.parallelism());
+    @Bean
+    CheckSchedulerTasks checkSchedulerTasks(CheckSchedulerProperties properties, ExecutorService checkExecutor) {
+        return new CheckSchedulerTasks(properties.parallelism(), checkExecutor);
     }
 }

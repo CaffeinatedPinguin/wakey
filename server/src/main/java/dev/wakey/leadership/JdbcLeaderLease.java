@@ -50,6 +50,16 @@ final class JdbcLeaderLease implements LeaderLease {
             WHERE name = :name AND holder_id = :holderId
             """;
 
+    private static final String HOLDS_SQL = """
+            SELECT EXISTS(
+                SELECT 1
+                FROM leader_lock
+                WHERE name = :name
+                  AND holder_id = :holderId
+                  AND fencing_token = :token
+                  AND expires_at > CURRENT_TIMESTAMP)
+            """;
+
     private final JdbcClient jdbc;
 
     private final String holderId;
@@ -85,6 +95,16 @@ final class JdbcLeaderLease implements LeaderLease {
         } else {
             log.debug("Lease {} is not held by {}; nothing to release", name, holderId);
         }
+    }
+
+    @Override
+    public boolean holds(String name, long token) {
+        return jdbc.sql(HOLDS_SQL)
+                .param("name", name)
+                .param("holderId", holderId)
+                .param("token", token)
+                .query(Boolean.class)
+                .single();
     }
 
     private boolean renew(String name) {

@@ -11,6 +11,7 @@ import com.tngtech.archunit.core.domain.AccessTarget;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.domain.JavaConstructorCall;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaParameter;
@@ -29,6 +30,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.SmartLifecycle;
 import org.springframework.security.core.Authentication;
 
 class ArchitectureTest {
@@ -195,6 +197,57 @@ class ArchitectureTest {
                     }
                 }
             };
+
+    private static final Set<String> THREAD_CREATION_CLASSES =
+            Set.of("dev.wakey.leadership.LeaderLoopRunner", "dev.wakey.leadership.LeadershipConfiguration");
+
+    private static final Set<String> THREAD_FACTORY_METHODS = Set.of("ofVirtual", "ofPlatform", "startVirtualThread");
+
+    private static final DescribedPredicate<JavaMethodCall> CALLS_A_THREAD_OR_EXECUTOR_FACTORY =
+            new DescribedPredicate<>("call a thread or executor factory") {
+                @Override
+                public boolean test(JavaMethodCall call) {
+                    AccessTarget.MethodCallTarget target = call.getTarget();
+                    String owner = target.getOwner().getName();
+                    String name = target.getName();
+                    boolean threadFactory = owner.equals("java.lang.Thread") && THREAD_FACTORY_METHODS.contains(name);
+                    return owner.equals("java.util.concurrent.Executors") || threadFactory;
+                }
+            };
+
+    private static final ArchCondition<JavaClass> CREATE_THREADS_ONLY_IN_THE_LEADER_LOOP_RUNNER =
+            new ArchCondition<>("create threads or executors only in the leader loop runner") {
+                @Override
+                public void check(JavaClass javaClass, ConditionEvents events) {
+                    if (THREAD_CREATION_CLASSES.contains(javaClass.getName())) {
+                        return;
+                    }
+                    if (javaClass.isAssignableTo(SmartLifecycle.class)) {
+                        String message = javaClass.getName()
+                                + " implements SmartLifecycle; only LeaderLoopRunner manages the loop lifecycle.";
+                        events.add(SimpleConditionEvent.violated(javaClass, message));
+                    }
+                    for (JavaMethodCall call : javaClass.getMethodCallsFromSelf()) {
+                        if (CALLS_A_THREAD_OR_EXECUTOR_FACTORY.test(call)) {
+                            String target = call.getTarget().getOwner().getName() + "."
+                                    + call.getTarget().getName();
+                            String message =
+                                    javaClass.getName() + " calls " + target + "; use the leader loop runner executor.";
+                            events.add(SimpleConditionEvent.violated(javaClass, message));
+                        }
+                    }
+                    for (JavaConstructorCall call : javaClass.getConstructorCallsFromSelf()) {
+                        if (call.getTarget().getOwner().getName().equals("java.lang.Thread")) {
+                            String message =
+                                    javaClass.getName() + " creates a Thread; use the leader loop runner executor.";
+                            events.add(SimpleConditionEvent.violated(javaClass, message));
+                        }
+                    }
+                }
+            };
+
+    private static final ArchRule THREADS_COME_ONLY_FROM_THE_LEADER_LOOP_RUNNER =
+            classes().that().resideInAPackage("dev.wakey..").should(CREATE_THREADS_ONLY_IN_THE_LEADER_LOOP_RUNNER);
 
     private static final JavaClasses CLASSES = new ClassFileImporter()
             .withImportOption(new ImportOption.DoNotIncludeTests())
@@ -396,6 +449,16 @@ class ArchitectureTest {
             }
         }
         return false;
+    }
+
+    @Test
+    void threadsComeOnlyFromTheLeaderLoopRunner() {
+        // when
+        THREADS_COME_ONLY_FROM_THE_LEADER_LOOP_RUNNER.check(CLASSES);
+        JavaClass runner = CLASSES.get("dev.wakey.leadership.LeaderLoopRunner");
+
+        // then
+        assertThat(runner.isAssignableTo(SmartLifecycle.class)).isTrue();
     }
 
     @Test
