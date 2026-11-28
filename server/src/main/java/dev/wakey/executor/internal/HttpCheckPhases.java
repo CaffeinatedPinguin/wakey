@@ -1,5 +1,7 @@
 package dev.wakey.executor.internal;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.jspecify.annotations.Nullable;
@@ -8,6 +10,8 @@ import org.jspecify.annotations.Nullable;
 final class HttpCheckPhases {
 
     private static final long UNSET = -1L;
+
+    private final Instant checkedAt;
 
     private final long startedNanos = System.nanoTime();
 
@@ -18,6 +22,10 @@ final class HttpCheckPhases {
     private final AtomicLong tlsNanos = new AtomicLong(UNSET);
 
     private final AtomicLong firstByteNanos = new AtomicLong(UNSET);
+
+    HttpCheckPhases(Instant checkedAt) {
+        this.checkedAt = checkedAt;
+    }
 
     void dnsFinished() {
         mark(dnsNanos);
@@ -40,9 +48,24 @@ final class HttpCheckPhases {
         return connectNanos.get() != UNSET;
     }
 
-    /** The total wall time of the check so far. */
+    /** The moment the check started, taken from the injected clock. */
+    Instant checkedAt() {
+        return checkedAt;
+    }
+
+    /** The total wall time of the check so far, the only total duration of one check. */
     long totalMillis() {
         return elapsed(startedNanos, System.nanoTime());
+    }
+
+    /** The budget left for the next step, or null when the check used its whole budget. */
+    @Nullable
+    Duration remaining(Duration budget) {
+        long leftNanos = budget.toNanos() - (System.nanoTime() - startedNanos);
+        if (leftNanos <= 0) {
+            return null;
+        }
+        return Duration.ofNanos(leftNanos);
     }
 
     Data data() {

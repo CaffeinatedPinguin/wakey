@@ -18,8 +18,6 @@ final class HttpPinnedAddressResolverGroup extends AddressResolverGroup<InetSock
 
     private final InetSocketAddress pinned;
 
-    private volatile boolean closed;
-
     HttpPinnedAddressResolverGroup(InetSocketAddress pinned) {
         this.pinned = pinned;
     }
@@ -27,16 +25,6 @@ final class HttpPinnedAddressResolverGroup extends AddressResolverGroup<InetSock
     @Override
     protected AddressResolver<InetSocketAddress> newResolver(EventExecutor executor) {
         return new PinnedAddressResolver(executor, pinned);
-    }
-
-    @Override
-    public void close() {
-        closed = true;
-        super.close();
-    }
-
-    boolean isClosed() {
-        return closed;
     }
 
     private static final class PinnedAddressResolver extends AbstractAddressResolver<InetSocketAddress> {

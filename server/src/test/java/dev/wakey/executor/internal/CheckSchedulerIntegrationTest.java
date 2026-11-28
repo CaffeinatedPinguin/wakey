@@ -10,7 +10,6 @@ import dev.wakey.checks.Check;
 import dev.wakey.checks.CheckActor;
 import dev.wakey.checks.CheckDraft;
 import dev.wakey.checks.CheckExecutor;
-import dev.wakey.checks.CheckFormDescriptor;
 import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckResults;
 import dev.wakey.checks.CheckSchedule;
@@ -270,7 +269,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
             UUID id = UUID.fromString(text(createdBody, "id"));
             Check check = checks.get(space.id(), id);
             clock.pinAt(dueAt(check));
-            CheckScheduler scheduler = scheduler(HttpCheckFixture.executor(address -> true));
+            CheckScheduler scheduler = scheduler(HttpCheckFixture.executor(true));
 
             // when
             scheduler.runCycle(schedulerGrant()).join();
@@ -520,11 +519,6 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
             action.accept(check);
             Instant checkedAt = clock.instant();
             return new CheckResult(null, checkedAt, CheckState.UP, null, 200, 5, "HTTP/2", null);
-        }
-
-        @Override
-        public CheckFormDescriptor formDescriptor() {
-            return new CheckFormDescriptor(CheckType.HTTP, List.of());
         }
 
         int calls() {

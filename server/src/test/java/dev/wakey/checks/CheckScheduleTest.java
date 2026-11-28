@@ -49,10 +49,5 @@ class CheckScheduleTest {
         public CheckResult execute(Check check) {
             throw new UnsupportedOperationException();
         }
-
-        @Override
-        public CheckFormDescriptor formDescriptor() {
-            return new CheckFormDescriptor(type, List.of());
-        }
     }
 }

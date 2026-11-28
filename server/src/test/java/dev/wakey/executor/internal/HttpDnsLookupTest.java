@@ -3,7 +3,7 @@ package dev.wakey.executor.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import dev.wakey.executor.internal.HttpCheckOutcome.FailureCause;
+import dev.wakey.executor.internal.HttpCheckFailure.FailureCause;
 import java.time.Clock;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;

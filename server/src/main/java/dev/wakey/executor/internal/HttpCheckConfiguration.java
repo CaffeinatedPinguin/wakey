@@ -42,14 +42,11 @@ class HttpCheckConfiguration {
     }
 
     @Bean
-    HttpCheckEnvironment httpCheckEnvironment(EgressPolicy egressPolicy, HttpDnsLookup dnsLookup) throws SSLException {
-        return new HttpCheckEnvironment(egressPolicy::allowsAll, dnsLookup::resolve, clientSslContext());
-    }
-
-    @Bean
-    CheckExecutor httpCheckExecutor(HttpCheckEnvironment environment, Clock clock, ObjectMapper objectMapper) {
-        HttpCheckOutcome outcome = new HttpCheckOutcome(objectMapper);
-        return new HttpCheckExecutor(environment, clock, outcome);
+    CheckExecutor httpCheckExecutor(
+            EgressPolicy egressPolicy, HttpDnsLookup dnsLookup, Clock clock, ObjectMapper objectMapper)
+            throws SSLException {
+        HttpCheckCall call = new HttpCheckCall(clientSslContext());
+        return new HttpCheckExecutor(egressPolicy, dnsLookup, call, clock, objectMapper);
     }
 
     /**

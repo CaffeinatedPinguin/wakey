@@ -1,8 +1,15 @@
 package dev.wakey.executor.internal;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+
 import dev.wakey.checks.Check;
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.CheckType;
+import dev.wakey.checks.EgressPolicy;
 import io.netty.handler.ssl.SslContext;
 import java.io.IOException;
 import java.net.InetAddress;
@@ -12,8 +19,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.BiFunction;
-import java.util.function.Predicate;
 import javax.net.ssl.SSLException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
@@ -31,26 +36,40 @@ final class HttpCheckFixture {
 
     private HttpCheckFixture() {}
 
-    static HttpCheckExecutor executor(Predicate<List<InetAddress>> policy) {
-        return executor(policy, DEFAULT_SSL_CONTEXT);
+    static HttpCheckExecutor executor(boolean allowAll) {
+        return executor(allowAll, DEFAULT_SSL_CONTEXT);
     }
 
-    static HttpCheckExecutor executor(Predicate<List<InetAddress>> policy, SslContext sslContext) {
-        HttpCheckEnvironment environment =
-                new HttpCheckEnvironment(policy, (host, timeout) -> List.of(LOOPBACK), sslContext);
-        return executor(environment);
+    static HttpCheckExecutor executor(boolean allowAll, SslContext sslContext) {
+        return executor(policy(allowAll), sslContext, List.of(LOOPBACK));
     }
 
-    static HttpCheckExecutor executor(HttpCheckEnvironment environment) {
-        HttpCheckOutcome outcome = new HttpCheckOutcome(MAPPER);
-        return new HttpCheckExecutor(environment, Clock.systemUTC(), outcome);
+    static HttpCheckExecutor executor(boolean allowAll, SslContext sslContext, List<InetAddress> addresses) {
+        return executor(policy(allowAll), sslContext, addresses);
     }
 
-    static HttpCheckEnvironment environment(
-            Predicate<List<InetAddress>> policy,
-            SslContext sslContext,
-            BiFunction<String, Duration, List<InetAddress>> lookup) {
-        return new HttpCheckEnvironment(policy, lookup, sslContext);
+    static HttpCheckExecutor executor(EgressPolicy policy) {
+        return executor(policy, DEFAULT_SSL_CONTEXT, List.of(LOOPBACK));
+    }
+
+    static HttpCheckExecutor executor(EgressPolicy policy, SslContext sslContext, List<InetAddress> addresses) {
+        HttpDnsLookup dnsLookup = mock(HttpDnsLookup.class);
+        doReturn(addresses).when(dnsLookup).resolve(anyString(), any(Duration.class));
+        return executor(policy, dnsLookup, sslContext);
+    }
+
+    static HttpCheckExecutor executor(EgressPolicy policy, HttpDnsLookup dnsLookup, SslContext sslContext) {
+        return executor(policy, dnsLookup, new HttpCheckCall(sslContext));
+    }
+
+    static HttpCheckExecutor executor(EgressPolicy policy, HttpDnsLookup dnsLookup, HttpCheckCall call) {
+        return new HttpCheckExecutor(policy, dnsLookup, call, Clock.systemUTC(), MAPPER);
+    }
+
+    static EgressPolicy policy(boolean allowAll) {
+        EgressPolicy policy = mock(EgressPolicy.class);
+        doReturn(allowAll).when(policy).allowsAll(anyList());
+        return policy;
     }
 
     static Check check(int port) {

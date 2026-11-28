@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.ErrorCategory;
-import dev.wakey.executor.internal.HttpCheckOutcome.FailureCause;
+import dev.wakey.executor.internal.HttpCheckFailure.FailureCause;
 import io.netty.channel.ConnectTimeoutException;
 import io.netty.handler.timeout.ReadTimeoutException;
 import java.io.IOException;

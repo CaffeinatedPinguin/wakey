@@ -1,14 +1,14 @@
 package dev.wakey.executor.internal;
 
-import dev.wakey.executor.internal.HttpCheckOutcome.FailureCause;
+import dev.wakey.executor.internal.HttpCheckFailure.FailureCause;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslHandler;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
-import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 import reactor.netty.http.HttpProtocol;
 import reactor.netty.http.client.HttpClient;
@@ -21,29 +21,32 @@ import reactor.netty.http.client.HttpClientResponse;
  */
 final class HttpCheckCall {
 
+    private static final int HTTPS_PORT = 443;
+
+    private static final int HTTP_PORT = 80;
+
     private final SslContext sslContext;
 
-    private final Function<InetSocketAddress, HttpPinnedAddressResolverGroup> resolverGroups;
-
-    HttpCheckCall(SslContext sslContext, Function<InetSocketAddress, HttpPinnedAddressResolverGroup> resolverGroups) {
+    HttpCheckCall(SslContext sslContext) {
         this.sslContext = sslContext;
-        this.resolverGroups = resolverGroups;
     }
 
-    Outcome execute(URI target, InetSocketAddress pinned, Duration timeout, HttpCheckPhases phases) {
-        HttpPinnedAddressResolverGroup resolvers = resolverGroups.apply(pinned);
+    Outcome execute(URI target, InetAddress address, Duration timeout, HttpCheckPhases phases) {
+        boolean secure = isSecure(target);
+        InetSocketAddress pinned = new InetSocketAddress(address, portOf(target, secure));
+        HttpPinnedAddressResolverGroup resolvers = new HttpPinnedAddressResolverGroup(pinned);
         try {
             HttpClient client = HttpClient.newConnection()
                     .resolver(resolvers)
                     .doOnChannelInit((observer, channel, remoteAddress) ->
                             channel.pipeline().addFirst(new HttpConnectPhaseHandler(phases)))
                     .doOnResponse((response, connection) -> phases.firstByte());
-            HttpClient prepared = isSecure(target) ? secure(client, phases) : client;
+            HttpClient prepared = secure ? secure(client, phases) : client;
             var future = prepared.get().uri(target).response().timeout(timeout).toFuture();
-            @Nullable HttpClientResponse response = null;
-            @Nullable Outcome outcome = null;
+            Outcome outcome;
             try {
-                response = future.get();
+                @Nullable HttpClientResponse response = future.get();
+                outcome = completed(response);
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
                 future.cancel(true);
@@ -52,10 +55,7 @@ final class HttpCheckCall {
                 Throwable cause = Objects.requireNonNullElse(exception.getCause(), exception);
                 boolean connected = phases.isConnected();
                 FailureCause reason = HttpCheckFailure.classifyNetwork(cause, connected);
-                outcome = new Failure(reason);
-            }
-            if (outcome == null) {
-                outcome = completed(response);
+                outcome = Outcome.failed(reason);
             }
             return outcome;
         } finally {
@@ -66,11 +66,10 @@ final class HttpCheckCall {
     private static Outcome completed(@Nullable HttpClientResponse response) {
         Outcome outcome;
         if (response == null) {
-            outcome = new Failure(FailureCause.LOCAL_NETWORK_ERROR);
+            outcome = Outcome.failed(FailureCause.LOCAL_NETWORK_ERROR);
         } else {
             int status = response.status().code();
-            String protocolVersion = protocolVersion(response);
-            outcome = new Success(new Result(status, protocolVersion));
+            outcome = Outcome.answered(status, protocolVersion(response));
         }
         return outcome;
     }
@@ -97,15 +96,26 @@ final class HttpCheckCall {
         return "https".equalsIgnoreCase(target.getScheme());
     }
 
-    /** The outcome of one exchange: either a response or the classified reason it did not arrive. */
-    sealed interface Outcome permits Success, Failure {}
+    private static int portOf(URI target, boolean secure) {
+        int port = target.getPort();
+        if (port >= 0) {
+            return port;
+        }
+        return secure ? HTTPS_PORT : HTTP_PORT;
+    }
 
-    /** A completed HTTP exchange. */
-    record Success(Result result) implements Outcome {}
+    /** The one outcome of an exchange: an answer, or the classified reason it did not arrive. */
+    record Outcome(
+            int status,
+            @Nullable String protocolVersion,
+            @Nullable FailureCause failure) {
 
-    /** A failed exchange with its classification. */
-    record Failure(FailureCause cause) implements Outcome {}
+        static Outcome answered(int status, String protocolVersion) {
+            return new Outcome(status, protocolVersion, null);
+        }
 
-    /** The status and negotiated protocol of one completed exchange. */
-    record Result(int status, String protocolVersion) {}
+        static Outcome failed(FailureCause cause) {
+            return new Outcome(0, null, cause);
+        }
+    }
 }

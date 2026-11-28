@@ -16,7 +16,7 @@ class HttpCheckExecutorTlsTest {
     void anH2ServerIsCheckedOverHttp2() {
         // given
         try (H2TestServer server = new H2TestServer()) {
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true, HttpTestTls.clientContext());
+            HttpCheckExecutor executor = HttpCheckFixture.executor(true, HttpTestTls.clientContext());
             Check check = HttpCheckFixture.httpsCheck("check.test", server.port());
 
             // when
@@ -33,7 +33,7 @@ class HttpCheckExecutorTlsTest {
     void anHttp11OnlyServerFallsBackToHttp11() throws IOException {
         // given
         try (HttpsTestServer server = new HttpsTestServer(200)) {
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true, HttpTestTls.clientContext());
+            HttpCheckExecutor executor = HttpCheckFixture.executor(true, HttpTestTls.clientContext());
             Check check = HttpCheckFixture.httpsCheck("check.test", server.port());
 
             // when
@@ -51,7 +51,7 @@ class HttpCheckExecutorTlsTest {
         // given
         try (HttpsTestServer server = new HttpsTestServer(200)) {
             int port = server.port();
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true, HttpTestTls.clientContext());
+            HttpCheckExecutor executor = HttpCheckFixture.executor(true, HttpTestTls.clientContext());
 
             // when
             CheckResult result = executor.execute(HttpCheckFixture.httpsCheck("check.test", port));
@@ -69,7 +69,7 @@ class HttpCheckExecutorTlsTest {
     void aCertificateForAnotherNameIsRejected() throws IOException {
         // given
         try (HttpsTestServer server = new HttpsTestServer(200)) {
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true, HttpTestTls.clientContext());
+            HttpCheckExecutor executor = HttpCheckFixture.executor(true, HttpTestTls.clientContext());
             Check check = HttpCheckFixture.httpsCheck("other.test", server.port());
 
             // when
@@ -88,7 +88,7 @@ class HttpCheckExecutorTlsTest {
     void theProductionTlsContextVerifiesTheHostName() throws IOException {
         // given
         try (HttpsTestServer server = new HttpsTestServer(200)) {
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true, HttpTestTls.clientContext());
+            HttpCheckExecutor executor = HttpCheckFixture.executor(true, HttpTestTls.clientContext());
             int port = server.port();
 
             // when

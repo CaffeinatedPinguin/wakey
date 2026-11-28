@@ -18,7 +18,7 @@ class HttpCheckExecutorStatusTest {
     void aSuccessfulResponseIsUp() throws IOException {
         // given
         try (HttpTestServer server = new HttpTestServer(200)) {
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true);
+            HttpCheckExecutor executor = HttpCheckFixture.executor(true);
             int port = server.port();
 
             // when
@@ -36,7 +36,7 @@ class HttpCheckExecutorStatusTest {
     void aServerErrorIsDown() throws IOException {
         // given
         try (HttpTestServer server = new HttpTestServer(500)) {
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true);
+            HttpCheckExecutor executor = HttpCheckFixture.executor(true);
             int port = server.port();
 
             // when
@@ -53,7 +53,7 @@ class HttpCheckExecutorStatusTest {
     void anUnreachableTargetIsDownWithItsCategory() throws IOException {
         // given
         int port = HttpCheckFixture.unusedPort();
-        HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true);
+        HttpCheckExecutor executor = HttpCheckFixture.executor(true);
 
         // when
         CheckResult result = executor.execute(HttpCheckFixture.check(port));
@@ -68,7 +68,7 @@ class HttpCheckExecutorStatusTest {
     void aBlockedAddressIsNeverConnected() throws IOException {
         // given
         try (HttpTestServer server = new HttpTestServer(200)) {
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> false);
+            HttpCheckExecutor executor = HttpCheckFixture.executor(false);
             int port = server.port();
 
             // when
@@ -85,7 +85,7 @@ class HttpCheckExecutorStatusTest {
     void blockedEgressNeverMakesTheTargetDown() throws IOException {
         // given
         try (HttpTestServer server = new HttpTestServer(200)) {
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> false);
+            HttpCheckExecutor executor = HttpCheckFixture.executor(false);
 
             // when
             int port = server.port();
@@ -102,15 +102,12 @@ class HttpCheckExecutorStatusTest {
         // given
         try (HttpTestServer server = new HttpTestServer(200)) {
             EgressPolicy policy = EgressTestPolicies.allowingPrivateNetworks();
-            HttpCheckEnvironment environment = HttpCheckFixture.environment(
-                    policy::allowsAll,
-                    HttpCheckFixture.sslContext(),
-                    (host, timeout) ->
-                            List.of(InetAddress.ofLiteral("10.0.0.1"), InetAddress.ofLiteral("169.254.169.254")));
+            List<InetAddress> addresses =
+                    List.of(InetAddress.ofLiteral("10.0.0.1"), InetAddress.ofLiteral("169.254.169.254"));
+            HttpCheckExecutor executor = HttpCheckFixture.executor(policy, HttpCheckFixture.sslContext(), addresses);
 
             // when
             int port = server.port();
-            HttpCheckExecutor executor = HttpCheckFixture.executor(environment);
             CheckResult result = executor.execute(HttpCheckFixture.check(port));
 
             // then

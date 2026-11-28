@@ -16,7 +16,7 @@ class HttpCheckExecutorConnectionTest {
     void theConnectionUsesTheResolvedIpAndKeepsTheHostHeader() throws IOException {
         // given
         try (HttpTestServer server = new HttpTestServer(200)) {
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true);
+            HttpCheckExecutor executor = HttpCheckFixture.executor(true);
             int port = server.port();
             String expectedHost = HttpCheckFixture.HOST + ":" + port;
 
@@ -33,7 +33,7 @@ class HttpCheckExecutorConnectionTest {
     void everyCheckOpensANewConnection() throws IOException {
         // given
         try (HttpTestServer server = new HttpTestServer(200)) {
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true);
+            HttpCheckExecutor executor = HttpCheckFixture.executor(true);
             int port = server.port();
 
             // when
@@ -49,7 +49,7 @@ class HttpCheckExecutorConnectionTest {
     void phasesAndProtocolVersionAreRecorded() throws IOException {
         // given
         try (HttpTestServer server = new HttpTestServer(200)) {
-            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true);
+            HttpCheckExecutor executor = HttpCheckFixture.executor(true);
             int port = server.port();
 
             // when
@@ -75,14 +75,11 @@ class HttpCheckExecutorConnectionTest {
         // given
         try (HttpTestServer server = new HttpTestServer(200)) {
             InetAddress refused = InetAddress.ofLiteral("127.0.0.2");
-            HttpCheckEnvironment environment = HttpCheckFixture.environment(
-                    addresses -> true,
-                    HttpCheckFixture.sslContext(),
-                    (host, timeout) -> List.of(refused, HttpCheckFixture.LOOPBACK));
+            List<InetAddress> addresses = List.of(refused, HttpCheckFixture.LOOPBACK);
+            HttpCheckExecutor executor = HttpCheckFixture.executor(true, HttpCheckFixture.sslContext(), addresses);
 
             // when
             int port = server.port();
-            HttpCheckExecutor executor = HttpCheckFixture.executor(environment);
             CheckResult result = executor.execute(HttpCheckFixture.check(port));
 
             // then
