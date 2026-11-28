@@ -8,8 +8,8 @@ import dev.wakey.checks.CheckError;
 import dev.wakey.checks.CheckFieldLimits;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.EgressPolicy;
-import dev.wakey.checks.EgressProperties;
 import dev.wakey.spaces.SpaceError;
+import dev.wakey.testsupport.EgressTestPolicies;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.ApiFieldError;
 import dev.wakey.web.CommonError;
@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 class CheckValidatorTest {
 
-    private static final EgressPolicy EGRESS_POLICY = new EgressPolicy(new EgressProperties(false));
+    private static final EgressPolicy EGRESS_POLICY = EgressTestPolicies.defaultPolicy();
 
     @Test
     void httpTargetMustBeAnHttpOrHttpsUrl() {

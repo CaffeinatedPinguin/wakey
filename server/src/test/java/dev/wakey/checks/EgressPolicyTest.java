@@ -2,13 +2,14 @@ package dev.wakey.checks;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.wakey.testsupport.EgressTestPolicies;
 import java.net.InetAddress;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class EgressPolicyTest {
 
-    private final EgressPolicy policy = new EgressPolicy(new EgressProperties(false));
+    private final EgressPolicy policy = EgressTestPolicies.defaultPolicy();
 
     @Test
     void privateLoopbackAndMetadataAddressesAreBlocked() {
@@ -95,7 +96,7 @@ class EgressPolicyTest {
     @Test
     void allowingPrivateNetworksNeverAllowsLoopbackOrMetadata() {
         // given
-        EgressPolicy permissive = new EgressPolicy(new EgressProperties(true));
+        EgressPolicy permissive = EgressTestPolicies.allowingPrivateNetworks();
 
         // when
         boolean privateAllowed = permissive.allows(address("10.1.2.3"));
@@ -119,11 +120,52 @@ class EgressPolicyTest {
     @Test
     void cloudMetadataStaysBlockedWhenPrivateNetworksAreAllowed() {
         // given
-        EgressPolicy permissive = new EgressPolicy(new EgressProperties(true));
+        EgressPolicy permissive = EgressTestPolicies.allowingPrivateNetworks();
         List<String> metadata = List.of("169.254.169.254", "100.100.100.200", "fd00:ec2::254");
 
         // when
         List<String> allowed = metadata.stream()
+                .filter(literal -> permissive.allows(address(literal)))
+                .toList();
+
+        // then
+        assertThat(allowed).isEmpty();
+    }
+
+    @Test
+    void ipv6LoopbackIsBlockedAsLoopback() {
+        // given
+        EgressPolicy permissive = EgressTestPolicies.allowingPrivateNetworks();
+
+        // when
+        boolean blocked = isBlocked("::1");
+        boolean blockedWhenPrivateNetworksAreAllowed = permissive.allows(address("::1"));
+
+        // then
+        assertThat(blocked).isTrue();
+        assertThat(blockedWhenPrivateNetworksAreAllowed).isFalse();
+    }
+
+    @Test
+    void sixToFourIsBlocked() {
+        // given
+        List<String> sixToFour = List.of("2002:7f00:1::", "2002:a00:1::", "2002:808:808::");
+
+        // when
+        List<String> allowed = sixToFour.stream().filter(this::allows).toList();
+
+        // then
+        assertThat(allowed).isEmpty();
+    }
+
+    @Test
+    void metadataStaysBlockedWhenPrivateNetworksAreAllowed() {
+        // given
+        EgressPolicy permissive = EgressTestPolicies.allowingPrivateNetworks();
+        List<String> metadataInsidePrivateRanges = List.of("100.100.100.200", "fd00:ec2::254");
+
+        // when
+        List<String> allowed = metadataInsidePrivateRanges.stream()
                 .filter(literal -> permissive.allows(address(literal)))
                 .toList();
 

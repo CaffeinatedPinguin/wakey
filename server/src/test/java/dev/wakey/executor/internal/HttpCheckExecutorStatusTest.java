@@ -5,8 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.EgressPolicy;
-import dev.wakey.checks.EgressProperties;
 import dev.wakey.checks.ErrorCategory;
+import dev.wakey.testsupport.EgressTestPolicies;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.util.List;
@@ -101,7 +101,7 @@ class HttpCheckExecutorStatusTest {
     void aMixedDnsAnswerIsBlockedAsAWhole() throws IOException {
         // given
         try (HttpTestServer server = new HttpTestServer(200)) {
-            EgressPolicy policy = new EgressPolicy(new EgressProperties(true));
+            EgressPolicy policy = EgressTestPolicies.allowingPrivateNetworks();
             HttpCheckEnvironment environment = HttpCheckFixture.environment(
                     policy::allowsAll,
                     HttpCheckFixture.sslContext(),
