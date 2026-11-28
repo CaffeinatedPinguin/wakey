@@ -43,6 +43,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.validation.BindValidationException;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -377,7 +378,22 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
                     // then
                     assertThat(context).hasFailed();
                     Throwable failure = context.getStartupFailure();
-                    assertThat(failure).hasMessageContaining("Exactly one plan");
+                    assertThat(failure).rootCause().hasMessageContaining("Exactly one plan");
+                });
+    }
+
+    @Test
+    void aPlanWithANonPositiveLimitStopsTheStartup() {
+        // given
+        ApplicationContextRunner runner =
+                new ApplicationContextRunner().withUserConfiguration(PlansConfiguration.class);
+
+        // when
+        runner.withPropertyValues("wakey.plans.small.default=true", "wakey.plans.small.api-requests-per-minute=0")
+                .run(context -> {
+                    // then the bind validation names the invalid plan property
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure()).hasRootCauseInstanceOf(BindValidationException.class);
                 });
     }
 

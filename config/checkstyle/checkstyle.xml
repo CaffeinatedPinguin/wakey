@@ -85,7 +85,7 @@
     </module>
     <module name="RegexpSinglelineJava">
       <property name="id" value="headerNameLiteral"/>
-      <property name="format" value="&quot;(Accept|Authorization|Cache-Control|Content-Type|ETag|If-Match|If-None-Match|Location)&quot;"/>
+      <property name="format" value="&quot;(Accept|Authorization|Cache-Control|Content-Type|ETag|If-Match|If-None-Match|Location|Retry-After|WWW-Authenticate)&quot;"/>
       <property name="message" value="Use HttpHeaders constants instead of a header name literal."/>
       <property name="ignoreComments" value="true"/>
     </module>

@@ -1,5 +1,7 @@
 package dev.wakey.settings;
 
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.bind.Name;
 
@@ -10,8 +12,8 @@ import org.springframework.boot.context.properties.bind.Name;
  */
 public record PlanProperties(
         @Name("default") boolean defaultPlan,
-        @Nullable Integer minInterval,
-        @Nullable Integer maxTimeout,
-        @Nullable Integer maxRetries,
-        @Nullable Integer maxChecks,
-        @Nullable Integer apiRequestsPerMinute) {}
+        @Positive @Nullable Integer minInterval,
+        @Positive @Nullable Integer maxTimeout,
+        @PositiveOrZero @Nullable Integer maxRetries,
+        @Positive @Nullable Integer maxChecks,
+        @Positive @Nullable Integer apiRequestsPerMinute) {}

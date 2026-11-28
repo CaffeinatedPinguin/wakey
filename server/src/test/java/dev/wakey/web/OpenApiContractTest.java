@@ -53,6 +53,14 @@ class OpenApiContractTest extends SecurityIntegrationTest {
     // Every entry needs a justification in ADR 0006 before it is added.
     private static final Set<String> PUBLIC_OPERATIONS = Set.of();
 
+    private static final List<String> SESSION_ONLY_OPERATIONS = List.of(
+            "get /api/v1/me/sessions",
+            "delete /api/v1/me/sessions",
+            "delete /api/v1/me/sessions/{id}",
+            "get /api/v1/spaces/{slug}/tokens",
+            "post /api/v1/spaces/{slug}/tokens",
+            "delete /api/v1/spaces/{slug}/tokens/{id}");
+
     private static final String ERROR_SCHEMA_REF = "#/components/schemas/ProblemDetail";
 
     private static final String SPACE_ROLE_REFERENCE = "#/components/schemas/" + SpaceRole.class.getSimpleName();
@@ -806,6 +814,55 @@ class OpenApiContractTest extends SecurityIntegrationTest {
             requirement.propertyNames().forEach(names::add);
         }
         return names;
+    }
+
+    private static boolean isSessionOnly(JsonNode document, JsonNode operation) {
+        return securityNames(document, operation).equals(List.of("sessionAuth"));
+    }
+
+    @Test
+    void sessionOnlyOperationsDoNotDocumentTooManyRequests() throws Exception {
+        // given
+        JsonNode paths = MAPPER.readTree(generatedContract()).path("paths");
+        JsonNode meResponses = paths.path("/api/v1/me").path("get").path("responses");
+
+        // when
+        for (String label : SESSION_ONLY_OPERATIONS) {
+            String[] parts = label.split(" ");
+            JsonNode operation = paths.path(parts[1]).path(parts[0]);
+            JsonNode responses = operation.path("responses");
+            assertThat(operation.isMissingNode()).as(label).isFalse();
+            assertThat(responses.has("429")).as(label).isFalse();
+        }
+
+        // then
+        assertThat(meResponses.has("429")).isTrue();
+    }
+
+    @Test
+    void everyTokenAvailableOperationDocumentsTooManyRequestsWithRetryAfter() throws Exception {
+        // given
+        JsonNode document = MAPPER.readTree(generatedContract());
+        JsonNode paths = document.path("paths");
+        int checked = 0;
+
+        // when
+        for (String path : paths.propertyNames()) {
+            for (String method : HTTP_METHODS) {
+                JsonNode operation = paths.path(path).path(method);
+                if (operation.isMissingNode() || isSessionOnly(document, operation)) {
+                    continue;
+                }
+                checked++;
+                JsonNode response = operation.path("responses").path("429");
+                JsonNode headers = response.path("headers");
+                assertThat(response.isMissingNode()).as(path + " " + method).isFalse();
+                assertThat(headers.has("Retry-After")).as(path + " " + method).isTrue();
+            }
+        }
+
+        // then
+        assertThat(checked).isPositive();
     }
 
     @Test

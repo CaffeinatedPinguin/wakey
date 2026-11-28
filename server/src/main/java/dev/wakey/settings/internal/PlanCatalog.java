@@ -24,23 +24,10 @@ public final class PlanCatalog {
         this.plans = plans;
     }
 
-    /** Validates the plans at startup: exactly one is the default when any plan is configured. */
+    /** Wraps the already validated plans; an empty map means the built-in unrestricted plan. */
     public static PlanCatalog from(Map<String, PlanProperties> configuredPlans) {
         Map<String, PlanProperties> plans =
                 configuredPlans.isEmpty() ? Map.of(BUILT_IN_PLAN, UNRESTRICTED) : Map.copyOf(configuredPlans);
-        long defaultPlans =
-                plans.values().stream().filter(PlanProperties::defaultPlan).count();
-        if (defaultPlans != 1L) {
-            throw new IllegalStateException(
-                    "Exactly one plan must set wakey.plans.<name>.default=true, but " + defaultPlans + " do");
-        }
-        for (Map.Entry<String, PlanProperties> entry : plans.entrySet()) {
-            Integer apiRequests = entry.getValue().apiRequestsPerMinute();
-            if (apiRequests != null && apiRequests < 1) {
-                throw new IllegalStateException("Plan '" + entry.getKey()
-                        + "' must set wakey.plans.<name>.api-requests-per-minute to at least 1");
-            }
-        }
         return new PlanCatalog(plans);
     }
 
