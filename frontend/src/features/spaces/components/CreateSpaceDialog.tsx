@@ -44,7 +44,7 @@ function SpaceDialogActions({ isPending }: { isPending: boolean }): ReactElement
   return (
     <Group justify="flex-end">
       <Button variant="default" type="reset">
-        {t('spaces.create.cancel')}
+        {t('common.cancel')}
       </Button>
       <Button type="submit" loading={isPending}>
         {t('spaces.create.submit')}

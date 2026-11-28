@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../../app/i18n'
-import { SettingGroup, SettingSource } from '../../shared/api/generated/enums'
+import { SettingGroup, SettingSource, SettingType } from '../../shared/api/generated/enums'
 import { renderWithProviders } from '../../test/providers'
 import { installViewport } from '../../test/viewport'
 import { GeneralDefaultsView } from './GeneralDefaultsView'
@@ -20,14 +20,14 @@ const groups: readonly SettingsGroup[] = [
         label: 'Nazwa przestrzeni',
         value: 'Produkcja',
         source: SettingSource.SPACE,
-        kind: 'text',
+        type: SettingType.STRING,
       },
       {
         key: 'language',
         label: 'Język',
         value: 'Polski',
         source: SettingSource.INSTANCE,
-        kind: 'select',
+        type: SettingType.ENUM,
         options: [
           { value: 'pl', label: 'Polski' },
           { value: 'en', label: 'English' },
@@ -39,7 +39,7 @@ const groups: readonly SettingsGroup[] = [
         value: 'Europe/Warsaw',
         source: SettingSource.SPACE,
         overriddenValue: 'UTC',
-        kind: 'select',
+        type: SettingType.ENUM,
         options: [
           { value: 'UTC', label: 'UTC' },
           { value: 'Europe/Warsaw', label: 'Europe/Warsaw' },
@@ -57,7 +57,7 @@ const groups: readonly SettingsGroup[] = [
         value: '300',
         source: SettingSource.SPACE,
         overriddenValue: '60 s',
-        kind: 'number',
+        type: SettingType.INTEGER,
         unit: 's',
       },
       {
@@ -65,7 +65,7 @@ const groups: readonly SettingsGroup[] = [
         label: 'Timeout',
         value: '10',
         source: SettingSource.INSTANCE,
-        kind: 'number',
+        type: SettingType.INTEGER,
         unit: 's',
       },
     ],
@@ -82,7 +82,7 @@ const inheritedGroups: readonly SettingsGroup[] = [
         label: 'Timeout',
         value: '10',
         source: SettingSource.INSTANCE,
-        kind: 'number',
+        type: SettingType.INTEGER,
         unit: 's',
       },
     ],

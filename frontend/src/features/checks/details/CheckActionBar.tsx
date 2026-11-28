@@ -21,7 +21,7 @@ interface ActionListProps {
   readonly onDelete: () => void
 }
 
-type IconComponent = ComponentType<{ size?: number }>
+type IconComponent = ComponentType<{ size?: string | number }>
 
 const ACTION_LABEL_KEYS: Record<BulkCheckAction, string> = {
   [BulkCheckAction.PAUSE]: 'checks.details.actions.pause',
@@ -73,7 +73,7 @@ function MobileMenuAction({ action, busy, onAction }: MobileMenuActionProps): Re
 
   return (
     <Menu.Item
-      leftSection={<Icon size={16} />}
+      leftSection={<Icon size="var(--app-size-icon)" />}
       style={touchStyle}
       disabled={busy}
       onClick={() => {
@@ -94,7 +94,7 @@ function MobileActions(props: ActionListProps): ReactElement {
       <Menu.Target>
         <Button
           variant="default"
-          leftSection={<IconDots size={16} />}
+          leftSection={<IconDots size="var(--app-size-icon)" />}
           aria-label={t('checks.details.actions.menu')}
           style={touchStyle}
           disabled={props.busy}
@@ -105,7 +105,7 @@ function MobileActions(props: ActionListProps): ReactElement {
       <Menu.Dropdown>
         <MobileMenuAction action={pauseAction} busy={props.busy} onAction={props.onAction} />
         <Menu.Item
-          leftSection={<IconTrash size={16} />}
+          leftSection={<IconTrash size="var(--app-size-icon)" />}
           style={touchStyle}
           disabled={props.busy}
           onClick={props.onDelete}
@@ -127,7 +127,7 @@ function confirmDelete(t: TFunction, onConfirm: () => void): void {
     ),
     labels: {
       confirm: t('checks.details.delete.confirm'),
-      cancel: t('checks.details.delete.cancel'),
+      cancel: t('common.cancel'),
     },
     confirmProps: { color: 'danger' },
     onConfirm,

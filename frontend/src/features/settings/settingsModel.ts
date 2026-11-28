@@ -1,17 +1,8 @@
 import type { TFunction } from 'i18next'
-import { SettingKind } from './types'
 import type { SettingOption, SettingRowData, SettingsGroup } from './types'
 import { SettingGroup, SettingType, SpaceRole } from '../../shared/api/generated/enums'
 import type { SpaceAccess, SpaceSetting } from './api/settings.schemas'
 import { settingPath } from './settingsForm'
-
-// The descriptor type chooses the control; the contract values stay the only
-// source of truth for what a setting is.
-const KIND_BY_TYPE: Record<SettingType, SettingKind> = {
-  [SettingType.STRING]: SettingKind.TEXT,
-  [SettingType.INTEGER]: SettingKind.NUMBER,
-  [SettingType.ENUM]: SettingKind.SELECT,
-}
 
 // Only labels live in i18n; a key without a translation is shown as it arrives.
 function labelFor(key: string, t: TFunction): string {
@@ -20,11 +11,13 @@ function labelFor(key: string, t: TFunction): string {
 
 function optionsFor(setting: SpaceSetting, t: TFunction): readonly SettingOption[] {
   const values = setting.options ?? []
-  return values.map((value) => ({ value, label: t(`settings.languages.${value}`) }))
+  return values.map((value) => ({
+    value,
+    label: t(`settings.options.${setting.key}.${value}`, { defaultValue: value }),
+  }))
 }
 
 function toRow(setting: SpaceSetting, t: TFunction): SettingRowData {
-  const kind = KIND_BY_TYPE[setting.type]
   const unit = setting.unit ?? undefined
   const min = setting.min ?? undefined
   const max = setting.max ?? undefined
@@ -34,9 +27,9 @@ function toRow(setting: SpaceSetting, t: TFunction): SettingRowData {
     label: labelFor(setting.key, t),
     value: setting.value,
     source: setting.source,
-    kind,
+    type: setting.type,
     ...(unit === undefined ? {} : { unit }),
-    ...(kind === SettingKind.SELECT ? { options: optionsFor(setting, t) } : {}),
+    ...(setting.type === SettingType.ENUM ? { options: optionsFor(setting, t) } : {}),
     ...(min === undefined ? {} : { min }),
     ...(max === undefined ? {} : { max }),
   }

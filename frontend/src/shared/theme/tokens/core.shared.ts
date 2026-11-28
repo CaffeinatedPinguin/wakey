@@ -42,6 +42,7 @@ export const sharedTokens = {
   '--app-size-flag': rem(20),
   '--app-size-icon-sm': rem(14),
   '--app-size-icon': rem(16),
+  '--app-size-icon-md': rem(18),
   '--app-size-icon-lg': rem(20),
   '--app-size-dropdown-min': rem(200),
   '--app-size-overlay-available': 'calc(100dvw - 2 * var(--app-space-16))',

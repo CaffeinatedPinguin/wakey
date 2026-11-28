@@ -1,5 +1,8 @@
-import { defaultVariantColorsResolver, type VariantColorsResolver } from '@mantine/core'
-import { relativeLuminance } from '../color'
+import {
+  defaultVariantColorsResolver,
+  isLightColor,
+  type VariantColorsResolver,
+} from '@mantine/core'
 import type { ComposedTokens } from '../tokens/compose'
 import { ColorScheme, type TokenMap } from '../tokens/types'
 import { controlBorder, transparentBorder } from './styles'
@@ -44,7 +47,7 @@ function resolveAlias(vars: TokenMap, name: `--${string}`, depth = 0): string {
 /** The text on a solid state: dark text needs a lighter fill, light text a darker one. */
 function mixKeyword(vars: TokenMap, prefix: `--${string}`): MixKeyword {
   const text = resolveAlias(vars, `${prefix}-on-solid` as `--${string}`)
-  return relativeLuminance(text) < 0.18 ? MixKeyword.WHITE : MixKeyword.BLACK
+  return isLightColor(text) ? MixKeyword.BLACK : MixKeyword.WHITE
 }
 
 function filledMix(tokens: ComposedTokens, scheme: ColorScheme, prefix: `--${string}`): string {

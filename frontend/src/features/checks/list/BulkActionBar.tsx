@@ -74,7 +74,7 @@ function DestructiveBulkActions({
           onSelectionChange({ mode: SelectionMode.NONE, ids: [] })
         }}
       >
-        {t('checks.list.selection.clear')}
+        {t('common.cancel')}
       </Button>
     </>
   )

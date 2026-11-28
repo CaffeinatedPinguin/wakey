@@ -52,7 +52,7 @@ export function CheckDetailsError(props: CheckDetailsErrorProps): ReactElement {
       <Stack gap="md">
         <Text>{t('checks.details.error.body')}</Text>
         <Button w="fit-content" onClick={props.onRetry}>
-          {t('checks.details.retry')}
+          {t('common.retry')}
         </Button>
       </Stack>
     </PageFrame>

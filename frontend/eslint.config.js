@@ -193,6 +193,10 @@ const tokenRestrictions = [
       'TemplateElement[value.raw=/#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![0-9a-fA-F])|(^|[^A-Za-z])px([^A-Za-z]|$)/]',
     message: tokenMessage,
   },
+  {
+    selector: "JSXAttribute[name.name='size'] > JSXExpressionContainer > Literal[value=/^\\d+$/]",
+    message: tokenMessage,
+  },
 ]
 
 const applicationFiles = ['src/app/**', 'src/features/**', 'src/routes/**']

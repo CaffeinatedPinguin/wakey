@@ -1,10 +1,8 @@
 import { CheckState } from '../../../shared/api/generated/enums'
-import { StatusState } from '../../../shared/ui'
+import { formatSeconds, StatusState } from '../../../shared/ui'
 import type { CheckDetailsData } from '../details/checkDetailsTypes'
 import type { CheckRowData, FacetOption, StateFacets } from '../list/types'
 import type { CheckRecord, StateCounts } from './checks.schemas'
-
-const INTERVAL_SUFFIX = ' s'
 
 // One lookup from the contract state to the badge state and the counter field:
 // the list, the details and the facet counts all read the same map.
@@ -36,7 +34,7 @@ export function toCheckRow(check: CheckRecord): CheckRowData {
   }
 }
 
-export function toCheckDetails(check: CheckRecord): CheckDetailsData {
+export function toCheckDetails(check: CheckRecord, locale: string): CheckDetailsData {
   return {
     name: check.name,
     target: check.target,
@@ -44,8 +42,8 @@ export function toCheckDetails(check: CheckRecord): CheckDetailsData {
     paused: check.paused,
     lastCheckedAt: check.lastResult?.checkedAt ?? check.updatedAt,
     facts: {
-      interval: `${check.intervalSeconds.toString()}${INTERVAL_SUFFIX}`,
-      timeout: `${check.timeoutSeconds.toString()}${INTERVAL_SUFFIX}`,
+      interval: formatSeconds(check.intervalSeconds, locale),
+      timeout: formatSeconds(check.timeoutSeconds, locale),
       type: check.type,
     },
   }

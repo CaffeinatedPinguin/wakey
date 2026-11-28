@@ -126,7 +126,7 @@ export function ResultsFooter({
       </Text>
       {hasNextPage ? (
         <Button variant="default" style={touchStyle} onClick={onLoadMore}>
-          {t('checks.list.loadMore')}
+          {t('common.loadMore')}
         </Button>
       ) : null}
     </Group>

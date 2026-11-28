@@ -105,7 +105,7 @@ it('a failed bulk action shows an error and the list is refreshed once', async (
   fireEvent.click(screen.getByRole('checkbox', { name: 'Zaznacz stronę' }))
   fireEvent.click(screen.getByRole('button', { name: 'Pauza' }))
 
-  expect(await screen.findByText('Nie masz uprawnień do wykonania tej akcji.')).toBeDefined()
+  expect(await screen.findByText('Brak uprawnień do tej operacji.')).toBeDefined()
   await waitFor(() => {
     expect(api.state.listCalls.length).toBe(initialCalls + 1)
   })

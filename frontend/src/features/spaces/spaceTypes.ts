@@ -1,3 +1,4 @@
+import type { QueryStatus } from '@tanstack/react-query'
 import type { SpaceRole } from '../../shared/api/generated/enums'
 
 export interface SpaceSummary {
@@ -12,19 +13,11 @@ export interface SpaceDetail extends SpaceSummary {
   version: number
 }
 
-export const SpacesStatus = {
-  LOADING: 'loading',
-  READY: 'ready',
-  EMPTY: 'empty',
-  ERROR: 'error',
-} as const
-export type SpacesStatus = (typeof SpacesStatus)[keyof typeof SpacesStatus]
-
 export interface SpaceListState {
   spaces: readonly SpaceSummary[]
   currentSlug: string
   currentName?: string | undefined
-  status: SpacesStatus
+  status: QueryStatus
   canCreate: boolean
   hasMore?: boolean
 }

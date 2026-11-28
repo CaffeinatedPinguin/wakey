@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import i18n from '../../app/i18n'
 import { commonResources } from '../i18n/resources'
 import { ApiException, ClientErrorCode } from './apiException'
-import { applyApiException } from './formErrors'
+import { apiErrorMessage, applyApiException } from './formErrors'
 import { ErrorCode } from './generated/enums'
 
 interface TestFormValues {
@@ -35,6 +35,38 @@ describe('server error translations', () => {
     }
     expect(commonResources.pl.errors.generic).not.toBe('errors.generic')
     expect(commonResources.en.errors.generic).not.toBe('errors.generic')
+  })
+
+  it('client error codes have their own translations', () => {
+    for (const code of [ClientErrorCode.UNKNOWN, ClientErrorCode.NETWORK]) {
+      expect(commonResources.pl.errors[code]).toBeDefined()
+      expect(commonResources.en.errors[code]).toBeDefined()
+    }
+  })
+})
+
+describe('apiErrorMessage', () => {
+  it('forwards the code params to the shared error vocabulary', () => {
+    const error = new ApiException({
+      code: ErrorCode.BULK_COUNT_CHANGED,
+      params: { expected: 1, actual: 2 },
+    })
+
+    expect(apiErrorMessage(pl, error)).toBe(
+      pl('errors.bulk_count_changed', { expected: 1, actual: 2 }),
+    )
+  })
+
+  it('uses the shared message for a forbidden response', () => {
+    const error = new ApiException({ status: 403, code: ErrorCode.FORBIDDEN })
+
+    expect(apiErrorMessage(pl, error)).toBe(pl('errors.forbidden'))
+  })
+
+  it('uses the network message for a transport failure', () => {
+    const error = new ApiException({ code: ClientErrorCode.NETWORK })
+
+    expect(apiErrorMessage(pl, error)).toBe(pl('errors.network'))
   })
 })
 
@@ -110,7 +142,7 @@ describe('applyApiException form messages', () => {
     expect(result.current.errors).toEqual({})
   })
 
-  it('an unknown server code falls back to the generic message', () => {
+  it('an unknown server code shows the unknown message', () => {
     const { result } = renderForm()
     const error = new ApiException({ code: ClientErrorCode.UNKNOWN })
     let message: string | null | undefined
@@ -119,6 +151,6 @@ describe('applyApiException form messages', () => {
       message = applyApiException(result.current, error, pl)
     })
 
-    expect(message).toBe(pl('errors.generic'))
+    expect(message).toBe(pl('errors.unknown'))
   })
 })

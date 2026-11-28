@@ -1,8 +1,8 @@
 import { NumberInput, Select, Text, TextInput } from '@mantine/core'
 import type { UseFormReturnType } from '@mantine/form'
 import type { KeyboardEvent, ReactElement, ReactNode } from 'react'
+import { SettingType } from '../../shared/api/generated/enums'
 import type { SettingsFormValues } from './settingsForm'
-import { SettingKind } from './types'
 import type { SettingRowData } from './types'
 
 type SettingsForm = UseFormReturnType<SettingsFormValues>
@@ -139,11 +139,12 @@ function SelectSetting({ row, form, error, onChange }: SettingFieldProps): React
 }
 
 export function SettingField(props: SettingFieldProps): ReactElement {
-  if (props.row.kind === SettingKind.SELECT) {
-    return <SelectSetting {...props} />
+  switch (props.row.type) {
+    case SettingType.ENUM:
+      return <SelectSetting {...props} />
+    case SettingType.INTEGER:
+      return <NumberSetting {...props} />
+    case SettingType.STRING:
+      return <TextSetting {...props} />
   }
-  if (props.row.kind === SettingKind.NUMBER) {
-    return <NumberSetting {...props} />
-  }
-  return <TextSetting {...props} />
 }

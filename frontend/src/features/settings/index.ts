@@ -6,7 +6,6 @@ export type {
   GeneralDefaultsData,
   GeneralDefaultsViewProps,
   SettingErrors,
-  SettingKind,
   SettingOption,
   SettingRowData,
   SettingSource,

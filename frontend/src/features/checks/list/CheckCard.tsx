@@ -2,7 +2,7 @@ import { Badge, Box, Checkbox, Group, Paper, Stack, Text } from '@mantine/core'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BulkCheckAction } from '../../../shared/api/generated/enums'
-import { StatusBadge } from '../../../shared/ui'
+import { formatRelativeAge, formatSeconds, StatusBadge } from '../../../shared/ui'
 import { cardStyle, monoStyle } from './listStyles'
 import { RowMenu } from './RowMenu'
 import { isRowSelected, rowSelection } from './selection'
@@ -17,7 +17,11 @@ export interface CheckCardProps {
 }
 
 function CardMeta({ row }: { row: CheckRowData }): ReactElement {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const lastResult =
+    row.lastResultAt === null
+      ? t('checks.list.never')
+      : formatRelativeAge(row.lastResultAt, new Date(), i18n.language)
 
   return (
     <Group gap="xs" wrap="wrap">
@@ -25,10 +29,10 @@ function CardMeta({ row }: { row: CheckRowData }): ReactElement {
         {row.type}
       </Text>
       <Text size="xs" c="dimmed">
-        {t('checks.list.intervalSeconds', { count: row.intervalSeconds })}
+        {formatSeconds(row.intervalSeconds, i18n.language)}
       </Text>
       <Text size="xs" c="dimmed">
-        {row.lastResultAt ?? t('checks.list.never')}
+        {lastResult}
       </Text>
       {row.tags.map((tag) => (
         <Badge key={tag} variant="outline" size="sm">

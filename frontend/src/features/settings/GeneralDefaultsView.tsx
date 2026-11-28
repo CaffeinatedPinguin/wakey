@@ -111,7 +111,7 @@ function RestoreAllAction({
   return (
     <Button
       variant="default"
-      leftSection={<IconArrowBackUp size={16} />}
+      leftSection={<IconArrowBackUp size="var(--app-size-icon)" />}
       disabled={disabled}
       onClick={onClick}
     >
@@ -137,7 +137,7 @@ function openRestoreAllConfirm(t: TFunction, onConfirm: () => void): void {
     children: <Text size="sm">{t('settings.restoreAllBody')}</Text>,
     labels: {
       confirm: t('settings.restoreAllConfirm'),
-      cancel: t('settings.cancel'),
+      cancel: t('common.cancel'),
     },
     confirmProps: { color: 'danger' },
     onConfirm,

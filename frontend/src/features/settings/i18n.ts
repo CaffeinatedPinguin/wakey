@@ -15,9 +15,11 @@ export const resources = {
           retries: 'Ponowienia',
         },
       },
-      languages: {
-        pl: 'Polski',
-        en: 'English',
+      options: {
+        language: {
+          pl: 'Polski',
+          en: 'English',
+        },
       },
       columns: {
         setting: 'Ustawienie',
@@ -39,10 +41,8 @@ export const resources = {
       restoreAllBody:
         'Wszystkie wartości własne wrócą do dziedziczenia. Tej operacji nie można cofnąć.',
       restoreAllConfirm: 'Tak, przywróć wszystkie',
-      cancel: 'Anuluj',
       loading: 'Ładowanie ustawień…',
       error: 'Nie udało się wczytać ustawień.',
-      retry: 'Spróbuj ponownie',
       empty: 'Brak ustawień do wyświetlenia.',
       fieldError: {
         outOfPlan: 'Poza planem: maksymalnie {{bound}}.',
@@ -70,9 +70,11 @@ export const resources = {
           retries: 'Retries',
         },
       },
-      languages: {
-        pl: 'Polski',
-        en: 'English',
+      options: {
+        language: {
+          pl: 'Polski',
+          en: 'English',
+        },
       },
       columns: {
         setting: 'Setting',
@@ -93,10 +95,8 @@ export const resources = {
       restoreAllTitle: 'Restore all values?',
       restoreAllBody: 'All own values return to inheritance. This cannot be undone.',
       restoreAllConfirm: 'Yes, restore all',
-      cancel: 'Cancel',
       loading: 'Loading settings…',
       error: 'Could not load the settings.',
-      retry: 'Try again',
       empty: 'No settings to show.',
       fieldError: {
         outOfPlan: 'Outside the plan: at most {{bound}}.',

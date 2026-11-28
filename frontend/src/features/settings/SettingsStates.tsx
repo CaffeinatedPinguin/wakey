@@ -20,15 +20,19 @@ export function SettingsError({ onRetry }: { onRetry: () => void }): ReactElemen
   const { t } = useTranslation()
 
   return (
-    <Alert color="danger" title={t('settings.error')} icon={<IconAlertTriangle size={16} />}>
+    <Alert
+      color="danger"
+      title={t('settings.error')}
+      icon={<IconAlertTriangle size="var(--app-size-icon)" />}
+    >
       <Stack gap="sm" align="flex-start">
         <Button
           variant="light"
-          leftSection={<IconRefresh size={16} />}
+          leftSection={<IconRefresh size="var(--app-size-icon)" />}
           onClick={onRetry}
           style={{ minHeight: 'var(--app-size-control-touch)' }}
         >
-          {t('settings.retry')}
+          {t('common.retry')}
         </Button>
       </Stack>
     </Alert>

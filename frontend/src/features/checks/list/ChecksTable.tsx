@@ -2,7 +2,7 @@ import { Badge, Checkbox, Group, Table, Text } from '@mantine/core'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BulkCheckAction } from '../../../shared/api/generated/enums'
-import { StatusBadge } from '../../../shared/ui'
+import { formatRelativeAge, formatSeconds, StatusBadge } from '../../../shared/ui'
 import { monoStyle } from './listStyles'
 import { RowMenu } from './RowMenu'
 import { isRowSelected, pageSelection, rowSelection } from './selection'
@@ -53,8 +53,12 @@ function TagsCell({ tags }: { tags: string[] }): ReactElement {
 }
 
 function CheckTableRow(props: CheckTableRowProps): ReactElement {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { row } = props
+  const lastResult =
+    row.lastResultAt === null
+      ? t('checks.list.never')
+      : formatRelativeAge(row.lastResultAt, new Date(), i18n.language)
 
   return (
     <Table.Tr>
@@ -78,10 +82,8 @@ function CheckTableRow(props: CheckTableRowProps): ReactElement {
       <Table.Td>
         <TypeCell row={row} />
       </Table.Td>
-      <Table.Td className="app-num">
-        {t('checks.list.intervalSeconds', { count: row.intervalSeconds })}
-      </Table.Td>
-      <Table.Td>{row.lastResultAt ?? t('checks.list.never')}</Table.Td>
+      <Table.Td className="app-num">{formatSeconds(row.intervalSeconds, i18n.language)}</Table.Td>
+      <Table.Td>{lastResult}</Table.Td>
       <Table.Td>
         <TagsCell tags={row.tags} />
       </Table.Td>

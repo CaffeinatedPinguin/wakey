@@ -1,5 +1,7 @@
 import {
   infiniteQueryOptions,
+  queryOptions,
+  skipToken,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -40,17 +42,15 @@ export function useSpaces(): UseInfiniteQueryResult<InfiniteData<SpacesPage>> {
   return useInfiniteQuery(spacesListQueryOptions)
 }
 
-export function useSpace(slug: string | undefined): UseQueryResult<SpaceDetail> {
-  return useQuery({
+function spaceQueryOptions(slug: string | undefined) {
+  return queryOptions({
     queryKey: spacesQueryKeys.detail(slug ?? ''),
-    queryFn: ({ signal }) => {
-      if (slug === undefined) {
-        throw new Error('A slug is required to read a space')
-      }
-      return fetchSpace(slug, signal)
-    },
-    enabled: slug !== undefined,
+    queryFn: slug === undefined ? skipToken : ({ signal }) => fetchSpace(slug, signal),
   })
+}
+
+export function useSpace(slug: string | undefined): UseQueryResult<SpaceDetail> {
+  return useQuery(spaceQueryOptions(slug))
 }
 
 export function useCreateSpace(): UseMutationResult<SpaceSummary, Error, CreateSpaceRequest> {

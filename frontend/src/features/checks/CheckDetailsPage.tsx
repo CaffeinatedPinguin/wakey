@@ -1,5 +1,6 @@
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import type { ReactElement } from 'react'
+import { useTranslation } from 'react-i18next'
 import { isNotFoundException } from '../../shared/api/client'
 import { BulkCheckAction } from '../../shared/api/generated/enums'
 import { toCheckDetails } from './api/checks.adapters'
@@ -14,10 +15,11 @@ interface CheckDetailsContentProps {
 }
 
 function CheckDetailsContent({ space, checkId }: CheckDetailsContentProps): ReactElement {
+  const { i18n } = useTranslation()
   const query = useCheck(space, checkId)
   const mutation = useCheckActionMutation(space)
   const navigate = useNavigate()
-  const data = query.data === undefined ? null : toCheckDetails(query.data)
+  const data = query.data === undefined ? null : toCheckDetails(query.data, i18n.language)
   const notFound = query.status === 'error' && isNotFoundException(query.error)
 
   function runAction(action: BulkCheckAction): void {

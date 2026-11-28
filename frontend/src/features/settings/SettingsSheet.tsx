@@ -33,7 +33,7 @@ function SheetActions(props: SettingsSheetProps): ReactElement {
         <Button
           variant="subtle"
           disabled={props.restoring}
-          leftSection={<IconArrowBackUp size={16} />}
+          leftSection={<IconArrowBackUp size="var(--app-size-icon)" />}
           onClick={() => {
             props.onRestore(row.key)
           }}

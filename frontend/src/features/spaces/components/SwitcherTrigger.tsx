@@ -1,25 +1,22 @@
 import { Skeleton, Text } from '@mantine/core'
+import type { QueryStatus } from '@tanstack/react-query'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SpacesStatus } from '../spaceTypes'
 
 interface SwitcherTriggerProps {
-  status: SpacesStatus
+  status: QueryStatus
   name: string | undefined
   compact: boolean
 }
 
 export function SwitcherTrigger({ status, name, compact }: SwitcherTriggerProps): ReactElement {
   const { t } = useTranslation()
-  if (status === SpacesStatus.LOADING) {
+  if (status === 'pending') {
     return (
       <Skeleton height="var(--app-type-metadata-line)" width="var(--app-space-96)" radius="xl" />
     )
   }
-  if (status === SpacesStatus.EMPTY) {
-    return <Text size="sm">{t('spaces.switcher.emptyLabel')}</Text>
-  }
-  if (status === SpacesStatus.ERROR) {
+  if (status === 'error') {
     return <Text size="sm">{t('spaces.switcher.errorLabel')}</Text>
   }
   if (compact || name === undefined) {

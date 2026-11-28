@@ -1,4 +1,10 @@
-import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  queryOptions,
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import type { QueryClient, UseMutationResult, UseQueryResult } from '@tanstack/react-query'
 import {
   deleteSpaceSetting,
@@ -21,11 +27,15 @@ function invalidateSettings(queryClient: QueryClient, slug: string): void {
   void queryClient.invalidateQueries({ queryKey: settingsQueryKeys.space(slug) })
 }
 
-export function useSpaceSettings(slug: string | undefined): UseQueryResult<SpaceSetting[]> {
-  return useQuery({
+function spaceSettingsQueryOptions(slug: string | undefined) {
+  return queryOptions({
     queryKey: settingsQueryKeys.space(slug ?? ''),
     queryFn: slug === undefined ? skipToken : ({ signal }) => fetchSpaceSettings(slug, signal),
   })
+}
+
+export function useSpaceSettings(slug: string | undefined): UseQueryResult<SpaceSetting[]> {
+  return useQuery(spaceSettingsQueryOptions(slug))
 }
 
 export function useChangeSetting(slug: string): UseMutationResult<void, Error, SettingChange> {

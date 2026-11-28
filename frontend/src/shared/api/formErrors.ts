@@ -18,7 +18,7 @@ export function pointerToPath(pointer: string): string {
   return pointer.slice(1).replaceAll('/', '.')
 }
 
-function translateCode(t: TFunction, code: string, params: Record<string, unknown>): string {
+export function translateCode(t: TFunction, code: string, params: Record<string, unknown>): string {
   const generic = t(GENERIC_ERROR_KEY)
   return t(`${ERROR_KEY_PREFIX}${code}`, { ...params, defaultValue: generic })
 }
@@ -26,7 +26,8 @@ function translateCode(t: TFunction, code: string, params: Record<string, unknow
 // Translates the top-level code of a server error through the shared vocabulary,
 // so a screen without a form still shows the cause the server reported.
 export function apiErrorMessage(t: TFunction, error: unknown): string {
-  return translateCode(t, toApiException(error).code, {})
+  const exception = toApiException(error)
+  return translateCode(t, exception.code, exception.params)
 }
 
 // Shows a server error on the form: `errors[]` goes to the fields it points at
@@ -41,7 +42,7 @@ export function applyApiException(
 ): string | null {
   const apiException = toApiException(error)
   if (apiException.errors.length === 0) {
-    return translateCode(t, apiException.code, {})
+    return translateCode(t, apiException.code, apiException.params)
   }
   const formPaths = new Set(Object.keys(form.getValues()))
   const fieldErrors: FieldErrorMessages = {}
@@ -52,7 +53,7 @@ export function applyApiException(
     }
   }
   if (Object.keys(fieldErrors).length === 0) {
-    return translateCode(t, apiException.code, {})
+    return translateCode(t, apiException.code, apiException.params)
   }
   form.setErrors(fieldErrors)
   return null

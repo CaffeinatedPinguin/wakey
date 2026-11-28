@@ -1,10 +1,7 @@
-import { notifications } from '@mantine/notifications'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { TFunction } from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ApiException } from '../../shared/api/apiException'
-import { BulkCheckAction, ErrorCode } from '../../shared/api/generated/enums'
+import { BulkCheckAction } from '../../shared/api/generated/enums'
 import type { BulkChecksRequest } from '../../shared/api/generated/types'
 import { bulkChecks } from './api/checks.api'
 import type { CheckApiFilters } from './api/checks.api'
@@ -46,20 +43,6 @@ function deleteCount(selection: SelectionState, totalCount: number): number {
   return selection.mode === SelectionMode.ALL ? totalCount : selection.ids.length
 }
 
-function showBulkError(t: TFunction, error: unknown): void {
-  if (error instanceof ApiException && error.code === ErrorCode.BULK_COUNT_CHANGED) {
-    notifications.show({
-      color: 'red',
-      message: t('errors.bulk_count_changed', {
-        expected: error.params.expected,
-        actual: error.params.actual,
-      }),
-    })
-    return
-  }
-  showActionError(t, error)
-}
-
 function useBulkMutation(space: string, onFinished: () => void) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -71,7 +54,7 @@ function useBulkMutation(space: string, onFinished: () => void) {
       onFinished()
     },
     onError: (error) => {
-      showBulkError(t, error)
+      showActionError(t, error)
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: checksQueryKeys.all })

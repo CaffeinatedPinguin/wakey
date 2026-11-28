@@ -26,7 +26,7 @@ function openDeleteConfirm(t: TFunction, count: number, run: () => void): void {
     children: t('checks.page.delete.body', { count }),
     labels: {
       confirm: t('checks.page.delete.confirm'),
-      cancel: t('checks.page.delete.cancel'),
+      cancel: t('common.cancel'),
     },
     confirmProps: { color: 'danger' },
     onConfirm: run,

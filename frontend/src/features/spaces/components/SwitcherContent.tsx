@@ -2,13 +2,10 @@ import { Box, Button, Menu, Skeleton, Stack, Text, UnstyledButton } from '@manti
 import { IconCheck, IconPlus, IconRefresh } from '@tabler/icons-react'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SpacesStatus } from '../spaceTypes'
 import type { SpaceListActions, SpaceListState, SpaceSummary } from '../spaceTypes'
 import { touchStyle } from '../../../shared/theme/mantine/styles'
 import { avatarStyle, sheetRowStyle } from './switcherStyles'
 
-const SMALL_ICON_SIZE = 16
-const LARGE_ICON_SIZE = 18
 const LABEL_FONT_WEIGHT = 500
 
 export interface SpaceListContentProps {
@@ -37,11 +34,11 @@ export function ErrorContent({ onRetry }: { onRetry: () => void }): ReactElement
       <Text size="sm">{t('spaces.switcher.error')}</Text>
       <Button
         variant="light"
-        leftSection={<IconRefresh size={SMALL_ICON_SIZE} />}
+        leftSection={<IconRefresh size="var(--app-size-icon)" />}
         onClick={onRetry}
         style={touchStyle}
       >
-        {t('spaces.switcher.retry')}
+        {t('common.retry')}
       </Button>
     </Stack>
   )
@@ -64,7 +61,7 @@ export function EmptyContent({
       {canCreate ? (
         <Button
           variant="light"
-          leftSection={<IconPlus size={SMALL_ICON_SIZE} />}
+          leftSection={<IconPlus size="var(--app-size-icon)" />}
           onClick={onCreate}
           style={touchStyle}
         >
@@ -80,7 +77,7 @@ function LoadMoreButton({ onLoadMore }: { onLoadMore: () => void }): ReactElemen
 
   return (
     <Button variant="light" onClick={onLoadMore} style={touchStyle}>
-      {t('spaces.switcher.loadMore')}
+      {t('common.loadMore')}
     </Button>
   )
 }
@@ -102,7 +99,7 @@ function DesktopListItem({
     <Menu.Item
       aria-label={space.name}
       aria-current={isCurrent ? 'true' : undefined}
-      leftSection={isCurrent ? <IconCheck size={SMALL_ICON_SIZE} /> : undefined}
+      leftSection={isCurrent ? <IconCheck size="var(--app-size-icon)" /> : undefined}
       onClick={() => {
         onSelect(space.slug)
         close()
@@ -134,7 +131,7 @@ function DesktopFooter({
       {canCreate ? (
         <>
           <Menu.Divider />
-          <Menu.Item leftSection={<IconPlus size={SMALL_ICON_SIZE} />} onClick={onCreate}>
+          <Menu.Item leftSection={<IconPlus size="var(--app-size-icon)" />} onClick={onCreate}>
             {t('spaces.switcher.create')}
           </Menu.Item>
         </>
@@ -146,13 +143,13 @@ function DesktopFooter({
 // The status view is the same in the menu and the sheet; only the ready list
 // differs between the two layouts.
 function statusContent(list: SpaceListState, actions: SpaceListActions): ReactElement | null {
-  if (list.status === SpacesStatus.LOADING) {
+  if (list.status === 'pending') {
     return <LoadingContent />
   }
-  if (list.status === SpacesStatus.ERROR) {
+  if (list.status === 'error') {
     return <ErrorContent onRetry={actions.onRetry} />
   }
-  if (list.status === SpacesStatus.EMPTY) {
+  if (list.spaces.length === 0) {
     return <EmptyContent canCreate={list.canCreate} onCreate={actions.onCreate} />
   }
   return null
@@ -215,7 +212,7 @@ function SheetRow({
         {space.name}
       </Text>
       {isCurrent ? (
-        <IconCheck size={LARGE_ICON_SIZE} style={{ marginInlineStart: 'auto' }} />
+        <IconCheck size="var(--app-size-icon-md)" style={{ marginInlineStart: 'auto' }} />
       ) : null}
     </UnstyledButton>
   )
@@ -238,7 +235,7 @@ function MobileCreateRow({
         close()
       }}
     >
-      <IconPlus size={LARGE_ICON_SIZE} />
+      <IconPlus size="var(--app-size-icon-md)" />
       <Text size="sm" fw={LABEL_FONT_WEIGHT}>
         {t('spaces.switcher.create')}
       </Text>
