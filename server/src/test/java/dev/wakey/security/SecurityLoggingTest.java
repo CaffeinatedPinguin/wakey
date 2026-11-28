@@ -94,7 +94,7 @@ class SecurityLoggingTest extends SecurityIntegrationTest {
         String forgedPath = "/agent/v1/%0d%0a\r\nrequest rejected: reason=access-denied forged";
         MockHttpServletRequest request = new MockHttpServletRequest("GET", forgedPath);
         MockHttpServletResponse response = new MockHttpServletResponse();
-        UnauthorizedRequestLog entryPoint = new UnauthorizedRequestLog(resolver);
+        UnauthorizedRequestLog entryPoint = new UnauthorizedRequestLog(new RejectionResponder(resolver));
         AuthenticationException exception = new InsufficientAuthenticationException("n/a");
 
         // when
@@ -120,7 +120,7 @@ class SecurityLoggingTest extends SecurityIntegrationTest {
         String forgedPath = "/agent/v1/%0d%0a\r\nrequest rejected: reason=access-denied forged";
         MockHttpServletRequest request = new MockHttpServletRequest("GET", forgedPath);
         MockHttpServletResponse response = new MockHttpServletResponse();
-        UnauthorizedRequestLog entryPoint = new UnauthorizedRequestLog(resolver);
+        UnauthorizedRequestLog entryPoint = new UnauthorizedRequestLog(new RejectionResponder(resolver));
         AuthenticationException exception = new InsufficientAuthenticationException("n/a");
 
         // when

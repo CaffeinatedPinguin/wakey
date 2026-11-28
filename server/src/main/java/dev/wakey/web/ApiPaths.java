@@ -2,6 +2,8 @@ package dev.wakey.web;
 
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
+import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 
 /** The HTTP surface prefixes and security endpoints; each module owns the paths below them. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
@@ -33,7 +35,12 @@ public final class ApiPaths {
 
     public static final String LOGIN_ALL = LOGIN + ALL;
 
-    public static final String OIDC_AUTHORIZATION = OAUTH2 + "/authorization";
+    public static final String OIDC_AUTHORIZATION =
+            OAuth2AuthorizationRequestRedirectFilter.DEFAULT_AUTHORIZATION_REQUEST_BASE_URI;
+
+    public static final String OIDC_AUTHORIZATION_ALL = OIDC_AUTHORIZATION + ALL;
+
+    public static final String OIDC_CALLBACK = OAuth2LoginAuthenticationFilter.DEFAULT_FILTER_PROCESSES_URI;
 
     public static final String OIDC_LOGIN_PAGE = OIDC_AUTHORIZATION + "/oidc";
 

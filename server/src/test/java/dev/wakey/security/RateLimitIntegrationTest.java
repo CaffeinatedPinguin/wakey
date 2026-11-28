@@ -21,6 +21,10 @@ import dev.wakey.tokens.TokenOwner;
 import dev.wakey.tokens.TokenScope;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -31,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -55,6 +60,9 @@ class RateLimitIntegrationTest extends SecurityIntegrationTest {
     private static final int TOO_MANY_REQUESTS =
             CommonError.TOO_MANY_REQUESTS.getStatus().value();
 
+    @LocalServerPort
+    private int port;
+
     private CapturedOutput output;
 
     @BeforeEach
@@ -77,7 +85,10 @@ class RateLimitIntegrationTest extends SecurityIntegrationTest {
         assertThat(contentTypeOf(rejected)).isEqualTo(PROBLEM_JSON);
         assertThat(code).isEqualTo(CommonError.TOO_MANY_REQUESTS.getCode());
         assertThat(retryAfterSeconds(rejected)).isPositive();
-        assertThat(output.getOut()).contains("login rate limit exceeded").contains(address);
+        assertThat(output.getOut())
+                .contains("login rate limit exceeded")
+                .contains(address)
+                .contains("reason=too-many-attempts");
     }
 
     @Test
@@ -92,6 +103,24 @@ class RateLimitIntegrationTest extends SecurityIntegrationTest {
 
         // then
         assertThat(statusOf(other)).isNotEqualTo(TOO_MANY_REQUESTS);
+    }
+
+    @Test
+    void aLoginBehindAProxyIsLimitedPerClient() throws Exception {
+        // given a login reaching the server from a trusted loopback proxy for two forwarded clients
+        String firstClient = "198.51.100.20";
+        String secondClient = "198.51.100.21";
+        HttpClient client = HttpClient.newBuilder()
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+
+        // when
+        HttpResponse<String> rejected = exhaustLogin(client, firstClient);
+        HttpResponse<String> otherClient = attemptProxyLogin(client, secondClient);
+
+        // then
+        assertThat(rejected.statusCode()).isEqualTo(TOO_MANY_REQUESTS);
+        assertThat(otherClient.statusCode()).isNotEqualTo(TOO_MANY_REQUESTS);
     }
 
     @Test
@@ -118,6 +147,7 @@ class RateLimitIntegrationTest extends SecurityIntegrationTest {
         assertThat(contentTypeOf(rejected)).isEqualTo(PROBLEM_JSON);
         assertThat(code).isEqualTo(CommonError.TOO_MANY_REQUESTS.getCode());
         assertThat(retryAfterSeconds(rejected)).isPositive();
+        assertThat(output.getOut()).contains("reason=plan-limit");
     }
 
     @Test
@@ -182,6 +212,25 @@ class RateLimitIntegrationTest extends SecurityIntegrationTest {
     private MvcResult loginAttempt(String address) throws Exception {
         MockHttpServletRequestBuilder request = get(LOGIN_ATTEMPT_PATH).with(remoteAddress(address));
         return mockMvc().perform(request).andReturn();
+    }
+
+    private HttpResponse<String> exhaustLogin(HttpClient client, String forwardedFor) throws Exception {
+        int capacity = bean(RateLimitProperties.class).login().capacity();
+        HttpResponse<String> response = attemptProxyLogin(client, forwardedFor);
+        for (int attempt = 0; attempt < capacity && response.statusCode() != TOO_MANY_REQUESTS; attempt++) {
+            response = attemptProxyLogin(client, forwardedFor);
+        }
+        assertThat(response.statusCode()).isEqualTo(TOO_MANY_REQUESTS);
+        return response;
+    }
+
+    private HttpResponse<String> attemptProxyLogin(HttpClient client, String forwardedFor) throws Exception {
+        String loginUrl = "http://localhost:" + port + LOGIN_ATTEMPT_PATH;
+        HttpRequest request = HttpRequest.newBuilder(URI.create(loginUrl))
+                .header("X-Forwarded-For", forwardedFor)
+                .GET()
+                .build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
     private MvcResult getSpaceWithToken(String slug, CreatedToken token) throws Exception {

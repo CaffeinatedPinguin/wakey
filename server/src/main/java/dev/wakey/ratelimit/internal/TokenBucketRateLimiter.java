@@ -20,37 +20,32 @@ import java.util.Map;
  */
 final class TokenBucketRateLimiter implements RateLimiter {
 
-    private static final double MILLIS_PER_SECOND = 1000.0;
-
     private final Map<String, Bucket> buckets = new LinkedHashMap<>(16, 0.75f, true);
     private final int maxKeys;
     private final Clock clock;
 
     TokenBucketRateLimiter(int maxKeys, Clock clock) {
-        if (maxKeys < 1) {
-            throw new IllegalArgumentException("maxKeys must be at least 1");
-        }
         this.maxKeys = maxKeys;
         this.clock = clock;
     }
 
     @Override
     public Decision tryAcquire(String key, RateLimit limit) {
-        long nowMillis = clock.millis();
+        long nowNanos = Duration.ofMillis(clock.millis()).toNanos();
         synchronized (buckets) {
             Bucket bucket = buckets.get(key);
             if (bucket == null) {
-                bucket = addBucket(key, limit, nowMillis);
+                bucket = addBucket(key, limit, nowNanos);
             }
-            return bucket.tryAcquire(limit, nowMillis);
+            return bucket.tryAcquire(limit, nowNanos);
         }
     }
 
-    private Bucket addBucket(String key, RateLimit limit, long nowMillis) {
+    private Bucket addBucket(String key, RateLimit limit, long nowNanos) {
         if (buckets.size() >= maxKeys) {
             evictLeastRecentlyUsed();
         }
-        Bucket created = new Bucket(limit.capacity(), nowMillis);
+        Bucket created = new Bucket(limit.capacity(), nowNanos);
         buckets.put(key, created);
         return created;
     }
@@ -66,36 +61,36 @@ final class TokenBucketRateLimiter implements RateLimiter {
     private static final class Bucket {
 
         private double tokens;
-        private long lastRefillMillis;
+        private long lastRefillNanos;
 
-        private Bucket(int capacity, long nowMillis) {
+        private Bucket(int capacity, long nowNanos) {
             this.tokens = capacity;
-            this.lastRefillMillis = nowMillis;
+            this.lastRefillNanos = nowNanos;
         }
 
-        private Decision tryAcquire(RateLimit limit, long nowMillis) {
-            refill(limit, nowMillis);
+        private Decision tryAcquire(RateLimit limit, long nowNanos) {
+            refill(limit, nowNanos);
             if (tokens >= 1.0) {
                 tokens -= 1.0;
                 return new Decision(true, Duration.ZERO);
             }
-            long retryMillis = millisUntilNextToken(limit);
-            return new Decision(false, Duration.ofMillis(retryMillis));
+            long retryNanos = nanosUntilNextToken(limit);
+            return new Decision(false, Duration.ofNanos(retryNanos));
         }
 
-        private void refill(RateLimit limit, long nowMillis) {
-            long elapsedMillis = nowMillis - lastRefillMillis;
-            if (elapsedMillis <= 0) {
+        private void refill(RateLimit limit, long nowNanos) {
+            long elapsedNanos = nowNanos - lastRefillNanos;
+            if (elapsedNanos <= 0) {
                 return;
             }
-            double refilled = elapsedMillis * limit.refillPerSecond() / MILLIS_PER_SECOND;
+            double refilled = (double) elapsedNanos / limit.refillPeriod().toNanos();
             tokens = Math.min(limit.capacity(), tokens + refilled);
-            lastRefillMillis = nowMillis;
+            lastRefillNanos = nowNanos;
         }
 
-        private long millisUntilNextToken(RateLimit limit) {
-            double secondsNeeded = (1.0 - tokens) / limit.refillPerSecond();
-            return (long) Math.ceil(secondsNeeded * MILLIS_PER_SECOND);
+        private long nanosUntilNextToken(RateLimit limit) {
+            double nanosNeeded = (1.0 - tokens) * limit.refillPeriod().toNanos();
+            return (long) Math.ceil(nanosNeeded);
         }
     }
 }

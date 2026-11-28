@@ -31,7 +31,7 @@ class SecurityRejectionStatusTest {
     @Test
     void anUnhandledUnauthenticatedRejectionStillAnswers401() {
         // given
-        UnauthorizedRequestLog entryPoint = new UnauthorizedRequestLog(UNHANDLED);
+        UnauthorizedRequestLog entryPoint = new UnauthorizedRequestLog(new RejectionResponder(UNHANDLED));
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/agent/v1/checks");
         MockHttpServletResponse response = new MockHttpServletResponse();
         AuthenticationException exception = new InsufficientAuthenticationException("n/a");
@@ -48,7 +48,7 @@ class SecurityRejectionStatusTest {
     @Test
     void anUnhandledForbiddenRejectionStillAnswers403() {
         // given
-        ForbiddenRequestLog handler = new ForbiddenRequestLog(UNHANDLED);
+        ForbiddenRequestLog handler = new ForbiddenRequestLog(new RejectionResponder(UNHANDLED));
         MockHttpServletRequest request = new MockHttpServletRequest("POST", "/logout");
         MockHttpServletResponse response = new MockHttpServletResponse();
         AccessDeniedException exception = new AccessDeniedException("n/a");

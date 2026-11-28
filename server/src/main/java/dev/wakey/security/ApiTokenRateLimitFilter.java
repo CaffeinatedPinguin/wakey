@@ -24,19 +24,15 @@ final class ApiTokenRateLimitFilter extends OncePerRequestFilter {
 
     private static final String KEY_PREFIX = "space:";
 
-    private static final String REASON = "plan-limit";
-
-    private static final double SECONDS_PER_MINUTE = 60.0;
-
     private static final Decision ALLOWED = new Decision(true, Duration.ZERO);
 
     private final RateLimiter limiter;
 
     private final SpaceSettings settings;
 
-    private final RateLimitResponse rejections;
+    private final RejectionResponder rejections;
 
-    ApiTokenRateLimitFilter(RateLimiter limiter, SpaceSettings settings, RateLimitResponse rejections) {
+    ApiTokenRateLimitFilter(RateLimiter limiter, SpaceSettings settings, RejectionResponder rejections) {
         this.limiter = limiter;
         this.settings = settings;
         this.rejections = rejections;
@@ -63,11 +59,11 @@ final class ApiTokenRateLimitFilter extends OncePerRequestFilter {
             String path = request.getRequestURI();
             log.warn(
                     "api rate limit exceeded: reason={} space={} plan={} path={}",
-                    REASON,
+                    RejectReason.RATE_LIMITED_PLAN.getWireName(),
                     spaceSlug,
                     plan.name(),
                     path);
-            rejections.reject(request, response, decision.retryAfter());
+            rejections.renderTooManyRequests(request, response, decision.retryAfter());
         }
         return denied;
     }
@@ -86,6 +82,6 @@ final class ApiTokenRateLimitFilter extends OncePerRequestFilter {
         if (requestsPerMinute == null) {
             return null;
         }
-        return new RateLimit(requestsPerMinute, requestsPerMinute / SECONDS_PER_MINUTE);
+        return RateLimit.perMinute(requestsPerMinute);
     }
 }

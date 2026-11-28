@@ -21,7 +21,7 @@ import org.junit.jupiter.api.Test;
 
 class TokenBucketRateLimiterTest {
 
-    private static final RateLimit LIMIT = new RateLimit(2, 0.5);
+    private static final RateLimit LIMIT = new RateLimit(2, Duration.ofSeconds(2));
 
     private static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
 
@@ -86,7 +86,7 @@ class TokenBucketRateLimiterTest {
     @Test
     void idleKeysAreEvicted() {
         // given
-        RateLimit slow = new RateLimit(2, 0.1);
+        RateLimit slow = new RateLimit(2, Duration.ofSeconds(10));
         RateLimiter bounded = new TokenBucketRateLimiter(3, clock);
         bounded.tryAcquire("a", slow);
         clock.advance(Duration.ofSeconds(1));
@@ -111,7 +111,7 @@ class TokenBucketRateLimiterTest {
     @Test
     void evictionRemovesTheLeastRecentlyUsedKeyFirst() {
         // given
-        RateLimit limit = new RateLimit(1, 1.0);
+        RateLimit limit = new RateLimit(1, Duration.ofSeconds(1));
         RateLimiter bounded = new TokenBucketRateLimiter(2, clock);
         bounded.tryAcquire("first", limit);
         bounded.tryAcquire("second", limit);
@@ -129,7 +129,7 @@ class TokenBucketRateLimiterTest {
     @Test
     void aRecentlyUsedBucketSurvivesEvictionOfOlderOnes() {
         // given
-        RateLimit limit = new RateLimit(1, 1.0);
+        RateLimit limit = new RateLimit(1, Duration.ofSeconds(1));
         RateLimiter bounded = new TokenBucketRateLimiter(2, clock);
         bounded.tryAcquire("recent", limit);
         bounded.tryAcquire("idle", limit);
@@ -149,7 +149,7 @@ class TokenBucketRateLimiterTest {
     void theRateLimiterEvictsInAmortizedConstantTime() {
         // given
         RateLimiter bounded = new TokenBucketRateLimiter(1_000, clock);
-        RateLimit limit = new RateLimit(1, 1.0);
+        RateLimit limit = new RateLimit(1, Duration.ofSeconds(1));
         bounded.tryAcquire("hot", limit);
         long startedNanos = System.nanoTime();
 
@@ -177,7 +177,7 @@ class TokenBucketRateLimiterTest {
     void concurrentCallsNeverExceedTheCapacity() throws Exception {
         // given
         int capacity = 100;
-        RateLimit limit = new RateLimit(capacity, 0.000_001);
+        RateLimit limit = new RateLimit(capacity, Duration.ofSeconds(1_000_000));
         Clock fixedClock = Clock.fixed(START, ZoneOffset.UTC);
         RateLimiter underTest = new TokenBucketRateLimiter(10_000, fixedClock);
         int threads = 16;

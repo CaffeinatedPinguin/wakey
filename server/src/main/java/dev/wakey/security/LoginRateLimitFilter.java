@@ -20,20 +20,18 @@ import org.springframework.web.filter.OncePerRequestFilter;
 final class LoginRateLimitFilter extends OncePerRequestFilter {
 
     private static final RequestMatcher LOGIN_ATTEMPTS = new OrRequestMatcher(
-            PathPatternRequestMatcher.pathPattern(ApiPaths.OAUTH2 + "/authorization/**"),
-            PathPatternRequestMatcher.pathPattern(ApiPaths.LOGIN + "/oauth2/code/**"));
+            PathPatternRequestMatcher.pathPattern(ApiPaths.OIDC_AUTHORIZATION_ALL),
+            PathPatternRequestMatcher.pathPattern(ApiPaths.OIDC_CALLBACK));
 
     private static final String KEY_PREFIX = "login:";
-
-    private static final String REASON = "too-many-attempts";
 
     private final RateLimiter limiter;
 
     private final RateLimit limit;
 
-    private final RateLimitResponse rejections;
+    private final RejectionResponder rejections;
 
-    LoginRateLimitFilter(RateLimiter limiter, RateLimit limit, RateLimitResponse rejections) {
+    LoginRateLimitFilter(RateLimiter limiter, RateLimit limit, RejectionResponder rejections) {
         this.limiter = limiter;
         this.limit = limit;
         this.rejections = rejections;
@@ -52,10 +50,10 @@ final class LoginRateLimitFilter extends OncePerRequestFilter {
         if (!decision.allowed()) {
             log.warn(
                     "login rate limit exceeded: reason={} address={} path={}",
-                    REASON,
+                    RejectReason.RATE_LIMITED_LOGIN.getWireName(),
                     address,
                     request.getRequestURI());
-            rejections.reject(request, response, decision.retryAfter());
+            rejections.renderTooManyRequests(request, response, decision.retryAfter());
             return;
         }
         chain.doFilter(request, response);
