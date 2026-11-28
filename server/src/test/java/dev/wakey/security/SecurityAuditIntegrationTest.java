@@ -17,6 +17,7 @@ import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.tokens.ApiTokens;
 import dev.wakey.tokens.CreatedToken;
@@ -315,7 +316,8 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         String slug = uniqueSlug("insufficient-scope");
         SpaceService spaces = bean(SpaceService.class);
         spaces.put(ADMIN, slug, "Insufficient scope", null);
-        bean(SpaceMembers.class).addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), false);
+        bean(SpaceMembers.class)
+                .addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
         TokenOwner owner = new TokenOwner(ISSUER, subject);
         TokenOptions options = new TokenOptions(TokenScope.READ, null);
         CreatedToken token = bean(ApiTokens.class).create(owner, slug, "audit", options);
@@ -366,7 +368,8 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         String slug = uniqueSlug("domain-denial");
         SpaceService spaces = bean(SpaceService.class);
         spaces.put(ADMIN, slug, "Domain denial", null);
-        bean(SpaceMembers.class).addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), false);
+        bean(SpaceMembers.class)
+                .addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
         RequestPostProcessor login =
                 oidcLogin().idToken(token -> token.subject(subject).issuer(ISSUER));
         MockHttpServletRequestBuilder request = delete(SPACES + "/" + slug + "/checks/" + UUID.randomUUID())

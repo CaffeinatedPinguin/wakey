@@ -14,6 +14,7 @@ import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.tokens.TokenError;
 import dev.wakey.web.CommonError;
@@ -53,7 +54,8 @@ class FailingAuditWriteIntegrationTest extends SecurityIntegrationTest {
         String slug = "failing-audit-" + UUID.randomUUID().toString().substring(0, 8);
         SpaceService spaces = bean(SpaceService.class);
         spaces.put(ADMIN, slug, "Failing audit", null);
-        bean(SpaceMembers.class).addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), false);
+        bean(SpaceMembers.class)
+                .addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
         MockHttpServletRequestBuilder denial = delete(SPACES + "/" + slug + "/checks/" + UUID.randomUUID())
                 .with(login(subject))
                 .with(csrf());
