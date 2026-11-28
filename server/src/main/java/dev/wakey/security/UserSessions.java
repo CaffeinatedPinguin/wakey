@@ -1,5 +1,10 @@
 package dev.wakey.security;
 
+import dev.wakey.audit.AuditActor;
+import dev.wakey.audit.AuditChange;
+import dev.wakey.audit.AuditLog;
+import dev.wakey.audit.AuditOutcome;
+import dev.wakey.audit.AuditSource;
 import dev.wakey.tokens.TokenSecrets;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.CommonError;
@@ -8,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -34,12 +40,16 @@ public class UserSessions {
 
     private static final int OPAQUE_ID_LENGTH = 22;
 
+    private static final String SESSION_OBJECT_TYPE = "session";
+
     private static final Comparator<SessionView> NEWEST_FIRST =
             Comparator.comparing(SessionView::lastUsedAt).reversed().thenComparing(SessionView::id);
 
     private final FindByIndexNameSessionRepository<? extends Session> sessions;
 
     private final SecurityProperties properties;
+
+    private final AuditLog auditLog;
 
     public void invalidateAll(String issuer, String subject) {
         log.debug("Invalidating sessions of issuer {} and subject {}", issuer, subject);
@@ -67,12 +77,24 @@ public class UserSessions {
             throw new ApiException(CommonError.NOT_FOUND);
         }
         log.info("Ended 1 session of issuer {} and subject {}", user.issuer(), user.subject());
+        recordSessionsEnded(SecurityAuditAction.SESSION_REVOKED, user, ended);
     }
 
     public void revokeOthers(CurrentUser user, @Nullable String currentSessionId) {
         int ended = deleteWhere(
                 user.issuer(), user.subject(), session -> !Objects.equals(session.getId(), currentSessionId));
         log.info("Ended {} other sessions of issuer {} and subject {}", ended, user.issuer(), user.subject());
+        recordSessionsEnded(SecurityAuditAction.OTHER_SESSIONS_REVOKED, user, ended);
+    }
+
+    private void recordSessionsEnded(SecurityAuditAction action, CurrentUser user, int ended) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("issuer", user.issuer());
+        details.put("ended", ended);
+        AuditActor actor = AuditActor.of(user.subject(), false);
+        AuditChange change =
+                new AuditChange(action.getCode(), SESSION_OBJECT_TYPE, user.subject(), null, actor, details);
+        auditLog.recordSecurityEvent(change, AuditOutcome.SUCCESS, AuditSource.UI);
     }
 
     private int deleteWhere(String issuer, String subject, Predicate<Session> predicate) {
