@@ -9,7 +9,7 @@ właściciela i nie zmieniają się przy przenoszeniu kodu.
 ```tsx
 import { createAppTheme, uptimeExtension } from '../shared/theme'
 
-const { theme, cssVariablesResolver, brandAdjustments } = useMemo(
+const { theme, cssVariablesResolver } = useMemo(
   () =>
     createAppTheme({
       brand: { accent: '#7367F0' }, // opcjonalnie
@@ -48,11 +48,11 @@ frontend/src/shared/theme/
   tokens/core.roles.ts      role semantyczne nadpalety (input, nav, selection)
   tokens/core.ts            coreTokens + tła, na których musi działać marka
   tokens/brand.ts           kolor marki → akcent z gwarantowanym kontrastem + ostrzeżenia
-  tokens/compose.ts         core + marka + rozszerzenia; tokensToCss dla systemów bez Mantine
+  tokens/compose.ts         core + marka + rozszerzenia
   tokens/extension.ts       kontrakt ThemeExtension
   tokens/types.ts           TokenMap, SchemeTokens, rem
   extensions/uptime.ts      stany UP/DEGRADED/DOWN/UNKNOWN/MAINTENANCE, HistoryBar, admin
-  mantine/createAppTheme.ts theme Mantine z tokenów (createAppTheme, readToken)
+  mantine/createAppTheme.ts theme Mantine z tokenów (createAppTheme)
   mantine/theme.ts          bazowe opcje createTheme
   mantine/colors.ts         paleta Mantine z tokenów
   mantine/components.ts     Styles API komponentów
@@ -73,8 +73,9 @@ Zasady, dzięki którym motyw da się utrzymać:
 2. **Marka nigdy nie dotyka statusów.** `createBrandTokens` sam koryguje kontrast i zwraca listę
    korekt oraz ostrzeżenie, gdy odcień marki jest bliski kolorowi stanu. Dla bardzo ciemnych marek
    w ciemnym motywie hover i pressed mogą być równe tłu; rozróżnia je wtedy kursor i fokus.
-3. **Tokeny bez zależności.** `tokens/*` i `color.ts` nie importują Mantine, więc lekki shell
-   status page może użyć samego `tokensToCss`.
+3. **Tokeny bez zależności.** `tokens/*` i `color.ts` nie importują Mantine. Lekki shell status
+   page (etap 5) dopisze eksport tokenów do CSS, gdy będzie potrzebny (decyzja właściciela
+   2026-11-28).
 4. **Bez tekstów w motywie.** `labels.close` przychodzi z aplikacji (PL/EN). Motyw nie ma
    domyślnej etykiety.
 5. **Stabilny kontrakt nazw.** Znaczenie istniejących tokenów się nie zmienia: m.in.
