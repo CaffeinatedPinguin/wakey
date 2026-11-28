@@ -1,109 +1,104 @@
 package dev.wakey.spaces.web;
 
+import dev.wakey.spaces.AdminOnly;
+import dev.wakey.spaces.SpaceCaller;
+import dev.wakey.spaces.SpaceReader;
 import dev.wakey.spaces.SpaceService;
-import dev.wakey.spaces.SpaceView;
+import dev.wakey.spaces.SpaceWriter;
 import dev.wakey.web.ApiException;
+import dev.wakey.web.ApiPaths;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
 import dev.wakey.web.TokenSpaces;
 import java.security.Principal;
 import java.util.Map;
 import java.util.Set;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.Nullable;
+import org.springframework.core.MethodParameter;
 import org.springframework.security.core.Authentication;
+import org.springframework.stereotype.Component;
+import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
- * Turns the HTTP authentication into the space actor of one controller argument. It applies the
- * token scope, the space visibility and the write rule before a request body is read.
+ * Resolves the space actor arguments of the HTTP adapters from the request authentication. It
+ * applies the token scope, the space visibility and the write or Admin rule before a request body
+ * is read.
  */
-final class SpaceActors {
+@Slf4j
+@Component
+@RequiredArgsConstructor
+final class SpaceActors implements HandlerMethodArgumentResolver {
 
-    private static final String SLUG_VARIABLE = "slug";
-
-    private static final Set<Class<?>> SUPPORTED_TYPES = Set.of(
-            CurrentUser.class,
-            SpaceReader.class,
-            SpaceWriter.class,
-            SpaceUpsert.class,
-            SessionUser.class,
-            SpaceCaller.class);
+    private static final Set<Class<?>> SUPPORTED =
+            Set.of(SpaceReader.class, SpaceWriter.class, SpaceUpsert.class, SpaceCaller.class);
 
     private final SpaceService spaces;
 
-    SpaceActors(SpaceService spaces) {
-        this.spaces = spaces;
+    @Override
+    public boolean supportsParameter(MethodParameter parameter) {
+        return SUPPORTED.contains(parameter.getParameterType());
     }
 
-    boolean supports(Class<?> type) {
-        return SUPPORTED_TYPES.contains(type);
-    }
-
-    Object resolve(Class<?> type, NativeWebRequest request) {
-        Object resolved;
-        if (isSpaceType(type)) {
-            resolved = resolveSpace(type, request);
-        } else {
-            resolved = resolveCaller(type, request);
-        }
-        return resolved;
-    }
-
-    private Object resolveSpace(Class<?> type, NativeWebRequest request) {
-        Authentication authentication = authentication(request);
-        String slug = slug(request);
-        TokenSpaces.requireSpace(authentication, slug);
-        CurrentUser user = CurrentUser.from(authentication);
+    @Override
+    public @Nullable Object resolveArgument(
+            MethodParameter parameter,
+            @Nullable ModelAndViewContainer mavContainer,
+            NativeWebRequest request,
+            @Nullable WebDataBinderFactory binderFactory) {
+        Class<?> type = parameter.getParameterType();
         Object argument;
         if (type == SpaceReader.class) {
-            argument = new SpaceReader(user, spaces.view(user, slug));
+            argument = spaceReader(request);
         } else if (type == SpaceWriter.class) {
-            SpaceView view = spaces.viewForWrite(user, slug);
-            boolean viaToken = TokenSpaces.of(authentication).isPresent();
-            argument = new SpaceWriter(user, view, viaToken);
+            argument = spaceWriter(request, parameter.hasMethodAnnotation(AdminOnly.class));
+        } else if (type == SpaceUpsert.class) {
+            argument = spaceUpsert(request);
         } else {
-            requireUpsertAccess(user, slug);
-            argument = new SpaceUpsert(user);
-        }
-        return argument;
-    }
-
-    private Object resolveCaller(Class<?> type, NativeWebRequest request) {
-        Object argument;
-        if (type == CurrentUser.class) {
-            Authentication authentication = authentication(request);
-            argument = CurrentUser.from(authentication);
-        } else if (type == SpaceCaller.class) {
             argument = spaceCaller(request);
-        } else {
-            argument = sessionUser(request);
         }
         return argument;
     }
 
-    private void requireUpsertAccess(CurrentUser user, String slug) {
+    private Object spaceReader(NativeWebRequest request) {
+        String slug = slug(request);
+        CurrentUser user = spaceUser(request, slug);
+        return new SpaceReader(user, spaces.view(user, slug));
+    }
+
+    private Object spaceWriter(NativeWebRequest request, boolean adminOnly) {
+        String slug = slug(request);
+        CurrentUser user = spaceUser(request, slug);
+        var view = adminOnly ? spaces.viewForAdmin(user, slug) : spaces.viewForWrite(user, slug);
+        boolean token = TokenSpaces.of(authentication(request)).isPresent();
+        return SpaceWriter.of(user, view, token);
+    }
+
+    private Object spaceUpsert(NativeWebRequest request) {
+        String slug = slug(request);
+        CurrentUser user = spaceUser(request, slug);
         if (spaces.exists(slug)) {
             spaces.viewForWrite(user, slug);
         }
+        return new SpaceUpsert(user);
     }
 
-    private static SpaceCaller spaceCaller(NativeWebRequest request) {
+    private CurrentUser spaceUser(NativeWebRequest request, String slug) {
+        Authentication authentication = authentication(request);
+        TokenSpaces.requireSpace(authentication, slug);
+        return CurrentUser.from(authentication);
+    }
+
+    private static Object spaceCaller(NativeWebRequest request) {
         Authentication authentication = authentication(request);
         String slug = TokenSpaces.of(authentication).orElse("");
         return new SpaceCaller(CurrentUser.from(authentication), slug);
-    }
-
-    private static SessionUser sessionUser(NativeWebRequest request) {
-        Authentication authentication = authentication(request);
-        if (TokenSpaces.of(authentication).isPresent()) {
-            throw new ApiException(SessionError.INSUFFICIENT_SCOPE);
-        }
-        return new SessionUser(CurrentUser.from(authentication));
-    }
-
-    private static boolean isSpaceType(Class<?> type) {
-        return type == SpaceReader.class || type == SpaceWriter.class || type == SpaceUpsert.class;
     }
 
     private static Authentication authentication(NativeWebRequest request) {
@@ -119,7 +114,7 @@ final class SpaceActors {
                 request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
         String slug = "";
         if (variables instanceof Map<?, ?> map) {
-            Object value = map.get(SLUG_VARIABLE);
+            Object value = map.get(ApiPaths.SLUG_VARIABLE);
             if (value instanceof String found) {
                 slug = found;
             }

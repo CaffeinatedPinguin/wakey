@@ -1,21 +1,22 @@
 import { BulkCheckAction } from '../../shared/api/generated/enums'
-import type { CheckActions } from './useCheckActions'
+import { deleteCheck, pauseCheck, resumeCheck } from './api/checks.api'
+
+export interface CheckAction {
+  action: BulkCheckAction
+  id: string
+}
 
 // A single row action keeps its dedicated endpoint; only bulk modes use the
 // batch endpoint. The action names come from the contract.
-export async function applyRow(
-  action: BulkCheckAction,
-  id: string,
-  api: CheckActions,
-): Promise<void> {
+export async function applyRow(space: string, { action, id }: CheckAction): Promise<void> {
   switch (action) {
     case BulkCheckAction.PAUSE:
-      await api.pause(id)
+      await pauseCheck(space, id)
       return
     case BulkCheckAction.RESUME:
-      await api.resume(id)
+      await resumeCheck(space, id)
       return
     case BulkCheckAction.DELETE:
-      await api.remove(id)
+      await deleteCheck(space, id)
   }
 }

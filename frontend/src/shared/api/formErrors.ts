@@ -19,7 +19,7 @@ export function pointerToPath(pointer: string): string {
   return pointer.slice(1).replaceAll('/', '.')
 }
 
-function translateCode(
+export function translateCode(
   t: TFunction,
   code: string,
   params: Readonly<Record<string, unknown>>,

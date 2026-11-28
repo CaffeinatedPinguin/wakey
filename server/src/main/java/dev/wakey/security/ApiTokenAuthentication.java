@@ -4,7 +4,7 @@ import dev.wakey.tokens.TokenIdentity;
 import dev.wakey.tokens.TokenScope;
 import dev.wakey.web.TokenScopedAuthentication;
 import java.util.List;
-import java.util.Set;
+import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
@@ -13,9 +13,12 @@ public final class ApiTokenAuthentication extends TokenScopedAuthentication {
 
     private static final long serialVersionUID = 1L;
 
-    private static final Set<String> WRITE_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
+    static final String SCOPE_PREFIX = "SCOPE_";
 
     private final transient TokenIdentity identity;
+
+    @Getter
+    private final transient String credentials = "";
 
     ApiTokenAuthentication(TokenIdentity identity) {
         super(identity.spaceSlug(), identity.ownerIssuer(), identity.ownerSubject(), authorities(identity));
@@ -26,24 +29,19 @@ public final class ApiTokenAuthentication extends TokenScopedAuthentication {
         return identity;
     }
 
-    /** True when this is a read token trying to write; it is the insufficient-scope case. */
-    boolean deniesWrite(String method) {
-        return identity.scope() == TokenScope.READ && WRITE_METHODS.contains(method);
-    }
-
-    @Override
-    public Object getCredentials() {
-        return "";
-    }
-
     @Override
     public Object getPrincipal() {
         return identity.ownerSubject();
     }
 
     private static List<GrantedAuthority> authorities(TokenIdentity identity) {
-        String scope = "SCOPE_" + identity.scope().name();
-        GrantedAuthority authority = new SimpleGrantedAuthority(scope);
+        TokenScope scope = identity.scope();
+        GrantedAuthority authority = new SimpleGrantedAuthority(scopeAuthority(scope));
         return List.of(authority);
+    }
+
+    /** The one place of the scope authority prefix; a token's scope is its only authority. */
+    static String scopeAuthority(TokenScope scope) {
+        return SCOPE_PREFIX + scope.name();
     }
 }

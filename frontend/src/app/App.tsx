@@ -1,4 +1,5 @@
 import { MantineProvider } from '@mantine/core'
+import { ModalsProvider } from '@mantine/modals'
 import { QueryClientProvider } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
@@ -36,7 +37,7 @@ export function AppThemeProvider({ children, env }: AppThemeProviderProps): Reac
       cssVariablesResolver={appTheme.cssVariablesResolver}
       defaultColorScheme="auto"
     >
-      {children}
+      <ModalsProvider modalProps={{ centered: true }}>{children}</ModalsProvider>
     </MantineProvider>
   )
 }

@@ -4,36 +4,34 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaConstructor;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaParameter;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.Set;
-import org.junit.jupiter.api.Test;
 
 /**
  * Server rules from the review of the spaces pull request (ADR 0005, "Reguły z review warstwy
  * przestrzeni"): placement of controllers, operations without headers, errors as codes, ports, data
  * access, Spring beans, configuration properties and API DTOs.
  */
+@AnalyzeClasses(packages = "dev.wakey", importOptions = ImportOption.DoNotIncludeTests.class)
 class ServerConventionsTest {
-
-    private static final String ROOT_PACKAGE = "dev.wakey";
 
     /** The ports ADR 0005 allows with a single production implementation. */
     private static final Set<String> PORTS = Set.of(
             "dev.wakey.leadership.LeaderLease",
             "dev.wakey.messaging.MessageQueue",
-            "CheckExecutor",
-            "NotificationChannel",
-            "RateLimiter");
+            "dev.wakey.checks.CheckExecutor",
+            "dev.wakey.ratelimit.RateLimiter");
 
     /** The modules that may use JdbcClient: hand-written SQL with locks and measurement results (ADR 0005). */
     private static final String[] JDBC_CLIENT_PACKAGES = {
@@ -56,17 +54,27 @@ class ServerConventionsTest {
 
     private static final String SPRING_DATA_REPOSITORY = "org.springframework.data.repository.Repository";
 
-    private static final ArchCondition<JavaMethod> NOT_TAKE_HEADERS =
-            new ArchCondition<>("not take request headers as parameters") {
+    private static final String PAGE_QUERY = "dev.wakey.web.PageQuery";
+
+    private static final String VALID = "jakarta.validation.Valid";
+
+    private static final String DEFAULT_VALUE = "org.springframework.boot.context.properties.bind.DefaultValue";
+
+    private static final DescribedPredicate<JavaClass> READS_REQUEST_HEADERS = DescribedPredicate.describe(
+            "are a request header or the headers holder",
+            type -> type.getName().equals(HTTP_HEADERS) || type.getName().equals(REQUEST_HEADER));
+
+    private static final ArchCondition<JavaMethod> VALIDATE_PAGE_QUERY_PARAMETERS =
+            new ArchCondition<>("mark a PageQuery parameter with @Valid") {
                 @Override
                 public void check(JavaMethod method, ConditionEvents events) {
                     for (JavaParameter parameter : method.getParameters()) {
                         String type = parameter.getRawType().getName();
-                        boolean headers = HTTP_HEADERS.equals(type) || parameter.isAnnotatedWith(REQUEST_HEADER);
-                        if (headers) {
-                            String message = method.getFullName()
-                                    + " reads request headers; take the input from the path, query or body.";
-                            events.add(SimpleConditionEvent.violated(method, message));
+                        boolean pageQuery = PAGE_QUERY.equals(type);
+                        boolean validated = parameter.isAnnotatedWith(VALID);
+                        if (pageQuery && !validated) {
+                            String message = method.getFullName() + " takes a PageQuery without @Valid.";
+                            events.add(SimpleConditionEvent.violated(parameter, message));
                         }
                     }
                 }
@@ -76,7 +84,7 @@ class ServerConventionsTest {
             new ArchCondition<>("be a port from ADR 0005 or have at least two implementations") {
                 @Override
                 public void check(JavaClass javaClass, ConditionEvents events) {
-                    boolean port = PORTS.contains(javaClass.getName()) || PORTS.contains(javaClass.getSimpleName());
+                    boolean port = PORTS.contains(javaClass.getName());
                     boolean repository = javaClass.isAssignableTo(SPRING_DATA_REPOSITORY);
                     int implementations = javaClass.getSubclasses().size();
                     if (!port && !repository && implementations < 2) {
@@ -104,25 +112,20 @@ class ServerConventionsTest {
                 }
             };
 
-    private static final JavaClasses CLASSES = new ClassFileImporter()
-            .withImportOption(new ImportOption.DoNotIncludeTests())
-            .importPackages(ROOT_PACKAGE);
-
-    private static final ArchRule CONTROLLERS_LIVE_IN_A_WEB_SUBPACKAGE = classes()
+    @ArchTest
+    static final ArchRule controllersLiveInAWebSubpackage = classes()
             .that()
             .areAnnotatedWith(REST_CONTROLLER)
             .should()
             .resideInAPackage("dev.wakey.*.web")
             .because("a module keeps its HTTP adapter in a private web subpackage (ADR 0005)");
 
-    private static final ArchRule OPERATIONS_DO_NOT_READ_HEADERS = methods()
-            .that()
-            .areDeclaredInClassesThat()
-            .areAnnotatedWith(REST_CONTROLLER)
-            .should(NOT_TAKE_HEADERS)
-            .allowEmptyShould(true);
+    @ArchTest
+    static final ArchRule operationsDoNotReadHeaders =
+            noClasses().that().areAnnotatedWith(REST_CONTROLLER).should().dependOnClassesThat(READS_REQUEST_HEADERS);
 
-    private static final ArchRule EXCEPTIONS_LIVE_IN_WEB = classes()
+    @ArchTest
+    static final ArchRule exceptionsLiveInWeb = classes()
             .that()
             .resideInAPackage("dev.wakey..")
             .and()
@@ -132,14 +135,16 @@ class ServerConventionsTest {
             .because("a module throws ApiException with its ErrorCode enum instead of its own exception classes")
             .allowEmptyShould(true);
 
-    private static final ArchRule ERROR_CODES_ARE_ENUMS = classes()
+    @ArchTest
+    static final ArchRule errorCodesAreEnums = classes()
             .that()
             .implement("dev.wakey.web.ErrorCode")
             .should()
             .beEnums()
             .allowEmptyShould(true);
 
-    private static final ArchRule INTERFACES_ARE_PORTS = classes()
+    @ArchTest
+    static final ArchRule interfacesArePorts = classes()
             .that()
             .resideInAPackage("dev.wakey..")
             .and()
@@ -151,7 +156,8 @@ class ServerConventionsTest {
             .should(BE_A_PORT_OR_HAVE_TWO_IMPLEMENTATIONS)
             .allowEmptyShould(true);
 
-    private static final ArchRule JDBC_CLIENT_ONLY_IN_SQL_MODULES = noClasses()
+    @ArchTest
+    static final ArchRule jdbcClientOnlyInSqlModules = noClasses()
             .that()
             .resideOutsideOfPackages(JDBC_CLIENT_PACKAGES)
             .should()
@@ -159,14 +165,16 @@ class ServerConventionsTest {
             .haveFullyQualifiedName("org.springframework.jdbc.core.simple.JdbcClient")
             .because("aggregates are Spring Data JDBC repositories (ADR 0005)");
 
-    private static final ArchRule BEANS_USE_LOMBOK_CONSTRUCTORS = classes()
+    @ArchTest
+    static final ArchRule beansUseLombokConstructors = classes()
             .that()
             .resideInAPackage("dev.wakey..")
             .and()
             .areMetaAnnotatedWith(COMPONENT)
             .should(GET_DEPENDENCIES_FROM_A_LOMBOK_CONSTRUCTOR);
 
-    private static final ArchRule CONFIGURATION_PROPERTIES_ARE_NOT_HTTP = noClasses()
+    @ArchTest
+    static final ArchRule configurationPropertiesAreNotHttp = noClasses()
             .that()
             .areAnnotatedWith("org.springframework.boot.context.properties.ConfigurationProperties")
             .should()
@@ -174,13 +182,31 @@ class ServerConventionsTest {
             .resideInAnyPackage("org.springframework.http..", "org.springframework.web..", "dev.wakey.web..")
             .because("configuration holds values; validation errors of a request belong to the web layer");
 
-    private static final ArchRule API_SCHEMAS_ONLY_ON_WEB_DTOS = noClasses()
+    @ArchTest
+    static final ArchRule apiSchemasOnlyOnWebDtos = noClasses()
             .that()
             .resideOutsideOfPackages("dev.wakey.web..", "dev.wakey.*.web..")
             .should()
             .dependOnClassesThat()
             .resideInAPackage("io.swagger.v3.oas.annotations..")
             .because("API DTOs are separate records in the web layer (ADR 0006)");
+
+    @ArchTest
+    static final ArchRule pageQueryParametersAreValidated = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .areAnnotatedWith(REST_CONTROLLER)
+            .should(VALIDATE_PAGE_QUERY_PARAMETERS)
+            .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule noDefaultValueInPropertyClasses = noClasses()
+            .that()
+            .resideInAPackage("dev.wakey..")
+            .should()
+            .dependOnClassesThat()
+            .haveFullyQualifiedName(DEFAULT_VALUE)
+            .because("defaults live only in application.yml");
 
     private static boolean hasQualifiedParameter(JavaConstructor constructor) {
         for (JavaParameter parameter : constructor.getParameters()) {
@@ -191,50 +217,5 @@ class ServerConventionsTest {
             }
         }
         return false;
-    }
-
-    @Test
-    void controllersLiveInAWebSubpackage() {
-        CONTROLLERS_LIVE_IN_A_WEB_SUBPACKAGE.check(CLASSES);
-    }
-
-    @Test
-    void operationsDoNotReadHeaders() {
-        OPERATIONS_DO_NOT_READ_HEADERS.check(CLASSES);
-    }
-
-    @Test
-    void exceptionsLiveInWeb() {
-        EXCEPTIONS_LIVE_IN_WEB.check(CLASSES);
-    }
-
-    @Test
-    void errorCodesAreEnums() {
-        ERROR_CODES_ARE_ENUMS.check(CLASSES);
-    }
-
-    @Test
-    void interfacesArePorts() {
-        INTERFACES_ARE_PORTS.check(CLASSES);
-    }
-
-    @Test
-    void jdbcClientOnlyInSqlModules() {
-        JDBC_CLIENT_ONLY_IN_SQL_MODULES.check(CLASSES);
-    }
-
-    @Test
-    void beansUseLombokConstructors() {
-        BEANS_USE_LOMBOK_CONSTRUCTORS.check(CLASSES);
-    }
-
-    @Test
-    void configurationPropertiesAreNotHttp() {
-        CONFIGURATION_PROPERTIES_ARE_NOT_HTTP.check(CLASSES);
-    }
-
-    @Test
-    void apiSchemasOnlyOnWebDtos() {
-        API_SCHEMAS_ONLY_ON_WEB_DTOS.check(CLASSES);
     }
 }

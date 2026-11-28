@@ -13,6 +13,8 @@ import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.spaces.SpaceView;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.tokens.ApiTokens;
 import dev.wakey.tokens.CreatedToken;
@@ -264,8 +266,11 @@ class RateLimitIntegrationTest extends SecurityIntegrationTest {
         String slug = uniqueSlug(prefix);
         PutResult created = spaces.put(ADMIN, slug, "Rate limit " + prefix, null);
         Space space = created.space();
-        spaces.assignPlan(ADMIN, slug, plan);
-        bean(SpaceMembers.class).addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR));
+        SpaceView view = spaces.viewForWrite(ADMIN, slug);
+        spaces.assignPlan(view, plan);
+        SpaceView memberView = spaces.viewForWrite(ADMIN, slug);
+        bean(SpaceMembers.class)
+                .addMember(memberView, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
         return space;
     }
 

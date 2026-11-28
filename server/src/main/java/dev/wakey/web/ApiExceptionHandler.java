@@ -1,8 +1,10 @@
 package dev.wakey.web;
 
 import jakarta.validation.ConstraintViolationException;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -22,7 +24,10 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 /** The single place that renders every HTTP error as an RFC 9457 error body. */
 @Slf4j
 @RestControllerAdvice
+@RequiredArgsConstructor
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private final ApplicationEventPublisher events;
 
     @Override
     protected ResponseEntity<Object> createResponseEntity(
@@ -52,6 +57,9 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail detail = ApiExceptionBodies.of(error, exception.getFieldErrors());
         if (!exception.getParams().isEmpty()) {
             detail.setProperty("params", exception.getParams());
+        }
+        if (error.getStatus() == HttpStatus.FORBIDDEN) {
+            events.publishEvent(new ApiRequestDenied(error.getCode()));
         }
         return errorResponse(error.getStatus(), detail);
     }

@@ -19,7 +19,7 @@ export function RowMenu({ row, onRowAction }: RowMenuProps): ReactElement {
     <Menu position="bottom-end">
       <Menu.Target>
         <ActionIcon variant="subtle" aria-label={`${t('checks.list.rowMenu.label')} ${row.name}`}>
-          <IconDots size={18} />
+          <IconDots size="var(--app-size-icon-md)" />
         </ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>

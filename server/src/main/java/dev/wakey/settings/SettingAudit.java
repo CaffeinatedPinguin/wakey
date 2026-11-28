@@ -1,11 +1,12 @@
 package dev.wakey.settings;
 
-import dev.wakey.audit.ActorKind;
 import dev.wakey.audit.AuditActor;
-import dev.wakey.audit.AuditEntry;
+import dev.wakey.audit.AuditChange;
 import dev.wakey.audit.AuditLog;
-import dev.wakey.audit.AuditOutcome;
-import dev.wakey.audit.AuditSource;
+import dev.wakey.audit.AuditTarget;
+import dev.wakey.spaces.SpaceView;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -20,48 +21,32 @@ public class SettingAudit {
 
     private static final String SPACE_OBJECT_TYPE = "space";
 
-    private static final String PLAN_ACTION = "space.plan";
-
     private final AuditLog auditLog;
 
-    void settingChanged(SettingChange change) {
-        String details = changeDetails(change.oldValue(), change.newValue());
-        Subject subject = new Subject(SETTING_OBJECT_TYPE, change.key(), change.spaceId());
-        append(change.action(), subject, change.actor(), details);
+    void settingSet(UUID spaceId, SettingValue value, @Nullable String oldValue, AuditActor actor) {
+        Map<String, Object> details = changeDetails(oldValue, value.value());
+        AuditTarget target =
+                new AuditTarget(SettingAuditAction.SET.getCode(), SETTING_OBJECT_TYPE, value.key(), spaceId);
+        auditLog.record(AuditChange.success(target, actor, details));
     }
 
-    void planChanged(PlanChange change) {
-        String details = changeDetails(change.oldPlan(), change.newPlan());
-        Subject subject = new Subject(SPACE_OBJECT_TYPE, change.slug(), change.spaceId());
-        append(PLAN_ACTION, subject, change.actor(), details);
+    void settingReset(UUID spaceId, String key, @Nullable String oldValue, AuditActor actor) {
+        Map<String, Object> details = changeDetails(oldValue, null);
+        AuditTarget target = new AuditTarget(SettingAuditAction.RESET.getCode(), SETTING_OBJECT_TYPE, key, spaceId);
+        auditLog.record(AuditChange.success(target, actor, details));
     }
 
-    private void append(String action, Subject subject, SettingActor actor, String details) {
-        ActorKind kind = actor.token() ? ActorKind.TOKEN : ActorKind.USER;
-        AuditActor auditActor = new AuditActor(actor.subject(), kind);
-        AuditEntry entry = new AuditEntry(
-                action,
-                subject.objectType(),
-                subject.objectId(),
-                AuditOutcome.SUCCESS,
-                AuditSource.API,
-                auditActor,
-                subject.spaceId(),
-                details);
-        auditLog.record(entry);
+    void planChanged(SpaceView space, String oldPlan, String newPlan, AuditActor actor) {
+        Map<String, Object> details = changeDetails(oldPlan, newPlan);
+        AuditTarget target =
+                new AuditTarget(SettingAuditAction.PLAN.getCode(), SPACE_OBJECT_TYPE, space.slug(), space.id());
+        auditLog.record(AuditChange.success(target, actor, details));
     }
 
-    private record Subject(String objectType, String objectId, UUID spaceId) {}
-
-    private static String changeDetails(@Nullable String oldValue, @Nullable String newValue) {
-        return "{\"old\":" + jsonValue(oldValue) + ",\"new\":" + jsonValue(newValue) + "}";
-    }
-
-    private static String jsonValue(@Nullable String value) {
-        return value == null ? "null" : "\"" + escape(value) + "\"";
-    }
-
-    private static String escape(String value) {
-        return value.replace("\\", "\\\\").replace("\"", "\\\"");
+    private static Map<String, Object> changeDetails(@Nullable String oldValue, @Nullable String newValue) {
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("old", oldValue);
+        details.put("new", newValue);
+        return details;
     }
 }

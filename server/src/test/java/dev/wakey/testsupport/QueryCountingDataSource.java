@@ -10,14 +10,12 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.sql.DataSource;
-import org.springframework.jdbc.datasource.AbstractDataSource;
+import org.springframework.jdbc.datasource.DelegatingDataSource;
 
 /** Wraps a data source and counts the JDBC statements prepared through its connections. */
-public final class QueryCountingDataSource extends AbstractDataSource {
+public final class QueryCountingDataSource extends DelegatingDataSource {
 
     private static final Pattern FROM_TABLE = Pattern.compile("(?is)\\bfrom\\s+\"?([a-z_][a-z0-9_]*)\"?");
-
-    private final DataSource delegate;
 
     private final AtomicInteger statements = new AtomicInteger();
 
@@ -26,17 +24,17 @@ public final class QueryCountingDataSource extends AbstractDataSource {
     private final Map<String, AtomicInteger> selectsByTable = new ConcurrentHashMap<>();
 
     public QueryCountingDataSource(DataSource delegate) {
-        this.delegate = delegate;
+        super(delegate);
     }
 
     @Override
     public Connection getConnection() throws SQLException {
-        return counted(delegate.getConnection());
+        return counted(super.getConnection());
     }
 
     @Override
     public Connection getConnection(String username, String password) throws SQLException {
-        return counted(delegate.getConnection(username, password));
+        return counted(super.getConnection(username, password));
     }
 
     public int statementCount() {

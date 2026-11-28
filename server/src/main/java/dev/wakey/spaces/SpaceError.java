@@ -12,7 +12,7 @@ public enum SpaceError implements ErrorCode {
     SLUG_TAKEN(HttpStatus.CONFLICT, "A space with that slug already exists."),
     INVALID_NAME(
             HttpStatus.BAD_REQUEST,
-            "A space name must have 1-"
+            "A name must have 1-"
                     + SpaceName.MAX_LENGTH
                     + " characters without control or bidirectional formatting characters."),
     INVALID_SLUG(

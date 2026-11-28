@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next'
 import { StatusState } from './statusState'
 
 interface StatusIconProps {
-  size?: number
+  size?: string | number
 }
 
 const stateIcons: Record<StatusState, ComponentType<StatusIconProps>> = {
@@ -31,7 +31,7 @@ export function StatusBadge({ state }: StatusBadgeProps): ReactElement {
   const Icon = stateIcons[state]
 
   return (
-    <Badge color={state} leftSection={<Icon size={14} />}>
+    <Badge color={state} leftSection={<Icon size="var(--app-size-icon-sm)" />}>
       {t(`common.state.${state}`)}
     </Badge>
   )

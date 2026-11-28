@@ -1,8 +1,7 @@
 package dev.wakey.tokens.internal;
 
 import dev.wakey.spaces.SpaceMemberRemoved;
-import java.time.Clock;
-import java.time.Instant;
+import dev.wakey.tokens.ApiTokens;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -15,13 +14,10 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class MemberRemovalTokenRevocation {
 
-    private final TokenStore tokens;
-
-    private final Clock clock;
+    private final ApiTokens tokens;
 
     @EventListener
     void revokeOnMemberRemoved(SpaceMemberRemoved event) {
-        Instant now = Instant.now(clock);
-        tokens.revokeAll(event.spaceId(), event.issuer(), event.subject(), now);
+        tokens.revokeAllOfRemovedMember(event.spaceId(), event.issuer(), event.subject());
     }
 }

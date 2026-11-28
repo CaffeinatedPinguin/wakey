@@ -1,11 +1,12 @@
-import { Button, Group, Menu, Modal, Stack, Text } from '@mantine/core'
+import { Button, Group, Menu, Stack, Text } from '@mantine/core'
+import { modals } from '@mantine/modals'
 import { IconDots, IconPlayerPause, IconPlayerPlay, IconTrash } from '@tabler/icons-react'
+import type { TFunction } from 'i18next'
 import type { ComponentType, ReactElement } from 'react'
-import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BulkCheckAction } from '../../../shared/api/generated/enums'
 import { useIsMobile } from '../../../shared/ui'
-import { touchStyle } from './detailsStyles'
+import { touchStyle } from '../../../shared/theme/mantine/styles'
 
 interface CheckActionBarProps {
   readonly paused: boolean
@@ -20,13 +21,7 @@ interface ActionListProps {
   readonly onDelete: () => void
 }
 
-interface DeleteCheckDialogProps {
-  readonly opened: boolean
-  readonly onClose: () => void
-  readonly onConfirm: () => void
-}
-
-type IconComponent = ComponentType<{ size?: number }>
+type IconComponent = ComponentType<{ size?: string | number }>
 
 const ACTION_LABEL_KEYS: Record<BulkCheckAction, string> = {
   [BulkCheckAction.PAUSE]: 'checks.details.actions.pause',
@@ -78,7 +73,7 @@ function MobileMenuAction({ action, busy, onAction }: MobileMenuActionProps): Re
 
   return (
     <Menu.Item
-      leftSection={<Icon size={16} />}
+      leftSection={<Icon size="var(--app-size-icon)" />}
       style={touchStyle}
       disabled={busy}
       onClick={() => {
@@ -99,7 +94,7 @@ function MobileActions(props: ActionListProps): ReactElement {
       <Menu.Target>
         <Button
           variant="default"
-          leftSection={<IconDots size={16} />}
+          leftSection={<IconDots size="var(--app-size-icon)" />}
           aria-label={t('checks.details.actions.menu')}
           style={touchStyle}
           disabled={props.busy}
@@ -110,7 +105,7 @@ function MobileActions(props: ActionListProps): ReactElement {
       <Menu.Dropdown>
         <MobileMenuAction action={pauseAction} busy={props.busy} onAction={props.onAction} />
         <Menu.Item
-          leftSection={<IconTrash size={16} />}
+          leftSection={<IconTrash size="var(--app-size-icon)" />}
           style={touchStyle}
           disabled={props.busy}
           onClick={props.onDelete}
@@ -122,52 +117,31 @@ function MobileActions(props: ActionListProps): ReactElement {
   )
 }
 
-function DeleteCheckDialog(props: DeleteCheckDialogProps): ReactElement {
-  const { t } = useTranslation()
-  const confirmed = useRef(false)
-
-  useEffect(() => {
-    if (props.opened) {
-      confirmed.current = false
-    }
-  }, [props.opened])
-
-  function confirm(): void {
-    if (confirmed.current) {
-      return
-    }
-    confirmed.current = true
-    props.onConfirm()
-  }
-
-  return (
-    <Modal opened={props.opened} onClose={props.onClose} title={t('checks.details.delete.title')}>
+function confirmDelete(t: TFunction, onConfirm: () => void): void {
+  modals.openConfirmModal({
+    title: t('checks.details.delete.title'),
+    children: (
       <Stack gap="md">
         <Text size="sm">{t('checks.details.delete.body')}</Text>
-        <Group justify="flex-end">
-          <Button variant="default" onClick={props.onClose}>
-            {t('checks.details.delete.cancel')}
-          </Button>
-          <Button color="danger" onClick={confirm}>
-            {t('checks.details.delete.confirm')}
-          </Button>
-        </Group>
       </Stack>
-    </Modal>
-  )
+    ),
+    labels: {
+      confirm: t('checks.details.delete.confirm'),
+      cancel: t('common.cancel'),
+    },
+    confirmProps: { color: 'danger' },
+    onConfirm,
+  })
 }
 
 export function CheckActionBar(props: CheckActionBarProps): ReactElement {
+  const { t } = useTranslation()
   const isMobile = useIsMobile()
-  const [confirmOpen, setConfirmOpen] = useState(false)
 
   function requestDelete(): void {
-    setConfirmOpen(true)
-  }
-
-  function confirmDelete(): void {
-    setConfirmOpen(false)
-    props.onAction(BulkCheckAction.DELETE)
+    confirmDelete(t, () => {
+      props.onAction(BulkCheckAction.DELETE)
+    })
   }
 
   const actions = {
@@ -176,16 +150,5 @@ export function CheckActionBar(props: CheckActionBarProps): ReactElement {
     onAction: props.onAction,
     onDelete: requestDelete,
   }
-  return (
-    <>
-      {isMobile ? <MobileActions {...actions} /> : <DesktopActions {...actions} />}
-      <DeleteCheckDialog
-        opened={confirmOpen}
-        onClose={() => {
-          setConfirmOpen(false)
-        }}
-        onConfirm={confirmDelete}
-      />
-    </>
-  )
+  return isMobile ? <MobileActions {...actions} /> : <DesktopActions {...actions} />
 }

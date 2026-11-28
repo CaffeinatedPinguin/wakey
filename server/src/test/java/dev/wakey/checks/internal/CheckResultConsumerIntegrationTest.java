@@ -2,8 +2,8 @@ package dev.wakey.checks.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.wakey.audit.AuditActor;
 import dev.wakey.checks.Check;
-import dev.wakey.checks.CheckActor;
 import dev.wakey.checks.CheckDraft;
 import dev.wakey.checks.CheckOutcome;
 import dev.wakey.checks.CheckResult;
@@ -47,7 +47,7 @@ class CheckResultConsumerIntegrationTest extends PostgresIntegrationTest {
 
     private static final CurrentUser ADMIN = new CurrentUser(ISSUER, "results-admin", true);
 
-    private static final CheckActor ACTOR = new CheckActor("results-test");
+    private static final AuditActor ACTOR = AuditActor.of("results-test", false);
 
     private CheckService checks;
 
@@ -62,6 +62,7 @@ class CheckResultConsumerIntegrationTest extends PostgresIntegrationTest {
         checks = bean(CheckService.class);
         results = bean(CheckResults.class);
         consumer = bean(CheckResultConsumer.class);
+        drainResultsOfEarlierTests();
         SpaceService spaces = bean(SpaceService.class);
         spaceId = spaces.put(ADMIN, uniqueSlug("results"), "Results", null)
                 .space()
@@ -234,6 +235,17 @@ class CheckResultConsumerIntegrationTest extends PostgresIntegrationTest {
             InputStream source = Objects.requireNonNull(input);
             byte[] bytes = source.readAllBytes();
             return new String(bytes, StandardCharsets.UTF_8);
+        }
+    }
+
+    /**
+     * Test classes share one database, so another class may leave results on the topic; each test here
+     * counts only the messages it publishes itself. A batch is acknowledged even when it stores nothing.
+     */
+    private void drainResultsOfEarlierTests() {
+        int stored = consumer.consumeBatch();
+        while (stored > 0) {
+            stored = consumer.consumeBatch();
         }
     }
 

@@ -1,25 +1,22 @@
 package dev.wakey.checks.web;
 
 import dev.wakey.checks.Check;
-import dev.wakey.checks.CheckActor;
 import dev.wakey.checks.CheckResults;
 import dev.wakey.checks.CheckService;
-import dev.wakey.spaces.web.SpaceReader;
-import dev.wakey.spaces.web.SpaceWriter;
-import dev.wakey.web.ApiPaths;
+import dev.wakey.spaces.SpaceReader;
+import dev.wakey.spaces.SpaceWriter;
+import dev.wakey.web.ApiProperties;
 import dev.wakey.web.CursorPage;
-import dev.wakey.web.PageLimit;
+import dev.wakey.web.PageQuery;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -29,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  * and the DTO factories, while all rules live in {@link CheckService}.
  */
 @RestController
-@RequestMapping(ApiPaths.API_V1 + "/spaces/{slug}/checks")
+@Tag(name = "checks")
 @RequiredArgsConstructor
 final class ChecksController {
 
@@ -37,83 +34,86 @@ final class ChecksController {
 
     private final CheckResults results;
 
-    @RequestMapping(method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
+    private final ApiProperties apiProperties;
+
+    @ListChecksOperation
     CursorPage<CheckResponse> listChecks(
-            @PathVariable String slug, @Valid CheckListQuery query, PageLimit pageLimit, SpaceReader reader) {
+            @PathVariable String slug, @Valid PageQuery page, @Valid CheckFilterQuery query, SpaceReader reader) {
         var space = reader.space();
-        int pageSize = pageLimit.value();
-        var rows = checks.list(space.id(), query.toFilter(), query.after(), pageSize + 1);
+        int pageSize = page.pageSize(apiProperties);
+        var after = CheckListCodec.decode(page.cursor());
+        var rows = checks.list(space.id(), query.toFilter(), after, pageSize + 1);
         Set<UUID> needsReview = results.checksNeedingConfigurationReview(idsOf(rows));
         return CursorPage.of(rows, pageSize, CheckListCodec::sortValue, check -> response(check, needsReview));
     }
 
-    @RequestMapping(path = "/counts", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
+    @CountChecksOperation
     StateCountsResponse countChecks(@PathVariable String slug, @Valid CheckFilterQuery query, SpaceReader reader) {
         var space = reader.space();
         var counts = checks.counts(space.id(), query.toFilter());
         return StateCountsResponse.from(counts);
     }
 
-    @RequestMapping(path = "/{id}", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetCheckOperation
     CheckResponse getCheck(CheckPath path, SpaceReader reader) {
         var space = reader.space();
         UUID id = path.id();
         return read(space.id(), id);
     }
 
-    @RequestMapping(method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    @CreateCheckOperation
     @ResponseStatus(HttpStatus.CREATED)
     CheckResponse createCheck(@PathVariable String slug, SpaceWriter writer, @Valid @RequestBody CheckRequest request) {
         var space = writer.space();
-        var actor = actorOf(writer);
+        var actor = writer.actor();
         var created = checks.create(space.id(), request.toDraft(), actor);
         UUID id = created.id();
         boolean needsReview = results.needsConfigurationReview(id);
         return CheckResponse.from(created, null, needsReview);
     }
 
-    @RequestMapping(path = "/{id}", method = RequestMethod.PUT, produces = MediaType.APPLICATION_JSON_VALUE)
+    @UpdateCheckOperation
     CheckResponse updateCheck(
             CheckPath path, SpaceWriter writer, @RequestParam long version, @Valid @RequestBody CheckRequest request) {
         var space = writer.space();
-        var actor = actorOf(writer);
+        var actor = writer.actor();
         UUID id = path.id();
         var updated = checks.update(space.id(), request.toUpdate(id, version), actor);
         boolean needsReview = results.needsConfigurationReview(updated.id());
         return CheckResponse.from(updated, null, needsReview);
     }
 
-    @RequestMapping(path = "/{id}", method = RequestMethod.DELETE)
+    @DeleteCheckOperation
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteCheck(CheckPath path, SpaceWriter writer) {
         var space = writer.space();
-        var actor = actorOf(writer);
+        var actor = writer.actor();
         checks.delete(space.id(), path.id(), actor);
     }
 
-    @RequestMapping(path = "/{id}/pause", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PauseCheckOperation
     CheckResponse pauseCheck(CheckPath path, SpaceWriter writer, @Valid @RequestBody PauseCheckRequest request) {
         var space = writer.space();
-        var actor = actorOf(writer);
+        var actor = writer.actor();
         UUID id = path.id();
         checks.pause(space.id(), id, request.reason(), actor);
         return read(space.id(), id);
     }
 
-    @RequestMapping(path = "/{id}/resume", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResumeCheckOperation
     CheckResponse resumeCheck(CheckPath path, SpaceWriter writer) {
         var space = writer.space();
-        var actor = actorOf(writer);
+        var actor = writer.actor();
         UUID id = path.id();
         checks.resume(space.id(), id, actor);
         return read(space.id(), id);
     }
 
-    @RequestMapping(path = "/bulk", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
+    @BulkChecksOperation
     BulkChecksResponse bulkChecks(
             @PathVariable String slug, SpaceWriter writer, @Valid @RequestBody BulkChecksRequest request) {
         var space = writer.space();
-        var actor = actorOf(writer);
+        var actor = writer.actor();
         var affected = checks.bulk(space.id(), request.toCommand(), actor);
         return BulkChecksResponse.from(affected);
     }
@@ -123,11 +123,6 @@ final class ChecksController {
         var latest = checks.latest(id);
         boolean needsReview = results.needsConfigurationReview(id);
         return CheckResponse.from(check, latest.orElse(null), needsReview);
-    }
-
-    private static CheckActor actorOf(SpaceWriter writer) {
-        var user = writer.user();
-        return CheckActor.of(user.subject(), writer.viaToken());
     }
 
     private static List<UUID> idsOf(List<Check> checks) {

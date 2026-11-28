@@ -2,6 +2,7 @@ package dev.wakey.settings;
 
 import java.time.DateTimeException;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,39 +18,26 @@ public class GeneralSettingDefinitions implements SettingDefinitionProvider {
 
     private static final SettingKey LANGUAGE = new SettingKey("language");
 
-    private static final List<Language> LANGUAGES = List.of(Language.values());
+    private static final List<String> LANGUAGE_CODES =
+            Arrays.stream(Language.values()).map(Language::code).toList();
 
     private final InstanceDefaultsProperties defaults;
 
     @Override
     public List<SettingDefinition> definitions() {
-        return List.of(
-                new SettingDefinition(
-                        TIMEZONE,
-                        SettingGroup.GENERAL,
-                        SettingType.STRING,
-                        null,
-                        null,
-                        null,
-                        null,
-                        GeneralSettingDefinitions::isTimeZone,
-                        BoundDirection.MAX,
-                        plan -> null,
-                        defaults::timezone,
-                        null),
-                new SettingDefinition(
-                        LANGUAGE,
-                        SettingGroup.GENERAL,
-                        SettingType.ENUM,
-                        null,
-                        LANGUAGES,
-                        null,
-                        null,
-                        Language::isSupported,
-                        BoundDirection.MAX,
-                        plan -> null,
-                        this::languageValue,
-                        null));
+        return List.of(timezoneDefinition(), languageDefinition());
+    }
+
+    private SettingDefinition timezoneDefinition() {
+        return SettingDefinition.text(TIMEZONE, SettingGroup.GENERAL, GeneralSettingDefinitions::isTimeZone)
+                .instanceValue(defaults::timezone)
+                .build();
+    }
+
+    private SettingDefinition languageDefinition() {
+        return SettingDefinition.choice(LANGUAGE, SettingGroup.GENERAL, LANGUAGE_CODES, Language::isSupported)
+                .instanceValue(this::languageValue)
+                .build();
     }
 
     private static boolean isTimeZone(String value) {

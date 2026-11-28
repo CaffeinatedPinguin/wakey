@@ -9,6 +9,7 @@ import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.spaces.SpaceView;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.tokens.internal.TokenRepository;
 import dev.wakey.tokens.internal.TokenStore;
@@ -37,11 +38,13 @@ class MemberRemovalRollbackIntegrationTest extends PostgresIntegrationTest {
         String slug = uniqueSlug("rollback");
         String subject = uniqueSubject("removed");
         service.put(ADMIN, slug, "Rollback space", null);
-        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER));
+        SpaceView manageable = service.viewForWrite(ADMIN, slug);
+        members.addMember(manageable, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
         CurrentUser member = new CurrentUser(ISSUER, subject, false);
 
         // when
-        Throwable failure = catchThrowable(() -> members.removeMember(ADMIN, slug, new SpaceMemberId(ISSUER, subject)));
+        Throwable failure = catchThrowable(
+                () -> members.removeMember(manageable, new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN)));
         SpaceView view = service.view(member, slug);
 
         // then
@@ -67,14 +70,14 @@ class MemberRemovalRollbackIntegrationTest extends PostgresIntegrationTest {
         }
     }
 
-    private static final class FailingTokenStore extends TokenStore {
+    static class FailingTokenStore extends TokenStore {
 
-        private FailingTokenStore(TokenRepository tokenRows, JdbcAggregateTemplate aggregates) {
+        FailingTokenStore(TokenRepository tokenRows, JdbcAggregateTemplate aggregates) {
             super(tokenRows, aggregates);
         }
 
         @Override
-        public void revokeAll(UUID spaceId, String ownerIssuer, String ownerSubject, Instant now) {
+        public int revokeAll(UUID spaceId, String ownerIssuer, String ownerSubject, Instant now) {
             throw new IllegalStateException("token store unavailable");
         }
     }

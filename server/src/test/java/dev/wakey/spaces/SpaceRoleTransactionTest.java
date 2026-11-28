@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import dev.wakey.security.SecurityProperties;
 import dev.wakey.security.UserSessions;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.web.CurrentUser;
 import java.util.UUID;
@@ -31,12 +32,13 @@ class SpaceRoleTransactionTest extends PostgresIntegrationTest {
         String slug = uniqueSlug("rollback");
         String subject = uniqueSubject("role-change");
         service.put(ADMIN, slug, "Rollback space", null);
-        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER));
+        SpaceView manageable = service.viewForWrite(ADMIN, slug);
+        members.addMember(manageable, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
         CurrentUser member = new CurrentUser(ISSUER, subject, false);
 
         // when
-        Throwable failure = catchThrowable(
-                () -> members.changeRole(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR)));
+        Throwable failure = catchThrowable(() -> members.changeRole(
+                manageable, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN)));
         SpaceView view = service.view(member, slug);
 
         // then

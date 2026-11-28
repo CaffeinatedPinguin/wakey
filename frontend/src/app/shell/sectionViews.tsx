@@ -4,7 +4,7 @@ import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMe } from '../../features/auth'
 import { SettingsPage } from '../../features/settings'
-import { spaceFromSearch, useSpace } from '../../features/spaces'
+import { useSpace } from '../../features/spaces'
 import { PageFrame } from '../../shared/ui/PageFrame'
 import { EmptySectionView } from './EmptySectionView'
 import { incidentsSection, statusPagesSection } from './panelNavigation'
@@ -21,8 +21,7 @@ export function StatusPagesSectionView(): ReactElement {
 
 export function SettingsSectionView(): ReactElement {
   const { t } = useTranslation()
-  const search = panelRoute.useSearch()
-  const spaceSlug = spaceFromSearch(search)
+  const spaceSlug = panelRoute.useSearch({ select: (search) => search.space })
   // The settings page reuses the one space request of the shell, so its schema
   // and its query key stay in one place.
   const space = useSpace(spaceSlug)

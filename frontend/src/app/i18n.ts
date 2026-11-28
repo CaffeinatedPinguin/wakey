@@ -16,26 +16,9 @@ const featureResources = Object.values(featureModules).map((module) => module.re
 
 const DEFAULT_LANGUAGE = Language.PL
 
-function mergeFeatureResources(language: Language): Record<string, unknown> {
-  return featureResources.reduce<Record<string, unknown>>(
-    (merged, resources) => ({ ...merged, ...resources[language] }),
-    {},
-  )
-}
-
 const resources = {
-  [Language.PL]: {
-    translation: {
-      ...commonResources[Language.PL],
-      ...mergeFeatureResources(Language.PL),
-    },
-  },
-  [Language.EN]: {
-    translation: {
-      ...commonResources[Language.EN],
-      ...mergeFeatureResources(Language.EN),
-    },
-  },
+  [Language.PL]: { translation: { ...commonResources[Language.PL] } },
+  [Language.EN]: { translation: { ...commonResources[Language.EN] } },
 }
 
 // Keep <html lang> in sync with the interface language for assistive technology
@@ -50,6 +33,14 @@ void i18n.use(initReactI18next).init({
   fallbackLng: Language.EN,
   interpolation: { escapeValue: false },
 })
+
+// A deep bundle merge keeps two features that share a top-level key from
+// silently replacing each other.
+for (const bundle of featureResources) {
+  for (const language of Object.values(Language)) {
+    i18n.addResourceBundle(language, 'translation', bundle[language], true, true)
+  }
+}
 
 i18n.on('languageChanged', applyDocumentLanguage)
 applyDocumentLanguage(DEFAULT_LANGUAGE)

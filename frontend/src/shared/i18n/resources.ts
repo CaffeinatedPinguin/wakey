@@ -3,6 +3,9 @@ export const commonResources = {
     common: {
       loading: 'Ładowanie…',
       close: 'Zamknij',
+      cancel: 'Anuluj',
+      retry: 'Spróbuj ponownie',
+      loadMore: 'Wczytaj więcej',
       language: 'Język',
       theme: 'Motyw',
       themeAuto: 'Automatyczny',
@@ -56,6 +59,7 @@ export const commonResources = {
       invalid_value: 'Wartość ustawienia jest nieprawidłowa.',
       method_not_allowed: 'Ta metoda nie jest dozwolona.',
       not_acceptable: 'Brak akceptowalnego formatu odpowiedzi.',
+      network: 'Brak połączenia z serwerem. Spróbuj ponownie.',
       not_found: 'Nie znaleziono zasobu.',
       out_of_plan: 'Wartość wykracza poza granice planu przestrzeni.',
       plan_limit: 'Przestrzeń osiągnęła limit checków w swoim planie.',
@@ -64,6 +68,7 @@ export const commonResources = {
       token_limit: 'Osiągnięto limit tokenów w tej przestrzeni.',
       too_many_requests: 'Za dużo żądań. Spróbuj ponownie za {{seconds}} s.',
       unauthenticated: 'Zaloguj się, aby kontynuować.',
+      unknown: 'Wystąpił nieznany błąd. Spróbuj ponownie.',
       unknown_plan: 'Żądany plan nie jest skonfigurowany na tej instancji.',
       unsupported_media_type: 'Nieobsługiwany format danych.',
       validation_failed: 'Dane formularza są nieprawidłowe.',
@@ -84,8 +89,6 @@ export const commonResources = {
         errorLabel: 'Błąd wczytywania',
         sheetTitle: 'Przestrzeń',
         create: 'Utwórz przestrzeń',
-        loadMore: 'Wczytaj więcej',
-        retry: 'Spróbuj ponownie',
         error: 'Nie udało się wczytać listy przestrzeni.',
         emptyAdmin: 'Nie masz jeszcze żadnej przestrzeni. Utwórz pierwszą, żeby zacząć.',
         emptyMember:
@@ -98,7 +101,6 @@ export const commonResources = {
         slugHint:
           '{{min}}–{{max}} znaków: małe litery, cyfry i myślniki; zaczyna się literą i nie kończy się myślnikiem.',
         submit: 'Utwórz',
-        cancel: 'Anuluj',
         errors: {
           nameRequired: 'Podaj nazwę.',
         },
@@ -116,6 +118,9 @@ export const commonResources = {
     common: {
       loading: 'Loading…',
       close: 'Close',
+      cancel: 'Cancel',
+      retry: 'Try again',
+      loadMore: 'Load more',
       language: 'Language',
       theme: 'Theme',
       themeAuto: 'Auto',
@@ -171,6 +176,7 @@ export const commonResources = {
       invalid_value: 'The setting value is invalid.',
       method_not_allowed: 'This method is not allowed.',
       not_acceptable: 'No acceptable response format.',
+      network: 'No connection to the server. Please try again.',
       not_found: 'The resource was not found.',
       out_of_plan: 'A value is outside the bounds of the space plan.',
       plan_limit: 'The space reached the check limit of its plan.',
@@ -179,6 +185,7 @@ export const commonResources = {
       token_limit: 'The token limit of the space has been reached.',
       too_many_requests: 'Too many requests. Try again in {{seconds}} s.',
       unauthenticated: 'Sign in to continue.',
+      unknown: 'An unknown error occurred. Please try again.',
       unknown_plan: 'The requested plan is not configured on this instance.',
       unsupported_media_type: 'This media type is not supported.',
       validation_failed: 'The form data is invalid.',
@@ -199,8 +206,6 @@ export const commonResources = {
         errorLabel: 'Loading failed',
         sheetTitle: 'Space',
         create: 'Create a space',
-        loadMore: 'Load more',
-        retry: 'Try again',
         error: 'Could not load the list of spaces.',
         emptyAdmin: 'You have no spaces yet. Create the first one to get started.',
         emptyMember:
@@ -213,7 +218,6 @@ export const commonResources = {
         slugHint:
           '{{min}}–{{max}} characters: lowercase letters, digits and hyphens; starts with a letter and does not end with a hyphen.',
         submit: 'Create',
-        cancel: 'Cancel',
         errors: {
           nameRequired: 'Enter a name.',
         },

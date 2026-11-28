@@ -1,5 +1,6 @@
 import type { CheckState, CheckType } from '../../../shared/api/generated/enums'
 import type { StatusState } from '../../../shared/ui'
+import type { ChecksSearch } from '../api/checks.search'
 
 export const SelectionMode = {
   NONE: 'none',
@@ -7,14 +8,6 @@ export const SelectionMode = {
   ALL: 'all',
 } as const
 export type SelectionMode = (typeof SelectionMode)[keyof typeof SelectionMode]
-
-export const FacetKey = {
-  STATE: 'state',
-  TYPE: 'type',
-  TAG: 'tag',
-  GROUP: 'group',
-} as const
-export type FacetKey = (typeof FacetKey)[keyof typeof FacetKey]
 
 export interface CheckRowData {
   id: string
@@ -34,21 +27,11 @@ export interface FacetOption<Value extends string = string> {
   count: number
 }
 
-// Every facet carries options whose value type follows its key, so a choice
-// stays a contract value instead of a plain string.
-export type FilterFacet =
-  | { key: typeof FacetKey.STATE; options: FacetOption<CheckState>[] }
-  | { key: typeof FacetKey.TYPE; options: FacetOption<CheckType>[] }
-  | { key: typeof FacetKey.TAG; options: FacetOption[] }
-  | { key: typeof FacetKey.GROUP; options: FacetOption[] }
+// The URL, the API query and the list all read one filter shape with single
+// values; the state facet carries contract values, so a choice stays typed.
+export type ListFilters = ChecksSearch
 
-export interface ListFilters {
-  q: string
-  state: CheckState[]
-  type: CheckType[]
-  tag: string[]
-  group: string[]
-}
+export type StateFacets = FacetOption<CheckState>[]
 
 export interface SelectionState {
   mode: SelectionMode

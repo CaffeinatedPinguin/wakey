@@ -1,17 +1,18 @@
 package dev.wakey.tokens.web;
 
+import dev.wakey.web.OpenApiSecurityConfiguration;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 
@@ -28,35 +29,10 @@ import org.springframework.web.bind.annotation.RequestMethod;
                     @Content(
                             mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = CreateTokenResponse.class))),
-    @ApiResponse(
-            responseCode = "400",
-            description = "The token request is invalid.",
-            content =
-                    @Content(
-                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class))),
-    @ApiResponse(
-            responseCode = "401",
-            description = "Authentication is required.",
-            content =
-                    @Content(
-                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class))),
-    @ApiResponse(
-            responseCode = "403",
-            description = "The caller is not allowed to create this token.",
-            content =
-                    @Content(
-                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class))),
-    @ApiResponse(
-            responseCode = "404",
-            description = "The space was not found.",
-            content =
-                    @Content(
-                            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                            schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "400", description = "The token request is invalid."),
+    @ApiResponse(responseCode = "403", description = "The caller is not allowed to create this token.")
 })
+@SecurityRequirement(name = OpenApiSecurityConfiguration.SESSION_AUTH)
 @RequestMapping(
         path = TokenPaths.COLLECTION,
         method = RequestMethod.POST,

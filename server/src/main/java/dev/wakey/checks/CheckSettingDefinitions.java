@@ -8,8 +8,6 @@ import dev.wakey.settings.SettingGroup;
 import dev.wakey.settings.SettingKey;
 import dev.wakey.settings.SettingType;
 import dev.wakey.web.ApiException;
-import dev.wakey.web.ApiFieldError;
-import dev.wakey.web.CommonError;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -31,51 +29,32 @@ public class CheckSettingDefinitions implements SettingDefinitionProvider {
     }
 
     private SettingDefinition intervalDefinition() {
-        return new SettingDefinition(
-                CheckSettingKeys.INTERVAL,
-                SettingGroup.DEFAULTS,
-                SettingType.INTEGER,
-                SECONDS,
-                null,
-                (long) CheckLimits.MIN_INTERVAL_SECONDS,
-                null,
-                value -> atLeast(value, CheckLimits.MIN_INTERVAL_SECONDS),
-                BoundDirection.MIN,
-                PlanProperties::minInterval,
-                this::intervalValue,
-                CheckSettingDefinitions::timeoutWithinInterval);
+        return SettingDefinition.boundedInteger(CheckSettingKeys.INTERVAL, SettingGroup.DEFAULTS)
+                .unit(SECONDS)
+                .minimum(CheckLimits.MIN_INTERVAL_SECONDS)
+                .planBound(BoundDirection.MIN, PlanProperties::minInterval)
+                .instanceValue(this::intervalValue)
+                .crossCheck(CheckSettingDefinitions::timeoutWithinInterval)
+                .build();
     }
 
     private SettingDefinition timeoutDefinition() {
-        return new SettingDefinition(
-                CheckSettingKeys.TIMEOUT,
-                SettingGroup.DEFAULTS,
-                SettingType.INTEGER,
-                SECONDS,
-                null,
-                (long) CheckLimits.MIN_TIMEOUT_SECONDS,
-                null,
-                value -> atLeast(value, CheckLimits.MIN_TIMEOUT_SECONDS),
-                BoundDirection.MAX,
-                PlanProperties::maxTimeout,
-                this::timeoutValue,
-                CheckSettingDefinitions::timeoutWithinInterval);
+        return SettingDefinition.boundedInteger(CheckSettingKeys.TIMEOUT, SettingGroup.DEFAULTS)
+                .unit(SECONDS)
+                .minimum(CheckLimits.MIN_TIMEOUT_SECONDS)
+                .planBound(BoundDirection.MAX, PlanProperties::maxTimeout)
+                .instanceValue(this::timeoutValue)
+                .crossCheck(CheckSettingDefinitions::timeoutWithinInterval)
+                .build();
     }
 
     private SettingDefinition retriesDefinition() {
-        return new SettingDefinition(
-                CheckSettingKeys.RETRIES,
-                SettingGroup.DEFAULTS,
-                SettingType.INTEGER,
-                null,
-                null,
-                (long) CheckLimits.MIN_RETRIES,
-                (long) CheckLimits.MAX_RETRIES,
-                value -> between(value, CheckLimits.MIN_RETRIES, CheckLimits.MAX_RETRIES),
-                BoundDirection.MAX,
-                PlanProperties::maxRetries,
-                this::retriesValue,
-                null);
+        return SettingDefinition.boundedInteger(CheckSettingKeys.RETRIES, SettingGroup.DEFAULTS)
+                .minimum(CheckLimits.MIN_RETRIES)
+                .maximum(CheckLimits.MAX_RETRIES)
+                .planBound(BoundDirection.MAX, PlanProperties::maxRetries)
+                .instanceValue(this::retriesValue)
+                .build();
     }
 
     private String intervalValue() {
@@ -90,23 +69,13 @@ public class CheckSettingDefinitions implements SettingDefinitionProvider {
         return String.valueOf(defaults.retries());
     }
 
-    private static boolean atLeast(String value, int minimum) {
-        return SettingType.INTEGER.number(value) >= minimum;
-    }
-
-    private static boolean between(String value, int minimum, int maximum) {
-        long parsed = SettingType.INTEGER.number(value);
-        return parsed >= minimum && parsed <= maximum;
-    }
-
     private static void timeoutWithinInterval(Map<SettingKey, String> values) {
         String timeoutValue = Objects.requireNonNull(values.get(CheckSettingKeys.TIMEOUT));
         String intervalValue = Objects.requireNonNull(values.get(CheckSettingKeys.INTERVAL));
         long timeout = SettingType.INTEGER.number(timeoutValue);
         long interval = SettingType.INTEGER.number(intervalValue);
         if (!CheckLimits.timeoutWithinInterval(timeout, interval)) {
-            ApiFieldError error = new ApiFieldError("/value", CheckError.TIMEOUT_EXCEEDS_INTERVAL.getCode(), Map.of());
-            throw new ApiException(CommonError.VALIDATION_FAILED, List.of(error));
+            throw ApiException.invalidField(CheckError.TIMEOUT_EXCEEDS_INTERVAL, "/value");
         }
     }
 }

@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next'
 import { stateFacets, toCheckRow, totalFromCounts } from './api/checks.adapters'
 import type { CheckApiFilters } from './api/checks.api'
 import { useCheckCounts, useChecksList } from './api/checks.queries'
-import { hasActiveFilters, toApiFilters, toListFilters } from './api/checks.search'
+import { hasActiveFilters } from './api/checks.search'
 import type { ChecksSearch } from './api/checks.search'
-import type { CheckRowData, FilterFacet, ListFilters } from './list/types'
+import type { CheckRowData, ListFilters, StateFacets } from './list/types'
 
 export interface ChecksPageData {
   rows: CheckRowData[]
-  facets: FilterFacet[]
+  facets: StateFacets
   filters: ListFilters
   status: QueryStatus
   hasActiveFilters: boolean
@@ -27,10 +27,9 @@ function flattenRows(query: ReturnType<typeof useChecksList>): CheckRowData[] {
 
 export function useChecksData(space: string, search: ChecksSearch): ChecksPageData {
   const { t } = useTranslation()
-  const filters = toListFilters(search)
-  const apiFilters = toApiFilters(search)
-  const list = useChecksList(space, apiFilters)
-  const counts = useCheckCounts(space, apiFilters)
+  const filters = search
+  const list = useChecksList(space, filters)
+  const counts = useCheckCounts(space, filters)
   const rows = flattenRows(list)
   const totalCount = totalFromCounts(counts.data) ?? rows.length
   const facets = stateFacets(counts.data, (state) => t(`common.state.${state}`))
@@ -40,10 +39,10 @@ export function useChecksData(space: string, search: ChecksSearch): ChecksPageDa
     facets,
     filters,
     status: list.status,
-    hasActiveFilters: hasActiveFilters(search),
+    hasActiveFilters: hasActiveFilters(filters),
     totalCount,
     hasNextPage: list.hasNextPage,
-    apiFilters,
+    apiFilters: filters,
     loadMore: () => {
       void list.fetchNextPage()
     },

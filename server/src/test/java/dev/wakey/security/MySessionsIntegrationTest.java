@@ -11,10 +11,11 @@ import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.spaces.SpaceView;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.tokens.ApiTokens;
 import dev.wakey.tokens.CreatedToken;
-import dev.wakey.tokens.TokenError;
 import dev.wakey.tokens.TokenOptions;
 import dev.wakey.tokens.TokenOwner;
 import dev.wakey.tokens.TokenScope;
@@ -178,7 +179,7 @@ class MySessionsIntegrationTest extends SecurityIntegrationTest {
         assertThat(statusOf(listed)).isEqualTo(403);
         assertThat(statusOf(revokedOne)).isEqualTo(403);
         assertThat(statusOf(revokedAll)).isEqualTo(403);
-        String insufficientScope = TokenError.INSUFFICIENT_SCOPE.getCode();
+        String insufficientScope = CommonError.INSUFFICIENT_SCOPE.getCode();
         assertThat(codeOf(listed)).isEqualTo(insufficientScope);
         assertThat(codeOf(revokedOne)).isEqualTo(insufficientScope);
         assertThat(codeOf(revokedAll)).isEqualTo(insufficientScope);
@@ -315,9 +316,10 @@ class MySessionsIntegrationTest extends SecurityIntegrationTest {
     private CreatedToken createToken(String subject) {
         SpaceMembers members = bean(SpaceMembers.class);
         String slug = "token-" + UUID.randomUUID().toString().substring(0, 8);
-        Space space =
-                bean(SpaceService.class).put(ADMIN, slug, "Token space", null).space();
-        members.addMember(ADMIN, space.slug(), new SpaceMember(ISSUER, subject, SpaceRole.EDITOR));
+        SpaceService spaces = bean(SpaceService.class);
+        Space space = spaces.put(ADMIN, slug, "Token space", null).space();
+        SpaceView view = spaces.viewForWrite(ADMIN, space.slug());
+        members.addMember(view, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
         TokenOwner owner = new TokenOwner(ISSUER, subject);
         TokenOptions options = new TokenOptions(TokenScope.WRITE, null);
         return bean(ApiTokens.class).create(owner, space.slug(), "sessions", options);

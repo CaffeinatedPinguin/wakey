@@ -1,7 +1,7 @@
 export { CenteredPage } from './CenteredPage'
 export { ColorSchemeToggle } from './ColorSchemeToggle'
+export { formatRelativeAge, formatSeconds } from './format'
 export { LanguageSwitch } from './LanguageSwitch'
-export { LoadingScreen } from './LoadingScreen'
 export { PageFrame } from './PageFrame'
 export { StatusBadge } from './StatusBadge'
 export { StatusState } from './statusState'

@@ -1,56 +1,93 @@
 package dev.wakey.security;
 
-import dev.wakey.tokens.TokenError;
+import dev.wakey.tokens.TokenScope;
 import dev.wakey.web.ApiException;
+import dev.wakey.web.ApiRequestDenied;
 import dev.wakey.web.CommonError;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.event.EventListener;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.InvalidCsrfTokenException;
 import org.springframework.security.web.csrf.MissingCsrfTokenException;
 import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
-/** Logs every 403 with a fixed reason and renders it through the single MVC exception advice. */
+/** Logs and audits every 403 with a fixed reason and renders it through the single MVC exception advice. */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 final class ForbiddenRequestLog implements AccessDeniedHandler {
 
-    private static final String INSUFFICIENT_SCOPE = "insufficient-scope";
+    private static final int FORBIDDEN_STATUS =
+            CommonError.FORBIDDEN.getStatus().value();
 
     private static final String INSUFFICIENT_SCOPE_CHALLENGE = "Bearer error=\"insufficient_scope\"";
 
-    private final RejectionResponder responder;
+    private static final String SCOPE_READ = ApiTokenAuthentication.scopeAuthority(TokenScope.READ);
+
+    private final HandlerExceptionResolver resolver;
+
+    private final RequestAudit requestAudit;
+
+    ForbiddenRequestLog(
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver, RequestAudit requestAudit) {
+        this.resolver = resolver;
+        this.requestAudit = requestAudit;
+    }
 
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException exception) {
-        if (isInsufficientScope(request)) {
+        if (isInsufficientScope()) {
             rejectInsufficientScope(request, response);
         } else {
-            RejectReason reason = reasonFor(exception);
-            logRejected(reason.getWireName(), request);
-            responder.render(request, response, new ApiException(CommonError.FORBIDDEN));
+            String reason = reasonFor(exception).getWireName();
+            logRejected(reason, request);
+            requestAudit.denied(reason);
+            render(request, response, exception);
         }
     }
 
     /** Rejects a token whose scope is too small, with the RFC 6750 challenge and a fixed reason. */
     void rejectInsufficientScope(HttpServletRequest request, HttpServletResponse response) {
-        logRejected(INSUFFICIENT_SCOPE, request);
-        responder.renderChallenge(
-                request, response, new ApiException(TokenError.INSUFFICIENT_SCOPE), INSUFFICIENT_SCOPE_CHALLENGE);
+        logRejected(RejectReason.INSUFFICIENT_SCOPE.getWireName(), request);
+        if (response.isCommitted()) {
+            return;
+        }
+        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, INSUFFICIENT_SCOPE_CHALLENGE);
+        render(request, response, new ApiException(CommonError.INSUFFICIENT_SCOPE));
     }
 
-    private static boolean isInsufficientScope(HttpServletRequest request) {
+    /** Audits a domain 403 that the MVC advice reports instead of the security filter chain. */
+    @EventListener
+    void onApiRequestDenied(ApiRequestDenied denied) {
+        requestAudit.denied(denied.reason());
+    }
+
+    private void render(HttpServletRequest request, HttpServletResponse response, RuntimeException exception) {
+        if (response.isCommitted()) {
+            return;
+        }
+        if (resolver.resolveException(request, response, null, exception) == null) {
+            response.setStatus(FORBIDDEN_STATUS);
+        }
+    }
+
+    private static boolean isInsufficientScope() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication instanceof ApiTokenAuthentication token && token.deniesWrite(request.getMethod());
+        return authentication != null
+                && authentication.getAuthorities().stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .anyMatch(SCOPE_READ::equals);
     }
 
-    private static void logRejected(String reason, HttpServletRequest request) {
+    private void logRejected(String reason, HttpServletRequest request) {
         String method = request.getMethod();
         String path = request.getRequestURI();
         log.warn("request rejected: reason={} method={} path={}", reason, method, path);

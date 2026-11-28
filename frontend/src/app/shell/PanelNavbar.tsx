@@ -4,7 +4,6 @@ import type { CSSProperties, ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { navigationActiveOptions, navigationActiveStyle, panelNavigation } from './panelNavigation'
 
-const NAV_ICON_SIZE = 18
 const NAV_LABEL_FONT_WEIGHT = 500
 
 const navItemStyle: CSSProperties = {
@@ -31,7 +30,7 @@ export function PanelNavbar(): ReactElement {
           activeProps={{ style: navigationActiveStyle }}
           activeOptions={navigationActiveOptions(to)}
         >
-          <Icon size={NAV_ICON_SIZE} />
+          <Icon size="var(--app-size-icon-md)" />
           <Text size="sm" fw={NAV_LABEL_FONT_WEIGHT}>
             {t(labelKey)}
           </Text>

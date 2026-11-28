@@ -6,8 +6,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import dev.wakey.audit.AuditActor;
 import dev.wakey.checks.Check;
-import dev.wakey.checks.CheckActor;
 import dev.wakey.checks.CheckDraft;
 import dev.wakey.checks.CheckExecutor;
 import dev.wakey.checks.CheckResult;
@@ -72,7 +72,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
 
     private static final CurrentUser FIXTURE_ADMIN = new CurrentUser(ISSUER, "scheduler-admin", true);
 
-    private static final CheckActor ACTOR = new CheckActor("scheduler-test");
+    private static final AuditActor ACTOR = AuditActor.of("scheduler-test", false);
 
     private TestClock clock;
 
@@ -110,7 +110,8 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         subject = uniqueSubject("scheduler");
         slug = uniqueSlug("scheduler");
         space = spaces.put(FIXTURE_ADMIN, slug, "Scheduler", null).space();
-        bean(SpaceMembers.class).addMember(FIXTURE_ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR));
+        bean(SpaceMembers.class)
+                .addMember(spaces.view(FIXTURE_ADMIN, slug), new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), ACTOR);
         store = CheckStoreFixture.scopedTo(applicationContext(), space.id());
     }
 

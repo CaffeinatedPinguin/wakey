@@ -15,18 +15,17 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The persistence adapter of the spaces aggregate: Spring Data JDBC repositories plus the aggregate
- * template. It returns domain records so the service keeps only the access rules.
+ * template. It exposes only domain records, so the services keep the access rules and the use cases.
  */
-@Slf4j
 @Component
 @RequiredArgsConstructor
 public class SpaceStore {
@@ -39,65 +38,58 @@ public class SpaceStore {
 
     private final Clock clock;
 
-    public Optional<SpaceEntity> findById(UUID spaceId) {
-        return spaces.findById(spaceId);
+    public Optional<Space> findById(UUID spaceId) {
+        return spaces.findById(spaceId).map(SpaceStore::toSpace);
     }
 
-    public Optional<SpaceEntity> findBySlug(String slug) {
-        return spaces.findBySlug(slug);
+    public Optional<Space> findBySlug(String slug) {
+        return spaces.findBySlug(slug).map(SpaceStore::toSpace);
     }
 
     public Optional<String> findSlug(UUID spaceId) {
-        return findById(spaceId).map(SpaceEntity::slug);
+        return findById(spaceId).map(Space::slug);
     }
 
     /** Locks one space row until the surrounding transaction ends; a missing row is empty. */
-    public Optional<SpaceEntity> lock(UUID spaceId) {
-        return spaces.findForUpdateById(spaceId);
+    public Optional<Space> lock(UUID spaceId) {
+        return spaces.findForUpdateById(spaceId).map(SpaceStore::toSpace);
     }
 
-    public Optional<SpaceEntity> insert(String slug, String name) {
+    /** Inserts a space in its own savepoint so a duplicate slug leaves the caller's transaction usable. */
+    @Transactional(propagation = Propagation.NESTED)
+    public Space insert(String slug, String name) {
         Instant now = clock.instant();
         SpaceEntity entity = new SpaceEntity(UUID.randomUUID(), slug, name, null, 0L, now, now);
-        try {
-            return Optional.of(spaces.save(entity));
-        } catch (DuplicateKeyException exception) {
-            log.debug("A space with slug {} already exists", slug, exception);
-            return Optional.empty();
-        }
+        return toSpace(spaces.save(entity));
     }
 
-    public SpaceEntity rename(SpaceEntity existing, String name, long version) {
+    public Space rename(Space existing, String name, long version) {
+        SpaceEntity stored = spaces.findById(existing.id()).orElseThrow();
         SpaceEntity renamed = new SpaceEntity(
-                existing.id(),
-                existing.slug(),
-                name,
-                existing.planName(),
-                version,
-                existing.createdAt(),
-                clock.instant());
-        return aggregates.update(renamed);
+                stored.id(), stored.slug(), name, stored.planName(), version, stored.createdAt(), clock.instant());
+        return toSpace(aggregates.update(renamed));
     }
 
-    public SpaceEntity updatePlan(SpaceEntity existing, String planName) {
+    public void updatePlan(SpaceView existing, String planName) {
+        SpaceEntity stored = spaces.findById(existing.id()).orElseThrow();
         SpaceEntity updated = new SpaceEntity(
-                existing.id(),
-                existing.slug(),
-                existing.name(),
+                stored.id(),
+                stored.slug(),
+                stored.name(),
                 planName,
-                existing.version(),
-                existing.createdAt(),
+                stored.version(),
+                stored.createdAt(),
                 clock.instant());
-        return spaces.save(updated);
+        spaces.save(updated);
     }
 
-    public Optional<SpaceMemberEntity> findMember(UUID spaceId, SpaceMemberId member) {
+    public Optional<SpaceMember> findMember(UUID spaceId, SpaceMemberId member) {
         SpaceMemberKey key = new SpaceMemberKey(spaceId, member.issuer(), member.subject());
-        return members.findById(key);
+        return members.findById(key).map(SpaceStore::toMember);
     }
 
     public Optional<SpaceRole> findRole(UUID spaceId, SpaceMemberId member) {
-        return findMember(spaceId, member).map(SpaceMemberEntity::role);
+        return findMember(spaceId, member).map(SpaceMember::role);
     }
 
     public List<SpaceView> listAll(SpaceMemberId caller, String cursor, int rowLimit, boolean admin) {
@@ -135,20 +127,12 @@ public class SpaceStore {
         return viewsOf(page, bySpace, false);
     }
 
+    /** Inserts a membership in its own savepoint so a concurrent duplicate leaves the caller's transaction usable. */
+    @Transactional(propagation = Propagation.NESTED)
     public AddMemberResult addMember(UUID spaceId, SpaceMember member) {
         SpaceMemberKey key = new SpaceMemberKey(spaceId, member.issuer(), member.subject());
-        Optional<SpaceMemberEntity> existing = members.findById(key);
-        if (existing.isPresent()) {
-            SpaceMember stored = toMember(existing.get());
-            return new AddMemberResult(stored, false);
-        }
-        boolean created = insertMember(key, member.role());
-        SpaceMember stored = created ? member : memberFromRepository(key, member);
-        return new AddMemberResult(stored, created);
-    }
-
-    private SpaceMember memberFromRepository(SpaceMemberKey key, SpaceMember fallback) {
-        return members.findById(key).map(SpaceStore::toMember).orElse(fallback);
+        aggregates.insert(new SpaceMemberEntity(key, member.role()));
+        return new AddMemberResult(member, true);
     }
 
     /** Lists members ordered by issuer and subject, resuming after the given identity. */
@@ -163,16 +147,6 @@ public class SpaceStore {
         addMembers(page, sameIssuer, rowLimit);
         addMembers(page, laterIssuers, rowLimit);
         return page;
-    }
-
-    private boolean insertMember(SpaceMemberKey key, SpaceRole role) {
-        try {
-            aggregates.insert(new SpaceMemberEntity(key, role));
-            return true;
-        } catch (DuplicateKeyException exception) {
-            log.debug("Membership {} already exists", key, exception);
-            return false;
-        }
     }
 
     private static void addMembers(List<SpaceMember> target, List<SpaceMemberEntity> entities, int rowLimit) {
@@ -200,14 +174,13 @@ public class SpaceStore {
         return true;
     }
 
-    public Space toSpace(SpaceEntity entity) {
-        return new Space(entity.id(), entity.slug(), entity.name(), entity.planName(), entity.version());
+    public static SpaceView toView(Space space, boolean admin, @Nullable SpaceMember member) {
+        @Nullable SpaceRole role = member == null ? null : member.role();
+        return new SpaceView(space.id(), space.slug(), space.name(), space.planName(), space.version(), admin, role);
     }
 
-    public SpaceView toView(SpaceEntity entity, boolean admin, @Nullable SpaceMemberEntity member) {
-        @Nullable SpaceRole role = member == null ? null : member.role();
-        return new SpaceView(
-                entity.id(), entity.slug(), entity.name(), entity.planName(), entity.version(), admin, role);
+    private static Space toSpace(SpaceEntity entity) {
+        return new Space(entity.id(), entity.slug(), entity.name(), entity.planName(), entity.version());
     }
 
     private static SpaceMember toMember(SpaceMemberEntity entity) {
@@ -230,12 +203,11 @@ public class SpaceStore {
     private static List<SpaceView> viewsOf(
             List<SpaceEntity> page, Map<UUID, SpaceMemberEntity> memberships, boolean admin) {
         List<SpaceView> views = new ArrayList<>(page.size());
-        for (SpaceEntity space : page) {
+        for (SpaceEntity entity : page) {
+            Space space = toSpace(entity);
             @Nullable SpaceMemberEntity member = memberships.get(space.id());
-            @Nullable SpaceRole role = member == null ? null : member.role();
-            SpaceView view = new SpaceView(
-                    space.id(), space.slug(), space.name(), space.planName(), space.version(), admin, role);
-            views.add(view);
+            @Nullable SpaceMember converted = member == null ? null : toMember(member);
+            views.add(toView(space, admin, converted));
         }
         return views;
     }

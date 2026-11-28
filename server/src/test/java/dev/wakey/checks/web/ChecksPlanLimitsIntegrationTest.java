@@ -11,6 +11,7 @@ import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
@@ -135,8 +136,12 @@ class ChecksPlanLimitsIntegrationTest extends SecurityIntegrationTest {
     private void seedSpace(String slug, String member, SpaceRole role) {
         SpaceService spaces = bean(SpaceService.class);
         spaces.put(FIXTURE_ADMIN, slug, "Plan checks", null);
-        spaces.assignPlan(FIXTURE_ADMIN, slug, "limited");
-        bean(SpaceMembers.class).addMember(FIXTURE_ADMIN, slug, new SpaceMember(ISSUER, member, role));
+        spaces.assignPlan(spaces.viewForWrite(FIXTURE_ADMIN, slug), "limited");
+        bean(SpaceMembers.class)
+                .addMember(
+                        spaces.viewForWrite(FIXTURE_ADMIN, slug),
+                        new SpaceMember(ISSUER, member, role),
+                        AuditActors.user(FIXTURE_ADMIN));
     }
 
     private MvcResult postCheck(String subject, String slug, String body) throws Exception {

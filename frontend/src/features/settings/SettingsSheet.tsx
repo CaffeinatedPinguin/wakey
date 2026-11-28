@@ -1,17 +1,20 @@
+import type { UseFormReturnType } from '@mantine/form'
 import { Button, Drawer, Group, Stack } from '@mantine/core'
 import { IconArrowBackUp } from '@tabler/icons-react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SettingSource } from '../../shared/api/generated/enums'
 import { SettingField } from './SettingField'
-import { sheetStyles } from './styles'
-import type { SettingFieldError, SettingRowData } from './types'
+import type { SettingsFormValues } from './settingsForm'
+import { sheetStyles } from '../../shared/theme/mantine/styles'
+import type { SettingRowData } from './types'
 
 interface SettingsSheetProps {
   row: SettingRowData | null
+  form: UseFormReturnType<SettingsFormValues>
   canEdit: boolean
   restoring: boolean
-  error: SettingFieldError | undefined
+  error: ReactNode
   onChange: (key: string, value: string) => void
   onRestore: (key: string) => void
   onClose: () => void
@@ -30,7 +33,7 @@ function SheetActions(props: SettingsSheetProps): ReactElement {
         <Button
           variant="subtle"
           disabled={props.restoring}
-          leftSection={<IconArrowBackUp size={16} />}
+          leftSection={<IconArrowBackUp size="var(--app-size-icon)" />}
           onClick={() => {
             props.onRestore(row.key)
           }}
@@ -62,7 +65,7 @@ export function SettingsSheet(props: SettingsSheetProps): ReactElement {
     >
       {row === null ? null : (
         <Stack gap="md">
-          <SettingField row={row} error={props.error} onChange={props.onChange} />
+          <SettingField row={row} form={props.form} error={props.error} onChange={props.onChange} />
           <SheetActions {...props} />
         </Stack>
       )}

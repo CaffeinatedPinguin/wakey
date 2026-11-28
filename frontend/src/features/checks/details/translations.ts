@@ -4,7 +4,6 @@ export const checkDetailsResources = {
       details: {
         title: 'Szczegóły checka',
         loading: 'Ładowanie checka…',
-        retry: 'Spróbuj ponownie',
         error: {
           title: 'Nie udało się wczytać checka',
           body: 'Spróbuj ponownie za chwilę.',
@@ -29,7 +28,6 @@ export const checkDetailsResources = {
           title: 'Usunąć check?',
           body: 'Tej operacji nie można cofnąć.',
           confirm: 'Usuń',
-          cancel: 'Anuluj',
         },
         unknown: {
           age: 'Ostatnie dane: {{age}}.',
@@ -48,7 +46,6 @@ export const checkDetailsResources = {
       details: {
         title: 'Check details',
         loading: 'Loading the check…',
-        retry: 'Try again',
         error: {
           title: 'Could not load the check',
           body: 'Please try again in a moment.',
@@ -73,7 +70,6 @@ export const checkDetailsResources = {
           title: 'Delete the check?',
           body: 'This action cannot be undone.',
           confirm: 'Delete',
-          cancel: 'Cancel',
         },
         unknown: {
           age: 'Last data: {{age}}.',

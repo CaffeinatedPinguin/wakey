@@ -190,7 +190,7 @@ it('a failed bulk action keeps the selection', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Pauza' }))
 
   // then the error is shown and the selection stays for a retry
-  expect(await screen.findByText('Nie masz uprawnień do wykonania tej akcji.')).toBeDefined()
+  expect(await screen.findByText('Brak uprawnień do tej operacji.')).toBeDefined()
   expect(screen.getByText('Zaznaczono 3 na stronie')).toBeDefined()
 })
 

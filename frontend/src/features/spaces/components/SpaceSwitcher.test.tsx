@@ -4,7 +4,7 @@ import i18n from '../../../app/i18n'
 import { coreTokens } from '../../../shared/theme'
 import { renderWithProviders } from '../../../test/providers'
 import { installViewport } from '../../../test/viewport'
-import { SpaceSwitcherLayout, SpacesStatus } from '../spaceTypes'
+import { SpaceSwitcherLayout } from '../spaceTypes'
 import type { SpaceListActions, SpaceListState } from '../spaceTypes'
 import { DesktopSwitcher, MobileSwitcher } from './SpaceSwitcher'
 import type { SwitcherListProps } from './SpaceSwitcher'
@@ -31,7 +31,7 @@ function renderSwitcher(
     list: {
       spaces,
       currentSlug: 'produkcja',
-      status: SpacesStatus.READY,
+      status: 'success',
       canCreate: true,
       hasMore: false,
       ...overrides.list,
@@ -102,7 +102,7 @@ describe('space switcher desktop', () => {
 
 describe('space switcher states', () => {
   it('the space switcher shows a skeleton while loading', async () => {
-    renderSwitcher({ list: { status: SpacesStatus.LOADING, spaces: [] } })
+    renderSwitcher({ list: { status: 'pending', spaces: [] } })
 
     const trigger = screen.getByRole('button', { name: 'Przełącz przestrzeń' })
     expect(trigger.getAttribute('aria-busy')).toBe('true')
@@ -113,7 +113,7 @@ describe('space switcher states', () => {
   })
 
   it('the space switcher explains the empty state differently for admins and others', async () => {
-    renderSwitcher({ list: { status: SpacesStatus.EMPTY, spaces: [], canCreate: true } })
+    renderSwitcher({ list: { status: 'success', spaces: [], canCreate: true } })
     openSwitcher()
     const adminMessage = await screen.findByText(
       'Nie masz jeszcze żadnej przestrzeni. Utwórz pierwszą, żeby zacząć.',
@@ -122,7 +122,7 @@ describe('space switcher states', () => {
     expect(screen.getByText('Utwórz przestrzeń')).toBeDefined()
 
     cleanup()
-    renderSwitcher({ list: { status: SpacesStatus.EMPTY, spaces: [], canCreate: false } })
+    renderSwitcher({ list: { status: 'success', spaces: [], canCreate: false } })
     openSwitcher()
     const memberMessage = await screen.findByText(
       'Nie masz dostępu do żadnej przestrzeni. Poproś administratora instancji o zaproszenie.',
@@ -135,7 +135,7 @@ describe('space switcher states', () => {
 
 describe('space switcher theme tokens', () => {
   it('the switcher sizes controls from theme tokens', async () => {
-    renderSwitcher({ list: { status: SpacesStatus.LOADING, spaces: [] } })
+    renderSwitcher({ list: { status: 'pending', spaces: [] } })
     const trigger = screen.getByRole('button', { name: 'Przełącz przestrzeń' })
     const triggerSkeleton = trigger.querySelector<HTMLElement>('[style*="--skeleton-width"]')
 
@@ -158,7 +158,7 @@ describe('space switcher theme tokens', () => {
 
 describe('space switcher error', () => {
   it('the space switcher offers a retry after an error', async () => {
-    const props = renderSwitcher({ list: { status: SpacesStatus.ERROR, spaces: [] } })
+    const props = renderSwitcher({ list: { status: 'error', spaces: [] } })
     openSwitcher()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Spróbuj ponownie' }))

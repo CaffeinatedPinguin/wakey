@@ -5,16 +5,24 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import dev.wakey.security.SecurityAuditAction;
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.web.CurrentUser;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.authentication.event.AuthenticationSuccessEvent;
+import org.springframework.security.authentication.event.LogoutSuccessEvent;
+import org.springframework.security.core.Authentication;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -28,6 +36,29 @@ class AuditSubjectIntegrationTest extends SecurityIntegrationTest {
 
     private static final String SPACES = "/api/v1/spaces";
 
+    private static final String SESSION = "session";
+
+    @Autowired
+    private ApplicationEventPublisher events;
+
+    @Test
+    void aLoginWithTheLongestSubjectIsAudited() {
+        // given
+        String subject = "s".repeat(SpaceMember.SUBJECT_MAX_LENGTH);
+        Authentication authentication = new UsernamePasswordAuthenticationToken(subject, "n/a");
+
+        // when
+        events.publishEvent(new AuthenticationSuccessEvent(authentication));
+        events.publishEvent(new LogoutSuccessEvent(authentication));
+        List<AuditRecord> history = bean(AuditLog.class).history(null, SESSION, subject, new AuditPage(null, 10));
+
+        // then
+        assertThat(history).hasSize(2);
+        assertThat(history)
+                .extracting(AuditRecord::action)
+                .containsExactlyInAnyOrder(SecurityAuditAction.LOGIN.getCode(), SecurityAuditAction.LOGOUT.getCode());
+    }
+
     @Test
     void aLongSubjectIsAudited() throws Exception {
         // given
@@ -35,8 +66,12 @@ class AuditSubjectIntegrationTest extends SecurityIntegrationTest {
         String slug = uniqueSlug("long-subject");
         SpaceService spaces = bean(SpaceService.class);
         spaces.put(ADMIN, slug, "Long subject", null);
-        spaces.assignPlan(ADMIN, slug, "small");
-        bean(SpaceMembers.class).addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR));
+        spaces.assignPlan(spaces.viewForWrite(ADMIN, slug), "small");
+        bean(SpaceMembers.class)
+                .addMember(
+                        spaces.viewForWrite(ADMIN, slug),
+                        new SpaceMember(ISSUER, subject, SpaceRole.EDITOR),
+                        AuditActors.user(ADMIN));
         UUID spaceId = spaces.view(ADMIN, slug).id();
         MockHttpServletRequestBuilder write = put(SPACES + "/" + slug + "/settings/check.interval")
                 .contentType(MediaType.APPLICATION_JSON)

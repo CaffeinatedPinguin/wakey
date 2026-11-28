@@ -46,7 +46,7 @@ it('the checks list reads its filters from the typed search params', async () =>
     expect(view.router.state.location.search).toMatchObject({
       space: 'alpha',
       q: 'panel',
-      state: ['DOWN'],
+      state: 'DOWN',
     })
   })
   await waitFor(() => {
@@ -63,9 +63,9 @@ it('the check filters use the contract values in the URL', async () => {
   // then the URL keeps the contract values and the API query repeats them
   expect(view.router.state.location.search).toMatchObject({
     space: 'alpha',
-    state: ['DOWN'],
-    type: ['HTTP'],
-    pausedReason: ['MANUAL'],
+    state: 'DOWN',
+    type: 'HTTP',
+    pausedReason: 'MANUAL',
   })
   await waitFor(() => {
     const reached = api.state.listCalls.some(
@@ -85,8 +85,8 @@ it('tags and groups keep their case in the URL and the API call', async () => {
 
   expect(view.router.state.location.search).toMatchObject({
     space: 'alpha',
-    tag: ['Prod'],
-    group: ['Payments'],
+    tag: 'Prod',
+    group: 'Payments',
   })
   await waitFor(() => {
     const reached = api.state.listCalls.some(
@@ -101,11 +101,11 @@ it('selecting a second state replaces the first one', async () => {
   const view = renderApp('/checks?space=alpha')
   await screen.findByText('API płatności')
 
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Nie działa' }))
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Działa' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Nie działa' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Działa' }))
 
   await waitFor(() => {
-    expect(view.router.state.location.search).toMatchObject({ space: 'alpha', state: ['UP'] })
+    expect(view.router.state.location.search).toMatchObject({ space: 'alpha', state: 'UP' })
   })
   await waitFor(() => {
     expect(
@@ -119,7 +119,7 @@ it('removing a filter clears it from the URL and the API query', async () => {
   const view = renderApp('/checks?space=alpha&state=DOWN')
   await screen.findByText('API płatności')
 
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Nie działa' }))
+  fireEvent.click(screen.getByRole('radio', { name: 'Nie działa' }))
 
   await waitFor(() => {
     expect(view.router.state.location.search).not.toHaveProperty('state')
@@ -139,11 +139,11 @@ it('the checks page keeps the space in the URL', async () => {
     expect(view.router.state.location.search).toMatchObject({ space: 'alpha', q: 'payments' })
   })
 
-  fireEvent.click(await screen.findByRole('checkbox', { name: 'Nie działa' }))
+  fireEvent.click(await screen.findByRole('radio', { name: 'Nie działa' }))
   await waitFor(() => {
     expect(view.router.state.location.search).toMatchObject({
       space: 'alpha',
-      state: ['DOWN'],
+      state: 'DOWN',
     })
   })
 })

@@ -1,14 +1,10 @@
+import type { UseFormReturnType } from '@mantine/form'
 import type { QueryStatus } from '@tanstack/react-query'
-import type { ErrorCode, SettingSource } from '../../shared/api/generated/enums'
+import type { ReactNode } from 'react'
+import type { SettingSource, SettingType } from '../../shared/api/generated/enums'
+import type { SettingsFormValues } from './settingsForm'
 
 export type { SettingSource } from '../../shared/api/generated/enums'
-
-export const SettingKind = {
-  TEXT: 'text',
-  SELECT: 'select',
-  NUMBER: 'number',
-} as const
-export type SettingKind = (typeof SettingKind)[keyof typeof SettingKind]
 
 export interface SettingOption {
   value: string
@@ -17,16 +13,16 @@ export interface SettingOption {
 
 export interface SettingRowData {
   key: string
+  path?: string
   label: string
   value: string
   source: SettingSource
   overriddenValue?: string
-  kind: SettingKind
+  type: SettingType
   options?: readonly SettingOption[]
   unit?: string
   min?: number
   max?: number
-  readOnlyOnMobile?: boolean
 }
 
 export interface SettingsGroup {
@@ -35,28 +31,13 @@ export interface SettingsGroup {
   rows: readonly SettingRowData[]
 }
 
-// Only the code the client adds to the contract vocabulary for a setting field;
-// the contract codes stay in ErrorCode.
-export const SettingFieldClientErrorCode = {
-  SAVE_FAILED: 'save_failed',
-} as const
-export type SettingFieldClientErrorCode =
-  (typeof SettingFieldClientErrorCode)[keyof typeof SettingFieldClientErrorCode]
-
-export type SettingFieldErrorCode = ErrorCode | SettingFieldClientErrorCode
-
-export interface SettingFieldError {
-  code: SettingFieldErrorCode
-  bound?: string
-}
-
-export type SettingFieldErrors = Readonly<Record<string, SettingFieldError>>
+export type SettingErrors = Readonly<Record<string, ReactNode>>
 
 export interface GeneralDefaultsData {
   groups: readonly SettingsGroup[]
   status: QueryStatus
   canEdit: boolean
-  fieldErrors?: SettingFieldErrors
+  fieldErrors?: SettingErrors
   embedded?: boolean
 }
 
@@ -71,4 +52,5 @@ export interface GeneralDefaultsActions {
 export interface GeneralDefaultsViewProps {
   data: GeneralDefaultsData
   actions: GeneralDefaultsActions
+  form?: UseFormReturnType<SettingsFormValues>
 }

@@ -2,6 +2,7 @@ package dev.wakey.spaces;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.testsupport.QueryCountingConfiguration;
 import dev.wakey.testsupport.QueryCountingDataSource;
@@ -15,7 +16,9 @@ import org.springframework.context.annotation.Import;
 @Import(QueryCountingConfiguration.class)
 class SpaceListQueryCountTest extends PostgresIntegrationTest {
 
-    private static final CurrentUser ADMIN = new CurrentUser("https://issuer.example.com", "query-count-admin", true);
+    private static final String ISSUER = "https://issuer.example.com";
+
+    private static final CurrentUser ADMIN = new CurrentUser(ISSUER, "query-count-admin", true);
 
     @Test
     void listingAPageRunsAtMostTwoQueries() {
@@ -52,6 +55,26 @@ class SpaceListQueryCountTest extends PostgresIntegrationTest {
         // then
         assertThat(planName).isEmpty();
         assertThat(queries).isEqualTo(1);
+    }
+
+    @Test
+    void aMemberChangeReadsTheSpaceOnce() {
+        // given
+        SpaceService service = bean(SpaceService.class);
+        SpaceMembers members = bean(SpaceMembers.class);
+        QueryCountingDataSource dataSource = bean(QueryCountingDataSource.class);
+        String slug = prefix("member-query");
+        service.put(ADMIN, slug, "Member space", null);
+        String subject = prefix("member");
+
+        // when
+        dataSource.reset();
+        SpaceView resolved = service.viewForWrite(ADMIN, slug);
+        members.addMember(resolved, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
+        int spaceReads = dataSource.selectCount("space");
+
+        // then
+        assertThat(spaceReads).isEqualTo(1);
     }
 
     private static void seed(SpaceService service, String text) {

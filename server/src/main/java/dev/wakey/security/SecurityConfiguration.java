@@ -13,16 +13,28 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.config.annotation.web.configurers.LogoutConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.logout.HeaderWriterLogoutHandler;
+import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.header.writers.ClearSiteDataHeaderWriter;
+import org.springframework.security.web.header.writers.ClearSiteDataHeaderWriter.Directive;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
-/** The three filter chains and the request logging shared by every surface. */
+/** The three filter chains, their logout endpoint and the security headers of every surface. */
 @Configuration(proxyBeanMethods = false)
 @RequiredArgsConstructor
 class SecurityConfiguration {
+
+    private static final String CONTENT_SECURITY_POLICY = "default-src 'none'; frame-ancestors 'none'";
+
+    private static final String PERMISSIONS_POLICY = "camera=(), microphone=(), geolocation=()";
 
     private final UnauthorizedRequestLog unauthorized;
 
@@ -50,7 +62,7 @@ class SecurityConfiguration {
                 .requestCache(cache -> cache.disable())
                 .exceptionHandling(exceptions ->
                         exceptions.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
-                .headers(SecurityHeaders::applyTo);
+                .headers(SecurityConfiguration::applyHeaders);
         return http.build();
     }
 
@@ -62,8 +74,7 @@ class SecurityConfiguration {
             SecurityProperties properties,
             Clock clock)
             throws Exception {
-        http.securityMatcher(
-                        ApiPaths.API_V1_ALL, ApiPaths.OAUTH2_ALL, ApiPaths.LOGIN_ALL, LogoutConfiguration.logoutPath())
+        http.securityMatcher(ApiPaths.API_V1_ALL, ApiPaths.OAUTH2_ALL, ApiPaths.LOGIN_ALL, ApiPaths.LOGOUT)
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(ApiPaths.OAUTH2_ALL, ApiPaths.LOGIN_ALL)
                         .permitAll()
@@ -78,8 +89,8 @@ class SecurityConfiguration {
                 .exceptionHandling(exceptions -> exceptions
                         .defaultAuthenticationEntryPointFor(unauthorized, ApiTokenSecurity.apiRequests())
                         .accessDeniedHandler(forbidden))
-                .logout(LogoutConfiguration::configure)
-                .headers(SecurityHeaders::applyTo);
+                .logout(SecurityConfiguration::configureLogout)
+                .headers(SecurityConfiguration::applyHeaders);
         SessionMaxAgeFilter maxAgeFilter = new SessionMaxAgeFilter(clock, properties.sessionMaxAge());
         http.addFilterBefore(maxAgeFilter, SecurityContextHolderFilter.class);
         LoginRateLimitFilter loginLimit =
@@ -106,7 +117,7 @@ class SecurityConfiguration {
                         .denyAll())
                 .exceptionHandling(exceptions ->
                         exceptions.authenticationEntryPoint(unauthorized).accessDeniedHandler(forbidden))
-                .headers(SecurityHeaders::applyTo);
+                .headers(SecurityConfiguration::applyHeaders);
         return http.build();
     }
 
@@ -114,5 +125,17 @@ class SecurityConfiguration {
         http.oauth2Login(oauth2 -> oauth2.loginPage(ApiPaths.OIDC_LOGIN_PAGE)
                 .defaultSuccessUrl(frontendUrl, true)
                 .failureHandler(new LoginFailureRedirect(frontendUrl)));
+    }
+
+    private static void configureLogout(LogoutConfigurer<HttpSecurity> logout) {
+        logout.logoutRequestMatcher(PathPatternRequestMatcher.pathPattern(HttpMethod.POST, ApiPaths.LOGOUT))
+                .addLogoutHandler(new HeaderWriterLogoutHandler(new ClearSiteDataHeaderWriter(Directive.COOKIES)))
+                .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler());
+    }
+
+    private static void applyHeaders(HeadersConfigurer<HttpSecurity> headers) {
+        headers.contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY));
+        headers.referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER));
+        headers.permissionsPolicyHeader(permissions -> permissions.policy(PERMISSIONS_POLICY));
     }
 }

@@ -2,6 +2,7 @@ package dev.wakey.tokens.internal;
 
 import dev.wakey.tokens.TokenOwner;
 import dev.wakey.tokens.TokenSummary;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -13,12 +14,16 @@ import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.data.relational.core.query.Criteria;
 import org.springframework.data.relational.core.query.Query;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /** The persistence adapter of the token aggregate: Spring Data JDBC writes and reads the rows. */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class TokenStore {
+
+    /** How long a written {@code last_used_at} stays trusted before the next write refreshes it. */
+    public static final Duration LAST_USED_REFRESH = Duration.ofMinutes(1);
 
     private final TokenRepository tokenRows;
 
@@ -53,24 +58,27 @@ public class TokenStore {
         aggregates.update(new TokenUsage(tokenId, usedAt));
     }
 
-    public void revoke(UUID spaceId, TokenOwner owner, UUID tokenId, Instant now) {
+    public boolean revoke(UUID spaceId, TokenOwner owner, UUID tokenId, Instant now) {
         Optional<TokenEntity> found = tokenRows.findById(tokenId);
         Optional<TokenEntity> revocable = found.filter(token -> token.spaceId().equals(spaceId))
                 .filter(token -> token.ownerIssuer().equals(owner.issuer()))
                 .filter(token -> token.ownerSubject().equals(owner.subject()))
                 .filter(token -> token.revokedAt() == null);
         revocable.ifPresent(token -> revokeNow(token, now));
-        if (revocable.isPresent()) {
-            log.info("Revoked token {} of user {} in space {}", tokenId, owner.subject(), spaceId);
+        if (revocable.isEmpty()) {
+            return false;
         }
+        log.info("Revoked token {} of user {} in space {}", tokenId, owner.subject(), spaceId);
+        return true;
     }
 
     /**
-     * Revokes every active token of one owner in one space; the member-removal listener uses it.
-     * The active rows are read with one query and then updated in place, so a token keeps its id,
+     * Revokes every active token of one owner in one space; the member-removal path calls it. The
+     * active rows are read with one query and then updated in place, so a token keeps its id,
      * version and dependent rows; the owner's token limit bounds the number of updates.
      */
-    public void revokeAll(UUID spaceId, String ownerIssuer, String ownerSubject, Instant now) {
+    @Transactional
+    public int revokeAll(UUID spaceId, String ownerIssuer, String ownerSubject, Instant now) {
         Criteria criteria = Criteria.where("spaceId").is(spaceId);
         criteria = criteria.and("ownerIssuer").is(ownerIssuer);
         criteria = criteria.and("ownerSubject").is(ownerSubject);
@@ -80,6 +88,7 @@ public class TokenStore {
             revokeNow(token, now);
         }
         log.info("Revoked {} tokens of user {} in space {}", active.size(), ownerSubject, spaceId);
+        return active.size();
     }
 
     private static Criteria ownerCriteria(UUID spaceId, TokenOwner owner) {
@@ -89,19 +98,7 @@ public class TokenStore {
     }
 
     private void revokeNow(TokenEntity token, Instant now) {
-        TokenEntity revoked = new TokenEntity(
-                token.id(),
-                token.spaceId(),
-                token.ownerIssuer(),
-                token.ownerSubject(),
-                token.name(),
-                token.scope(),
-                token.tokenHash(),
-                token.expiresAt(),
-                token.createdAt(),
-                token.lastUsedAt(),
-                now);
-        aggregates.update(revoked);
+        aggregates.update(token.withRevokedAt(now));
     }
 
     private static TokenSummary toSummary(TokenEntity token) {

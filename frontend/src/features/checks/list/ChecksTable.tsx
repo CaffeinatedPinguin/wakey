@@ -2,10 +2,11 @@ import { Badge, Checkbox, Group, Table, Text } from '@mantine/core'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { BulkCheckAction } from '../../../shared/api/generated/enums'
-import { StatusBadge } from '../../../shared/ui'
+import { formatRelativeAge, formatSeconds, StatusBadge } from '../../../shared/ui'
 import { monoStyle } from './listStyles'
 import { RowMenu } from './RowMenu'
 import { isRowSelected, pageSelection, rowSelection } from './selection'
+import { SelectionMode } from './types'
 import type { CheckRowData, SelectionState } from './types'
 
 export interface ChecksTableProps {
@@ -52,8 +53,12 @@ function TagsCell({ tags }: { tags: string[] }): ReactElement {
 }
 
 function CheckTableRow(props: CheckTableRowProps): ReactElement {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { row } = props
+  const lastResult =
+    row.lastResultAt === null
+      ? t('checks.list.never')
+      : formatRelativeAge(row.lastResultAt, new Date(), i18n.language)
 
   return (
     <Table.Tr>
@@ -77,10 +82,8 @@ function CheckTableRow(props: CheckTableRowProps): ReactElement {
       <Table.Td>
         <TypeCell row={row} />
       </Table.Td>
-      <Table.Td className="app-num">
-        {t('checks.list.intervalSeconds', { count: row.intervalSeconds })}
-      </Table.Td>
-      <Table.Td>{row.lastResultAt ?? t('checks.list.never')}</Table.Td>
+      <Table.Td className="app-num">{formatSeconds(row.intervalSeconds, i18n.language)}</Table.Td>
+      <Table.Td>{lastResult}</Table.Td>
       <Table.Td>
         <TagsCell tags={row.tags} />
       </Table.Td>
@@ -97,8 +100,23 @@ interface TableHeadProps {
   onSelectionChange: (selection: SelectionState) => void
 }
 
+function headerSelection(
+  rows: CheckRowData[],
+  selection: SelectionState,
+): { checked: boolean; indeterminate: boolean } {
+  if (selection.mode === SelectionMode.ALL) {
+    return { checked: true, indeterminate: false }
+  }
+  const selected = rows.filter((row) => selection.ids.includes(row.id)).length
+  return {
+    checked: rows.length > 0 && selected === rows.length,
+    indeterminate: selected > 0 && selected < rows.length,
+  }
+}
+
 function TableHead({ rows, selection, onSelectionChange }: TableHeadProps): ReactElement {
   const { t } = useTranslation()
+  const header = headerSelection(rows, selection)
 
   return (
     <Table.Thead>
@@ -106,7 +124,8 @@ function TableHead({ rows, selection, onSelectionChange }: TableHeadProps): Reac
         <Table.Th>
           <Checkbox
             aria-label={t('checks.list.columns.selectPage')}
-            checked={selection.mode !== 'none'}
+            checked={header.checked}
+            indeterminate={header.indeterminate}
             onChange={(event) => {
               onSelectionChange(pageSelection(rows, event.currentTarget.checked))
             }}

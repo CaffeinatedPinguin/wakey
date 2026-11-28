@@ -5,14 +5,13 @@ import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useCurrentSpace } from '../hooks/useCurrentSpace'
 import { useSpaceList } from '../hooks/useSpaceList'
-import { SpaceSwitcherLayout, SpacesStatus } from '../spaceTypes'
+import { SpaceSwitcherLayout } from '../spaceTypes'
 import type { SpaceListActions, SpaceListState } from '../spaceTypes'
 import { CreateSpaceDialog } from './CreateSpaceDialog'
 import { DesktopContent, MobileContent } from './SwitcherContent'
 import { SwitcherTrigger } from './SwitcherTrigger'
-import { currentName as nameFromList, sheetStyles, touchStyle } from './switcherStyles'
-
-const SWITCHER_ICON_SIZE = 16
+import { sheetStyles, touchStyle } from '../../../shared/theme/mantine/styles'
+import { currentName as nameFromList } from './switcherStyles'
 
 export interface SwitcherListProps {
   list: SpaceListState
@@ -45,8 +44,8 @@ export function DesktopSwitcher({ list, actions }: SwitcherListProps): ReactElem
         <Button
           variant="default"
           aria-label={t('spaces.switcher.label')}
-          aria-busy={list.status === SpacesStatus.LOADING || undefined}
-          rightSection={<IconChevronDown size={SWITCHER_ICON_SIZE} />}
+          aria-busy={list.status === 'pending' || undefined}
+          rightSection={<IconChevronDown size="var(--app-size-icon)" />}
         >
           <SwitcherTrigger
             status={list.status}
@@ -71,8 +70,8 @@ export function MobileSwitcher({ list, actions }: SwitcherListProps): ReactEleme
       <Button
         variant="default"
         aria-label={t('spaces.switcher.label')}
-        aria-busy={list.status === SpacesStatus.LOADING || undefined}
-        rightSection={<IconChevronDown size={SWITCHER_ICON_SIZE} />}
+        aria-busy={list.status === 'pending' || undefined}
+        rightSection={<IconChevronDown size="var(--app-size-icon)" />}
         style={{ ...touchStyle, flex: 1, minWidth: 0 }}
         onClick={open}
       >

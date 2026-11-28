@@ -3,12 +3,12 @@ package dev.wakey.checks;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import dev.wakey.audit.AuditActor;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditOutcome;
 import dev.wakey.audit.AuditPage;
 import dev.wakey.audit.AuditRecord;
 import dev.wakey.checks.internal.CheckResultConsumerFixture;
-import dev.wakey.settings.SettingActor;
 import dev.wakey.settings.SettingError;
 import dev.wakey.settings.SettingValue;
 import dev.wakey.settings.SpaceSettings;
@@ -48,7 +48,7 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
 
     private static final CurrentUser ADMIN = new CurrentUser(ISSUER, "checks-admin", true);
 
-    private static final CheckActor ACTOR = new CheckActor("checks-test");
+    private static final AuditActor ACTOR = AuditActor.of("checks-test", false);
 
     private CheckService checks;
 
@@ -181,7 +181,8 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         // when
         Throwable rejected = catchThrowable(() -> checks.create(limited.id(), draft, ACTOR));
         Check accepted = checks.create(open.id(), draft, ACTOR);
-        spaces.assignPlan(ADMIN, open.slug(), "limited");
+        SpaceView openView = spaces.view(ADMIN, open.slug());
+        spaces.assignPlan(openView, "limited");
         CheckUpdate narrower = new CheckUpdate(accepted.id(), draft, accepted.version());
         Throwable updateRejected = catchThrowable(() -> checks.update(open.id(), narrower, ACTOR));
 
@@ -199,12 +200,12 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         SpaceSettings settings = bean(SpaceSettings.class);
         CheckDraft draft = new CheckDraft(
                 "one rule", CheckType.HTTP, "https://one-rule.test", 10, 5, 1, null, null, null, List.of());
-        SettingActor actor = new SettingActor("one-rule-test", false);
+        AuditActor actor = AuditActor.of("one-rule-test", false);
         SettingValue value = new SettingValue("check.interval", "10");
 
         // when
         Throwable fromCheck = catchThrowable(() -> checks.create(limited.id(), draft, ACTOR));
-        Throwable fromSetting = catchThrowable(() -> settings.set(limited.id(), value, actor));
+        Throwable fromSetting = catchThrowable(() -> settings.set(limited, value, actor));
 
         // then
         ApiException checkError = (ApiException) fromCheck;
@@ -835,7 +836,7 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
     private static SpaceView spaceWithPlan(SpaceService spaces, String prefix, String planName) {
         String slug = uniqueSlug(prefix);
         spaces.put(ADMIN, slug, "Plan " + planName, null);
-        spaces.assignPlan(ADMIN, slug, planName);
+        spaces.assignPlan(spaces.view(ADMIN, slug), planName);
         return spaces.view(ADMIN, slug);
     }
 

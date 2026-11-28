@@ -1,24 +1,27 @@
+import type { UseFormReturnType } from '@mantine/form'
 import { Button, Table, Text } from '@mantine/core'
 import { IconArrowBackUp } from '@tabler/icons-react'
-import type { ReactElement } from 'react'
+import type { ReactElement, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SettingSource } from '../../shared/api/generated/enums'
 import { displayValue } from './format'
+import type { SettingsFormValues } from './settingsForm'
 import { SourceBadge } from './SourceBadge'
 import { SettingField } from './SettingField'
-import type { SettingFieldError, SettingRowData } from './types'
+import type { SettingRowData } from './types'
 
 interface SettingRowProps {
   row: SettingRowData
+  form: UseFormReturnType<SettingsFormValues>
   canEdit: boolean
   restoring: boolean
-  error: SettingFieldError | undefined
+  error: ReactNode
   onChange: (key: string, value: string) => void
   onRestore: (key: string) => void
 }
 
 export function SettingRow(props: SettingRowProps): ReactElement {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { row } = props
 
   return (
@@ -26,9 +29,9 @@ export function SettingRow(props: SettingRowProps): ReactElement {
       <Table.Td>{row.label}</Table.Td>
       <Table.Td>
         {props.canEdit ? (
-          <SettingField row={row} error={props.error} onChange={props.onChange} />
+          <SettingField row={row} form={props.form} error={props.error} onChange={props.onChange} />
         ) : (
-          <Text component="span">{displayValue(row)}</Text>
+          <Text component="span">{displayValue(row, i18n.language)}</Text>
         )}
       </Table.Td>
       <Table.Td>
@@ -40,7 +43,7 @@ export function SettingRow(props: SettingRowProps): ReactElement {
             variant="subtle"
             size="compact-sm"
             disabled={props.restoring}
-            leftSection={<IconArrowBackUp size={16} />}
+            leftSection={<IconArrowBackUp size="var(--app-size-icon)" />}
             onClick={() => {
               props.onRestore(row.key)
             }}

@@ -38,6 +38,13 @@ describe('server error translations', () => {
     expect(commonResources.en.errors.generic).not.toBe('errors.generic')
   })
 
+  it('client error codes have their own translations', () => {
+    for (const code of [ClientErrorCode.UNKNOWN, ClientErrorCode.NETWORK]) {
+      expect(commonResources.pl.errors[code]).toBeDefined()
+      expect(commonResources.en.errors[code]).toBeDefined()
+    }
+  })
+
   it('a 429 error message shows the retry seconds', () => {
     // given
     const error = new ApiException({
@@ -52,6 +59,31 @@ describe('server error translations', () => {
     // then
     expect(message).toContain('7')
     expect(message).not.toContain('{{seconds}}')
+  })
+})
+
+describe('apiErrorMessage', () => {
+  it('forwards the code params to the shared error vocabulary', () => {
+    const error = new ApiException({
+      code: ErrorCode.BULK_COUNT_CHANGED,
+      params: { expected: 1, actual: 2 },
+    })
+
+    expect(apiErrorMessage(pl, error)).toBe(
+      pl('errors.bulk_count_changed', { expected: 1, actual: 2 }),
+    )
+  })
+
+  it('uses the shared message for a forbidden response', () => {
+    const error = new ApiException({ status: 403, code: ErrorCode.FORBIDDEN })
+
+    expect(apiErrorMessage(pl, error)).toBe(pl('errors.forbidden'))
+  })
+
+  it('uses the network message for a transport failure', () => {
+    const error = new ApiException({ code: ClientErrorCode.NETWORK })
+
+    expect(apiErrorMessage(pl, error)).toBe(pl('errors.network'))
   })
 })
 
@@ -127,7 +159,7 @@ describe('applyApiException form messages', () => {
     expect(result.current.errors).toEqual({})
   })
 
-  it('an unknown server code falls back to the generic message', () => {
+  it('an unknown server code shows the unknown message', () => {
     const { result } = renderForm()
     const error = new ApiException({ code: ClientErrorCode.UNKNOWN })
     let message: string | null | undefined
@@ -136,6 +168,6 @@ describe('applyApiException form messages', () => {
       message = applyApiException(result.current, error, pl)
     })
 
-    expect(message).toBe(pl('errors.generic'))
+    expect(message).toBe(pl('errors.unknown'))
   })
 })

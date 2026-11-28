@@ -1,11 +1,12 @@
 import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query'
-import type { QueryClient, UseMutationResult, UseSuspenseQueryResult } from '@tanstack/react-query'
+import type { UseMutationResult, UseSuspenseQueryResult } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useMemo } from 'react'
 import { fetchMe, logout } from './auth.api'
 import type { Me } from './auth.schemas'
 
 export const meQueryKey = ['auth', 'me'] as const
+export const logoutMutationKey = ['auth', 'logout'] as const
 
 export const meQueryOptions = queryOptions({
   queryKey: meQueryKey,
@@ -16,44 +17,24 @@ export function useMe(): UseSuspenseQueryResult<Me> {
   return useSuspenseQuery(meQueryOptions)
 }
 
-interface LogoutLatch {
-  inFlight: boolean
-}
-
-// One latch per QueryClient: every useLogout caller in the running app shares it,
-// so a second click from another place cannot send a second sign-out request.
-const logoutLatches = new WeakMap<QueryClient, LogoutLatch>()
-
-function latchFor(queryClient: QueryClient): LogoutLatch {
-  const existing = logoutLatches.get(queryClient)
-  if (existing !== undefined) {
-    return existing
-  }
-  const created: LogoutLatch = { inFlight: false }
-  logoutLatches.set(queryClient, created)
-  return created
-}
-
 export function useLogout(): UseMutationResult<void, Error, void> {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const mutation = useMutation({
+    mutationKey: logoutMutationKey,
     mutationFn: logout,
     onSuccess: () => {
       queryClient.removeQueries({ queryKey: meQueryKey })
       void navigate({ to: '/logged-out' })
     },
-    onError: () => {
-      latchFor(queryClient).inFlight = false
-    },
   })
+  // The mutation cache is shared by every caller, so a second click from another
+  // place waits for the running sign-out instead of sending a second request.
   const mutate: typeof mutation.mutate = useCallback(
     (variables, options) => {
-      const latch = latchFor(queryClient)
-      if (latch.inFlight) {
+      if (queryClient.isMutating({ mutationKey: logoutMutationKey }) > 0) {
         return
       }
-      latch.inFlight = true
       mutation.mutate(variables, options)
     },
     [mutation, queryClient],

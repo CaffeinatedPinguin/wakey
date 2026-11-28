@@ -7,11 +7,15 @@ import java.time.Duration;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Slf4j
+@Component
+@EnableConfigurationProperties(QueueProperties.class)
 @RequiredArgsConstructor
 final class JdbcMessageQueue implements MessageQueue {
 

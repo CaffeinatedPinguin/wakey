@@ -2,10 +2,8 @@ package dev.wakey.audit.internal;
 
 import dev.wakey.audit.AuditActor;
 import dev.wakey.audit.AuditCursor;
-import dev.wakey.audit.AuditEntry;
 import dev.wakey.audit.AuditPage;
 import dev.wakey.audit.AuditRecord;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -23,20 +21,7 @@ public class AuditStore {
 
     private final JdbcAggregateTemplate aggregates;
 
-    public void append(AuditEntry entry, UUID id, Instant occurredAt) {
-        AuditActor actor = entry.actor();
-        AuditEventEntity event = new AuditEventEntity(
-                id,
-                occurredAt,
-                actor.subject(),
-                actor.kind(),
-                entry.source(),
-                entry.spaceId(),
-                entry.action(),
-                entry.objectType(),
-                entry.objectId(),
-                entry.outcome(),
-                entry.details());
+    public void append(AuditEventEntity event) {
         aggregates.insert(event);
     }
 

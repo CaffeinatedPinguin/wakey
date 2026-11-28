@@ -28,9 +28,10 @@ public record CurrentUser(String issuer, String subject, boolean admin) {
 
     private static CurrentUser fromPrincipal(Authentication authentication, boolean admin) {
         if (authentication.getPrincipal() instanceof OidcUser oidcUser) {
-            URL issuerUrl = Objects.requireNonNull(oidcUser.getIssuer());
+            URL issuerUrl = oidcUser.getIssuer();
+            String issuer = issuerUrl == null ? LOCAL_ISSUER : issuerUrl.toString();
             String subject = Objects.requireNonNull(oidcUser.getSubject());
-            return new CurrentUser(issuerUrl.toString(), subject, admin);
+            return new CurrentUser(issuer, subject, admin);
         }
         return new CurrentUser(LOCAL_ISSUER, authentication.getName(), admin);
     }

@@ -1,11 +1,11 @@
 import { Alert } from '@mantine/core'
-import { useNavigate, useRouterState, useSearch } from '@tanstack/react-router'
+import { modals } from '@mantine/modals'
+import { useSearch } from '@tanstack/react-router'
+import type { TFunction } from 'i18next'
 import type { Dispatch, ReactElement, SetStateAction } from 'react'
-import { useEffect, useState } from 'react'
-import { validateChecksSearch } from './api/checks.search'
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import type { ChecksSearch } from './api/checks.search'
-
-import { BulkDeleteDialog } from './BulkDeleteDialog'
 import { ChecksListView } from './list/ChecksListView'
 import { MissingSpaceState } from './list/ListStates'
 import type { ChecksListViewProps } from './list/ChecksListView'
@@ -20,21 +20,17 @@ import type { ChecksNavigation } from './useChecksNavigation'
 
 const NO_SELECTION: SelectionState = { mode: SelectionMode.NONE, ids: [] }
 
-// The list knows no sort, so an old or hand-edited URL is rewritten to the
-// search the route validates. The address and the API query then say the same.
-function useCanonicalSearch(space: string | undefined): void {
-  const navigate = useNavigate()
-  const raw = useRouterState({ select: (state) => state.location.search })
-  const clean = validateChecksSearch(raw)
-  const unknownKey = Object.keys(raw).some((key) => key !== 'space' && !(key in clean))
-
-  useEffect(() => {
-    if (!unknownKey) {
-      return
-    }
-    const target = space === undefined ? clean : { ...clean, space }
-    void navigate({ to: '/checks', search: target, replace: true })
-  }, [navigate, clean, space, unknownKey])
+function openDeleteConfirm(t: TFunction, count: number, run: () => void): void {
+  modals.openConfirmModal({
+    title: t('checks.page.delete.title'),
+    children: t('checks.page.delete.body', { count }),
+    labels: {
+      confirm: t('checks.page.delete.confirm'),
+      cancel: t('common.cancel'),
+    },
+    confirmProps: { color: 'danger' },
+    onConfirm: run,
+  })
 }
 
 interface ChecksPageContentProps {
@@ -85,11 +81,20 @@ function buildViewProps(args: ViewPropsArgs): ChecksListViewProps {
 }
 
 function ChecksPageContent({ space, search }: ChecksPageContentProps): ReactElement {
+  const { t } = useTranslation()
   const data = useChecksData(space, search)
-  const navigation = useChecksNavigation(space, search)
+  const navigation = useChecksNavigation()
   const [selection, setSelection] = useState<SelectionState>(NO_SELECTION)
-  const bulk = useChecksBulkActions(space, data.apiFilters, data.totalCount, () => {
-    setSelection(NO_SELECTION)
+  const bulk = useChecksBulkActions({
+    space,
+    filters: data.apiFilters,
+    totalCount: data.totalCount,
+    onFinished: () => {
+      setSelection(NO_SELECTION)
+    },
+    confirmDelete: (count, run) => {
+      openDeleteConfirm(t, count, run)
+    },
   })
   const viewProps = buildViewProps({ data, bulk, navigation, selection, setSelection })
 
@@ -101,24 +106,17 @@ function ChecksPageContent({ space, search }: ChecksPageContentProps): ReactElem
         </Alert>
       )}
       <ChecksListView {...viewProps} />
-      <BulkDeleteDialog
-        opened={bulk.deleteOpen}
-        count={bulk.deleteCount}
-        onCancel={bulk.cancelDelete}
-        onConfirm={bulk.confirmDelete}
-      />
     </>
   )
 }
 
 export function ChecksPage(): ReactElement {
-  // The /checks route validates the search with checksSearchSchema, so the
-  // filters are typed here and the space comes from the panel route.
+  // The /checks route validates the filters and the panel route validates the
+  // space; both are typed here.
   const search = useSearch({ from: '/panel/checks' })
-  const space = search.space
-  useCanonicalSearch(space)
+  const { space, ...filters } = search
   if (space === undefined) {
     return <MissingSpaceState />
   }
-  return <ChecksPageContent space={space} search={search} />
+  return <ChecksPageContent space={space} search={filters} />
 }

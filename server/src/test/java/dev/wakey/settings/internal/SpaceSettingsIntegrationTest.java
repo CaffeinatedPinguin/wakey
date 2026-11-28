@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.spy;
 
+import dev.wakey.audit.AuditActor;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditPage;
 import dev.wakey.audit.AuditRecord;
@@ -14,26 +15,32 @@ import dev.wakey.checks.CheckDefaultsProperties;
 import dev.wakey.checks.CheckSettingDefinitions;
 import dev.wakey.checks.ChecksConfiguration;
 import dev.wakey.settings.EffectiveSetting;
+import dev.wakey.settings.EffectiveSettingEntry;
+import dev.wakey.settings.EffectiveSettings;
 import dev.wakey.settings.GeneralSettingDefinitions;
 import dev.wakey.settings.InstanceDefaultsProperties;
 import dev.wakey.settings.Language;
 import dev.wakey.settings.PlanProperties;
-import dev.wakey.settings.SettingActor;
 import dev.wakey.settings.SettingAudit;
+import dev.wakey.settings.SettingAuditAction;
 import dev.wakey.settings.SettingCatalog;
 import dev.wakey.settings.SettingError;
 import dev.wakey.settings.SettingSource;
 import dev.wakey.settings.SettingValue;
 import dev.wakey.settings.SpaceSettings;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.spaces.SpaceView;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.ApiFieldError;
+import dev.wakey.web.ApiProperties;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -50,7 +57,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
 
-    private static final SettingActor ACTOR = new SettingActor("settings-test", false);
+    private static final AuditActor ACTOR = AuditActor.of("settings-test", false);
 
     private static final CurrentUser ADMIN = new CurrentUser("https://issuer.example.com", "settings-admin", true);
 
@@ -71,7 +78,7 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         SpaceSettings settings = settings(Map.of(), DEFAULTS, CHECK_DEFAULTS);
 
         // when
-        Map<String, EffectiveSetting> effective = settings.effectiveAll(spaceId);
+        Map<String, EffectiveSetting> effective = effectiveAll(settings, spaceId);
 
         // then
         assertThat(effective)
@@ -83,7 +90,7 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void noBuiltInDefaultsLiveInCode() {
+    void aMissingInstanceDefaultStopsTheStartup() {
         // given
         ApplicationContextRunner runner = new ApplicationContextRunner()
                 .withUserConfiguration(PlansConfiguration.class, ChecksConfiguration.class);
@@ -94,19 +101,26 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
 
         // when no property is set
         runner.run(context -> {
-            // then every default comes from the @DefaultValue annotations
-            assertThat(context).hasNotFailed();
-            InstanceDefaultsProperties defaults = context.getBean(InstanceDefaultsProperties.class);
-            CheckDefaultsProperties check = context.getBean(CheckDefaultsProperties.class);
-            assertThat(defaults.timezone()).isEqualTo("UTC");
-            assertThat(defaults.language()).isEqualTo(Language.PL);
-            assertThat(check.interval()).isEqualTo(60);
-            assertThat(check.timeout()).isEqualTo(10);
-            assertThat(check.retries()).isEqualTo(1);
+            // then the missing values are rejected instead of starting with null and zero
+            assertThat(context).hasFailed();
+            Throwable failure = Objects.requireNonNull(context.getStartupFailure());
+            assertThat(causeChain(failure))
+                    .anyMatch(text -> text.contains("wakey.defaults") || text.contains("BindValidationException"));
         });
 
         // then there is no fourth, built-in source
         assertThat(sources).doesNotContain("DEFAULT");
+    }
+
+    private static List<String> causeChain(Throwable failure) {
+        List<String> texts = new ArrayList<>();
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            Class<?> type = cause.getClass();
+            texts.add(type.getName());
+            String message = cause.getMessage();
+            texts.add(String.valueOf(message));
+        }
+        return texts;
     }
 
     @Test
@@ -117,8 +131,8 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         UUID spaceId = createSpace();
 
         // when
-        EffectiveSetting timezone = settings.effective(spaceId, "timezone");
-        EffectiveSetting interval = settings.effective(spaceId, "check.interval");
+        EffectiveSetting timezone = effective(settings, spaceId, "timezone");
+        EffectiveSetting interval = effective(settings, spaceId, "check.interval");
 
         // then
         assertThat(timezone).isEqualTo(new EffectiveSetting("UTC", SettingSource.INSTANCE));
@@ -133,9 +147,9 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         UUID spaceId = createSpace();
 
         // when
-        EffectiveSetting interval = settings.effective(spaceId, "check.interval");
-        EffectiveSetting timeout = settings.effective(spaceId, "check.timeout");
-        EffectiveSetting retries = settings.effective(spaceId, "check.retries");
+        EffectiveSetting interval = effective(settings, spaceId, "check.interval");
+        EffectiveSetting timeout = effective(settings, spaceId, "check.timeout");
+        EffectiveSetting retries = effective(settings, spaceId, "check.retries");
 
         // then the plan bound wins over an instance default outside it
         assertThat(interval).isEqualTo(new EffectiveSetting("90", SettingSource.PLAN));
@@ -153,9 +167,9 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         UUID spaceId = createSpace();
 
         // when
-        EffectiveSetting interval = settings.effective(spaceId, "check.interval");
-        EffectiveSetting timeout = settings.effective(spaceId, "check.timeout");
-        EffectiveSetting retries = settings.effective(spaceId, "check.retries");
+        EffectiveSetting interval = effective(settings, spaceId, "check.interval");
+        EffectiveSetting timeout = effective(settings, spaceId, "check.timeout");
+        EffectiveSetting retries = effective(settings, spaceId, "check.retries");
 
         // then
         assertThat(interval).isEqualTo(new EffectiveSetting("45", SettingSource.INSTANCE));
@@ -172,8 +186,8 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         // when
         set(settings, spaceId, "check.interval", "45");
         set(settings, spaceId, "check.timeout", "15");
-        EffectiveSetting interval = settings.effective(spaceId, "check.interval");
-        EffectiveSetting timeout = settings.effective(spaceId, "check.timeout");
+        EffectiveSetting interval = effective(settings, spaceId, "check.interval");
+        EffectiveSetting timeout = effective(settings, spaceId, "check.timeout");
 
         // then
         assertThat(interval).isEqualTo(new EffectiveSetting("45", SettingSource.SPACE));
@@ -209,11 +223,11 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         set(settings, spaceId, "language", "en");
 
         // when
-        EffectiveSetting timezone = settings.effective(spaceId, "timezone");
-        EffectiveSetting language = settings.effective(spaceId, "language");
-        EffectiveSetting interval = settings.effective(spaceId, "check.interval");
-        EffectiveSetting timeout = settings.effective(spaceId, "check.timeout");
-        EffectiveSetting retries = settings.effective(spaceId, "check.retries");
+        EffectiveSetting timezone = effective(settings, spaceId, "timezone");
+        EffectiveSetting language = effective(settings, spaceId, "language");
+        EffectiveSetting interval = effective(settings, spaceId, "check.interval");
+        EffectiveSetting timeout = effective(settings, spaceId, "check.timeout");
+        EffectiveSetting retries = effective(settings, spaceId, "check.retries");
 
         // then
         assertThat(timezone).isEqualTo(new EffectiveSetting("Europe/Warsaw", SettingSource.INSTANCE));
@@ -231,9 +245,9 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         UUID spaceId = createSpace();
 
         // when
-        EffectiveSetting interval = settings.effective(spaceId, "check.interval");
-        EffectiveSetting timeout = settings.effective(spaceId, "check.timeout");
-        EffectiveSetting retries = settings.effective(spaceId, "check.retries");
+        EffectiveSetting interval = effective(settings, spaceId, "check.interval");
+        EffectiveSetting timeout = effective(settings, spaceId, "check.timeout");
+        EffectiveSetting retries = effective(settings, spaceId, "check.retries");
 
         // then
         assertThat(interval).isEqualTo(new EffectiveSetting("60", SettingSource.INSTANCE));
@@ -244,9 +258,9 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         InstanceDefaultsProperties defaults = defaults(null, null);
         CheckDefaultsProperties checkDefaults = checkDefaults(5, 40, 8);
         SpaceSettings clamped = settings(Map.of("default", plan), defaults, checkDefaults);
-        EffectiveSetting clampedInterval = clamped.effective(spaceId, "check.interval");
-        EffectiveSetting clampedTimeout = clamped.effective(spaceId, "check.timeout");
-        EffectiveSetting clampedRetries = clamped.effective(spaceId, "check.retries");
+        EffectiveSetting clampedInterval = effective(clamped, spaceId, "check.interval");
+        EffectiveSetting clampedTimeout = effective(clamped, spaceId, "check.timeout");
+        EffectiveSetting clampedRetries = effective(clamped, spaceId, "check.retries");
 
         // then the nearest bound wins with the PLAN source
         assertThat(clampedInterval).isEqualTo(new EffectiveSetting("10", SettingSource.PLAN));
@@ -262,9 +276,9 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         set(settings, spaceId, "check.retries", "2");
 
         // when
-        EffectiveSetting before = settings.effective(spaceId, "check.retries");
+        EffectiveSetting before = effective(settings, spaceId, "check.retries");
         reset(settings, spaceId, "check.retries");
-        EffectiveSetting after = settings.effective(spaceId, "check.retries");
+        EffectiveSetting after = effective(settings, spaceId, "check.retries");
 
         // then
         assertThat(before).isEqualTo(new EffectiveSetting("2", SettingSource.SPACE));
@@ -291,7 +305,7 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         set(settings, spaceId, "check.interval", "45");
 
         // when the reset fails after the first delete
-        Throwable thrown = catchThrowable(() -> inTransaction(() -> settings.resetAll(spaceId, ACTOR)));
+        Throwable thrown = catchThrowable(() -> inTransaction(() -> resetAll(settings, spaceId, ACTOR)));
 
         // then the whole transaction rolled back and every override is still stored
         assertThat(thrown).isInstanceOf(IllegalStateException.class);
@@ -307,7 +321,7 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         AuditLog auditLog = bean(AuditLog.class);
 
         // when every override is reset
-        inTransaction(() -> settings.resetAll(spaceId, ACTOR));
+        inTransaction(() -> resetAll(settings, spaceId, ACTOR));
 
         // then nothing is stored and no setting event was written
         assertThat(store.findAll(spaceId)).isEmpty();
@@ -328,12 +342,12 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         set(settings, spaceId, "check.interval", "45");
 
         // when every override is reset
-        inTransaction(() -> settings.resetAll(spaceId, ACTOR));
+        inTransaction(() -> resetAll(settings, spaceId, ACTOR));
 
         // then the effective values fall back and no override is stored
-        assertThat(settings.effective(spaceId, "timezone"))
+        assertThat(effective(settings, spaceId, "timezone"))
                 .isEqualTo(new EffectiveSetting("UTC", SettingSource.INSTANCE));
-        assertThat(settings.effective(spaceId, "check.interval"))
+        assertThat(effective(settings, spaceId, "check.interval"))
                 .isEqualTo(new EffectiveSetting("60", SettingSource.INSTANCE));
         assertThat(store.findAll(spaceId)).isEmpty();
     }
@@ -358,8 +372,9 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
     @Test
     void onlyOneDefaultPlanIsAllowed() {
         // given
-        ApplicationContextRunner runner =
-                new ApplicationContextRunner().withUserConfiguration(PlansConfiguration.class);
+        ApplicationContextRunner runner = new ApplicationContextRunner()
+                .withUserConfiguration(PlansConfiguration.class)
+                .withPropertyValues("wakey.defaults.timezone=UTC", "wakey.defaults.language=pl");
 
         // when
         runner.withPropertyValues("wakey.plans.small.default=true", "wakey.plans.small.min-interval=30")
@@ -404,7 +419,7 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         UUID spaceId = createSpace();
 
         // when
-        Throwable effective = catchThrowable(() -> settings.effective(spaceId, "unknown.key"));
+        Throwable effective = catchThrowable(() -> effective(settings, spaceId, "unknown.key"));
         Throwable stored = catchThrowable(() -> set(settings, spaceId, "unknown.key", "value"));
         Throwable removed = catchThrowable(() -> reset(settings, spaceId, "unknown.key"));
         Throwable badFormat = catchThrowable(() -> set(settings, spaceId, "check.interval", "ten"));
@@ -429,7 +444,7 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         Throwable rejected = catchThrowable(() -> set(settings, spaceId, "check.interval", "10"));
         assignPlan(spaceId, "large");
         set(settings, spaceId, "check.interval", "10");
-        EffectiveSetting accepted = settings.effective(spaceId, "check.interval");
+        EffectiveSetting accepted = effective(settings, spaceId, "check.interval");
 
         // then
         assertThat(rejected).isInstanceOf(ApiException.class);
@@ -456,7 +471,10 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         // then
         assertThat(history)
                 .extracting(AuditRecord::action)
-                .containsExactly("setting.reset", "setting.set", "setting.set");
+                .containsExactly(
+                        SettingAuditAction.RESET.getCode(),
+                        SettingAuditAction.SET.getCode(),
+                        SettingAuditAction.SET.getCode());
         AuditRecord reset = history.get(0);
         AuditRecord secondSet = history.get(1);
         AuditRecord firstSet = history.get(2);
@@ -475,12 +493,12 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
 
         // when
         template.executeWithoutResult(status -> {
-            settings.set(spaceId, new SettingValue("check.interval", "45"), ACTOR);
+            settings.set(view(spaceId), new SettingValue("check.interval", "45"), ACTOR);
             status.setRollbackOnly();
         });
         List<AuditRecord> history =
                 auditLog.history(spaceId, "space_setting", "check.interval", new AuditPage(null, 10));
-        EffectiveSetting interval = settings.effective(spaceId, "check.interval");
+        EffectiveSetting interval = effective(settings, spaceId, "check.interval");
 
         // then
         assertThat(history).isEmpty();
@@ -511,19 +529,23 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
                     assertThat(check.timeout()).isEqualTo(15);
                     assertThat(check.retries()).isEqualTo(2);
                 });
+    }
 
-        // when no property is set
-        runner.run(context -> {
-            // then the annotation defaults apply
-            assertThat(context).hasNotFailed();
-            InstanceDefaultsProperties fallback = context.getBean(InstanceDefaultsProperties.class);
-            CheckDefaultsProperties check = context.getBean(CheckDefaultsProperties.class);
-            assertThat(fallback.timezone()).isEqualTo("UTC");
-            assertThat(fallback.language()).isEqualTo(Language.PL);
-            assertThat(check.interval()).isEqualTo(60);
-            assertThat(check.timeout()).isEqualTo(10);
-            assertThat(check.retries()).isEqualTo(1);
-        });
+    @Test
+    void instanceDefaultsComeFromApplicationYaml() {
+        // when
+        InstanceDefaultsProperties defaults = bean(InstanceDefaultsProperties.class);
+        CheckDefaultsProperties check = bean(CheckDefaultsProperties.class);
+        ApiProperties api = bean(ApiProperties.class);
+
+        // then the values the test profile leaves alone come from application.yml
+        assertThat(defaults.timezone()).isEqualTo("Europe/Warsaw");
+        assertThat(defaults.language()).isEqualTo(Language.PL);
+        assertThat(check.interval()).isEqualTo(60);
+        assertThat(check.timeout()).isEqualTo(10);
+        assertThat(check.retries()).isEqualTo(1);
+        assertThat(api.defaultPageSize()).isEqualTo(20);
+        assertThat(api.maxPageSize()).isEqualTo(100);
     }
 
     @Test
@@ -544,8 +566,8 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
                         executor.submit(() -> attempt(settings, spaceId, "check.interval", "30", barrier));
                 @Nullable Throwable timeoutFailure = raisedTimeout.get(120, TimeUnit.SECONDS);
                 @Nullable Throwable intervalFailure = loweredInterval.get(120, TimeUnit.SECONDS);
-                EffectiveSetting timeout = settings.effective(spaceId, "check.timeout");
-                EffectiveSetting interval = settings.effective(spaceId, "check.interval");
+                EffectiveSetting timeout = effective(settings, spaceId, "check.timeout");
+                EffectiveSetting interval = effective(settings, spaceId, "check.interval");
 
                 // then one write is rejected and the stored pair stays valid
                 long timeoutSeconds = Long.parseLong(timeout.value());
@@ -613,17 +635,41 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
 
     private void set(SpaceSettings settings, UUID spaceId, String key, String value) {
         SettingValue settingValue = new SettingValue(key, value);
-        inTransaction(() -> settings.set(spaceId, settingValue, ACTOR));
+        inTransaction(() -> settings.set(view(spaceId), settingValue, ACTOR));
     }
 
     private void reset(SpaceSettings settings, UUID spaceId, String key) {
-        inTransaction(() -> settings.reset(spaceId, key, ACTOR));
+        inTransaction(() -> settings.reset(view(spaceId), key, ACTOR));
+    }
+
+    private void resetAll(SpaceSettings settings, UUID spaceId, AuditActor actor) {
+        inTransaction(() -> settings.resetAll(view(spaceId), actor));
+    }
+
+    private EffectiveSetting effective(SpaceSettings settings, UUID spaceId, String key) {
+        return settings.effective(view(spaceId), key);
+    }
+
+    private Map<String, EffectiveSetting> effectiveAll(SpaceSettings settings, UUID spaceId) {
+        EffectiveSettings effective = settings.effectiveAll(view(spaceId));
+        Map<String, EffectiveSetting> values = new LinkedHashMap<>();
+        for (EffectiveSettingEntry entry : effective.settings()) {
+            String key = entry.definition().key().key();
+            values.put(key, entry.setting());
+        }
+        return values;
+    }
+
+    private SpaceView view(UUID spaceId) {
+        SpaceService spaces = bean(SpaceService.class);
+        String slug = spaces.slugOf(spaceId).orElseThrow();
+        return spaces.view(ADMIN, slug);
     }
 
     private void assignPlan(UUID spaceId, String planName) {
         SpaceService spaces = bean(SpaceService.class);
         String slug = spaces.slugOf(spaceId).orElseThrow();
-        spaces.assignPlan(ADMIN, slug, planName);
+        spaces.assignPlan(spaces.view(ADMIN, slug), planName);
     }
 
     private void inTransaction(Runnable action) {

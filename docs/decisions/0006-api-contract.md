@@ -97,7 +97,7 @@ Rola Admin: bean `GrantedAuthoritiesMapper` czyta claim `wakey.security.admin-cl
 
 Sesje: Spring Session JDBC z `spring.session.jdbc.initialize-schema: never`; tabele `SPRING_SESSION` i `SPRING_SESSION_ATTRIBUTES` tworzy changeset Liquibase `0003-spring-session.xml` (forward-only, bez `dbms`, tylko PostgreSQL — [0008](0008-postgresql-only.md)). Ciasteczko `SESSION` ma `HttpOnly`, `Secure` i `SameSite=Lax` (`server.servlet.session.cookie.*`). Ochrona przed session fixation zostaje domyślna (`changeSessionId`).
 
-Ochrona logowania: PKCE, parametry `state` i `nonce` oraz weryfikacja podpisu i wystawcy ID tokenu pochodzą ze Spring Security. Po sukcesie serwer zawsze przekierowuje na `wakey.security.frontend-url` (domyślnie `/`); nie używa adresu z parametru żądania ani zapisanego żądania, bo request cache jest wyłączony, a handler sukcesu ma `alwaysUse=true`. Po błędzie (zły `state`, odrzucony kod, błąd dostawcy) przekierowuje na `{frontend-url}?login=failed` z jednym stałym znacznikiem, bez szczegółów błędu w adresie i odpowiedzi; sesję unieważnia, a w logu zostaje WARN z typem wyjątku bez tokenów i sekretów.
+Ochrona logowania: PKCE, parametry `state` i `nonce` oraz weryfikacja podpisu i wystawcy ID tokenu pochodzą ze Spring Security. Po sukcesie serwer zawsze przekierowuje na `wakey.security.frontend-url` (domyślnie `/`); nie używa adresu z parametru żądania ani zapisanego żądania, bo request cache jest wyłączony, a handler sukcesu ma `alwaysUse=true`. Po błędzie (zły `state`, odrzucony kod, błąd dostawcy) przekierowuje na `{frontend-url}?login=failed` z jednym stałym znacznikiem, bez szczegółów błędu w adresie i odpowiedzi; sesję unieważnia, a w logu zostaje WARN z kodem błędu OAuth2, adresem klienta i nazwą użytkownika, gdy zdarzenie ją niesie — nigdy z tokenami, kodami, `state` ani ciasteczkami.
 
 Limity sesji: bezczynność wyznacza `spring.session.timeout` (30m), a bezwzględny maksymalny wiek `wakey.security.session-max-age` (12h). Spring Session 4.2 nie ma gotowego mechanizmu bezwzględnego wieku, więc mały filtr przed wczytaniem kontekstu bezpieczeństwa unieważnia starszą sesję; żądanie API dostaje wtedy 401, a użytkownik loguje się ponownie i grupy są sprawdzane w IdP od nowa. Bez sekretów i danych sesji w logach.
 
@@ -108,6 +108,15 @@ Wylogowanie: tylko `POST /logout` z tokenem CSRF. Strona logowania jest ustawion
 Logi: INFO przy udanym logowaniu (podmiot i informacja, czy Admin) oraz przy wylogowaniu, WARN przy nieudanym logowaniu. Źródłem są zdarzenia Spring Security (`AuthenticationSuccessEvent`, `AbstractAuthenticationFailureEvent`, `LogoutSuccessEvent`); logi nie zawierają tokenów ani sekretów.
 
 Odpowiedzi 401 i 403 są logowane: 401 na INFO z powodem `missing-authentication`, a 403 na WARN z powodem z zamkniętej listy (`csrf-token-missing`, `csrf-token-invalid`, `access-denied`). W logu jest metoda i ścieżka żądania; przed wstrzyknięciem linii logu chroni format logu opisany w [0005-server-architecture.md](0005-server-architecture.md) (Logback `%replace` lokalnie, JSON ECS w obrazie), a nie własny sanitizer. Bez nagłówków, ciasteczek, tokenów, parametrów zapytania i treści żądania.
+
+### Audyt zdarzeń bezpieczeństwa (2026-11-28)
+
+Zdarzenia bezpieczeństwa trafiają też do audytu ([0005-server-architecture.md](0005-server-architecture.md)):
+- logowanie i wylogowanie: akcja `login` i `logout` z podmiotem i nazwą użytkownika (claimy `preferred_username`, `email` albo `name`);
+- zły token, odmowy 403 z filtra bezpieczeństwa i domenowe oraz odrzucony CSRF: akcja `access.denied` z powodem i aktorem;
+- anonimowe 401 bez poświadczeń zostaje tylko w logu, bez wpisu w audycie.
+
+Błąd zapisu audytu nie zmienia odpowiedzi 401/403: klient dostaje ten sam status i format błędu, niezależnie od tego, czy wpis audytu się utrwalił.
 
 Na etap 1 przechodzą: limit prób logowania za portem `RateLimiter`, unieważnianie sesji po zmianie roli albo usunięciu z przestrzeni oraz „wyloguj wszędzie”.
 

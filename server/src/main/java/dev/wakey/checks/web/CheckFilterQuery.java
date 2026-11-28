@@ -14,7 +14,7 @@ import org.springdoc.core.annotations.ParameterObject;
 @ParameterObject
 @Schema(description = "The filters shared by the check list and its counters")
 public record CheckFilterQuery(
-        @Schema(description = "Text matched against the name and the target")
+        @Schema(description = "Text matched against the name and the target", type = "string")
         @Nullable
         @Size(max = CheckFieldLimits.MAX_NAME_LENGTH)
         String q,
@@ -29,10 +29,14 @@ public record CheckFilterQuery(
         @Schema(description = "The protocol to measure", implementation = CheckType.class, enumAsRef = true) @Nullable
         CheckType type,
 
-        @Schema(description = "A tag the check must carry") @Nullable @Size(max = CheckFieldLimits.MAX_TAG_LENGTH)
+        @Schema(description = "A tag the check must carry", type = "string")
+        @Nullable
+        @Size(max = CheckFieldLimits.MAX_TAG_LENGTH)
         String tag,
 
-        @Schema(description = "The group name") @Nullable @Size(max = CheckFieldLimits.MAX_GROUP_LENGTH)
+        @Schema(description = "The group name", type = "string")
+        @Nullable
+        @Size(max = CheckFieldLimits.MAX_GROUP_LENGTH)
         String group,
 
         @Schema(description = "Why monitoring is paused", implementation = PausedReason.class, enumAsRef = true)

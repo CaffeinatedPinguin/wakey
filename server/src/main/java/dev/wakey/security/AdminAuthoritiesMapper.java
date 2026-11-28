@@ -4,13 +4,14 @@ import dev.wakey.web.CurrentUser;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
-import org.springframework.security.core.Authentication;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.authority.mapping.GrantedAuthoritiesMapper;
 import org.springframework.security.oauth2.core.oidc.user.OidcUserAuthority;
 
 /** Adds the Admin authority when the configured claim contains the configured Admin group. */
+@RequiredArgsConstructor
 final class AdminAuthoritiesMapper implements GrantedAuthoritiesMapper {
 
     private static final GrantedAuthority ADMIN_AUTHORITY = new SimpleGrantedAuthority(CurrentUser.ADMIN_ROLE);
@@ -19,11 +20,6 @@ final class AdminAuthoritiesMapper implements GrantedAuthoritiesMapper {
 
     private final String adminGroup;
 
-    AdminAuthoritiesMapper(String adminClaim, String adminGroup) {
-        this.adminClaim = adminClaim;
-        this.adminGroup = adminGroup;
-    }
-
     @Override
     public Collection<? extends GrantedAuthority> mapAuthorities(Collection<? extends GrantedAuthority> authorities) {
         Set<GrantedAuthority> mapped = new LinkedHashSet<>(authorities);
@@ -31,12 +27,6 @@ final class AdminAuthoritiesMapper implements GrantedAuthoritiesMapper {
             mapped.add(ADMIN_AUTHORITY);
         }
         return mapped;
-    }
-
-    static boolean isAdmin(Authentication authentication) {
-        return authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(CurrentUser.ADMIN_ROLE::equals);
     }
 
     private boolean hasAdminGroup(Collection<? extends GrantedAuthority> authorities) {

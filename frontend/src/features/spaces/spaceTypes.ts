@@ -1,3 +1,4 @@
+import type { QueryStatus } from '@tanstack/react-query'
 import type { SpaceRole } from '../../shared/api/generated/enums'
 
 export interface SpaceSummary {
@@ -9,26 +10,14 @@ export interface SpaceSummary {
 // administrator comes from the `me` query, not from the space.
 export interface SpaceDetail extends SpaceSummary {
   role: SpaceRole | null
+  version: number
 }
-
-export interface SpaceFormValues {
-  name: string
-  slug: string
-}
-
-export const SpacesStatus = {
-  LOADING: 'loading',
-  READY: 'ready',
-  EMPTY: 'empty',
-  ERROR: 'error',
-} as const
-export type SpacesStatus = (typeof SpacesStatus)[keyof typeof SpacesStatus]
 
 export interface SpaceListState {
   spaces: readonly SpaceSummary[]
   currentSlug: string
   currentName?: string | undefined
-  status: SpacesStatus
+  status: QueryStatus
   canCreate: boolean
   hasMore?: boolean
 }

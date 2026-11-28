@@ -5,7 +5,6 @@ import type { CSSProperties, ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { barNavigation, navigationActiveOptions, navigationActiveStyle } from './panelNavigation'
 
-const BAR_ICON_SIZE = 20
 const BAR_LABEL_GAP = 2
 
 interface PanelBottomBarProps {
@@ -43,14 +42,14 @@ export function PanelBottomBar({ onMore }: PanelBottomBarProps): ReactElement {
           activeOptions={navigationActiveOptions(to)}
         >
           <Stack align="center" gap={BAR_LABEL_GAP}>
-            <Icon size={BAR_ICON_SIZE} />
+            <Icon size="var(--app-size-icon-lg)" />
             <Text size="xs">{t(labelKey)}</Text>
           </Stack>
         </Link>
       ))}
       <UnstyledButton onClick={onMore} style={itemStyle}>
         <Stack align="center" gap={BAR_LABEL_GAP}>
-          <IconDots size={BAR_ICON_SIZE} />
+          <IconDots size="var(--app-size-icon-lg)" />
           <Text size="xs">{t('common.more')}</Text>
         </Stack>
       </UnstyledButton>

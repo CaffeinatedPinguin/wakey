@@ -10,11 +10,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import dev.wakey.spaces.PutResult;
 import dev.wakey.spaces.Space;
+import dev.wakey.spaces.SpaceError;
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMemberId;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.spaces.SpaceView;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.tokens.ApiTokens;
 import dev.wakey.tokens.CreatedToken;
@@ -122,7 +125,7 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
         String code = body.path("code").asString();
         assertThat(statusOf(result)).isEqualTo(403);
         assertThat(contentTypeOf(result)).isEqualTo(PROBLEM_JSON);
-        assertThat(code).isEqualTo(TokenError.INSUFFICIENT_SCOPE.getCode());
+        assertThat(code).isEqualTo(CommonError.INSUFFICIENT_SCOPE.getCode());
     }
 
     @Test
@@ -161,7 +164,7 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
         String source = interval.path("source").asString();
         assertThat(statusOf(written)).isEqualTo(204);
         assertThat(statusOf(rejected)).isEqualTo(403);
-        assertThat(rejectedCode).isEqualTo(TokenError.INSUFFICIENT_SCOPE.getCode());
+        assertThat(rejectedCode).isEqualTo(CommonError.INSUFFICIENT_SCOPE.getCode());
         assertThat(storedValue).isEqualTo("45");
         assertThat(source).isEqualTo("SPACE");
     }
@@ -234,8 +237,10 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
 
         // when
         MvcResult beforeRemoval = performWithToken(get("/api/v1/me"), old);
-        members().removeMember(ADMIN, space.slug(), new SpaceMemberId(ISSUER, subject));
-        members().addMember(ADMIN, space.slug(), new SpaceMember(ISSUER, subject, SpaceRole.EDITOR));
+        SpaceView removedView = spaces().viewForWrite(ADMIN, space.slug());
+        members().removeMember(removedView, new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN));
+        SpaceView reinvitedView = spaces().viewForWrite(ADMIN, space.slug());
+        members().addMember(reinvitedView, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
         MvcResult afterReInvite = performWithToken(get("/api/v1/me"), old);
         CreatedToken fresh = createToken(subject, space.slug(), TokenScope.WRITE);
         MvcResult freshUse = performWithToken(get("/api/v1/me"), fresh);
@@ -316,6 +321,32 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
     }
 
     @Test
+    void aTokenNameWithAControlCharacterIsRejected() throws Exception {
+        // given
+        String subject = uniqueSubject("control-name");
+        Space space = seedSpace("control-name", subject, SpaceRole.EDITOR);
+        String body = "{\"name\":\"bad\\u0007name\",\"scope\":\"READ\"}";
+        MockHttpServletRequestBuilder create = post(SPACES + "/" + space.slug() + TOKENS)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .with(login(subject))
+                .with(csrf());
+
+        // when
+        MvcResult result = mockMvc().perform(create).andReturn();
+
+        // then
+        JsonNode bodyNode = jsonOf(result);
+        String code = bodyNode.path("code").asString();
+        String pointer = bodyNode.path("errors").path(0).path("pointer").asString();
+        String fieldCode = bodyNode.path("errors").path(0).path("code").asString();
+        assertThat(statusOf(result)).isEqualTo(400);
+        assertThat(code).isEqualTo(CommonError.VALIDATION_FAILED.getCode());
+        assertThat(pointer).isEqualTo("/name");
+        assertThat(fieldCode).isEqualTo(SpaceError.INVALID_NAME.getCode());
+    }
+
+    @Test
     void aTokenLimitPerOwnerIsEnforced() throws Exception {
         // given
         String subject = uniqueSubject("limit");
@@ -371,7 +402,10 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
         String tokenIssuer = "https://token-owner.example.com";
         PutResult created = spaces().put(ADMIN, uniqueSlug("owner-issuer"), "Owner issuer", null);
         Space space = created.space();
-        members().addMember(ADMIN, space.slug(), new SpaceMember(tokenIssuer, subject, SpaceRole.EDITOR));
+        SpaceView memberView = spaces().viewForWrite(ADMIN, space.slug());
+        members()
+                .addMember(
+                        memberView, new SpaceMember(tokenIssuer, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
         TokenOwner owner = new TokenOwner(tokenIssuer, subject);
         CreatedToken token =
                 bean(ApiTokens.class).create(owner, space.slug(), "owner", new TokenOptions(TokenScope.READ, null));
@@ -542,7 +576,7 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
 
         // then
         assertThat(statusOf(result)).isEqualTo(403);
-        assertThat(codeOf(result)).isEqualTo(TokenError.INSUFFICIENT_SCOPE.getCode());
+        assertThat(codeOf(result)).isEqualTo(CommonError.INSUFFICIENT_SCOPE.getCode());
         assertThat(headerOf(result, HttpHeaders.WWW_AUTHENTICATE)).isEqualTo("Bearer error=\"insufficient_scope\"");
     }
 
@@ -639,9 +673,9 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
         String createCode = jsonOf(createResult).path("code").asString();
         String listCode = jsonOf(listResult).path("code").asString();
         assertThat(statusOf(createResult)).isEqualTo(403);
-        assertThat(createCode).isEqualTo(TokenError.INSUFFICIENT_SCOPE.getCode());
+        assertThat(createCode).isEqualTo(CommonError.INSUFFICIENT_SCOPE.getCode());
         assertThat(statusOf(listResult)).isEqualTo(403);
-        assertThat(listCode).isEqualTo(TokenError.INSUFFICIENT_SCOPE.getCode());
+        assertThat(listCode).isEqualTo(CommonError.INSUFFICIENT_SCOPE.getCode());
     }
 
     @Test
@@ -667,13 +701,13 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
         // then
         String listedBody = listed.getResponse().getContentAsString();
         assertThat(statusOf(writeCreate)).isEqualTo(403);
-        assertThat(codeOf(writeCreate)).isEqualTo(TokenError.INSUFFICIENT_SCOPE.getCode());
+        assertThat(codeOf(writeCreate)).isEqualTo(CommonError.INSUFFICIENT_SCOPE.getCode());
         assertThat(statusOf(readCreate)).isEqualTo(403);
-        assertThat(codeOf(readCreate)).isEqualTo(TokenError.INSUFFICIENT_SCOPE.getCode());
+        assertThat(codeOf(readCreate)).isEqualTo(CommonError.INSUFFICIENT_SCOPE.getCode());
         assertThat(statusOf(writeList)).isEqualTo(403);
-        assertThat(codeOf(writeList)).isEqualTo(TokenError.INSUFFICIENT_SCOPE.getCode());
+        assertThat(codeOf(writeList)).isEqualTo(CommonError.INSUFFICIENT_SCOPE.getCode());
         assertThat(statusOf(readList)).isEqualTo(403);
-        assertThat(codeOf(readList)).isEqualTo(TokenError.INSUFFICIENT_SCOPE.getCode());
+        assertThat(codeOf(readList)).isEqualTo(CommonError.INSUFFICIENT_SCOPE.getCode());
         assertThat(statusOf(listed)).isEqualTo(200);
         assertThat(listedBody).doesNotContain("from-encoded");
     }
@@ -701,14 +735,15 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
 
         // when
         MvcResult before = performWithToken(post(WRITE_CALL), token);
-        members().changeRole(ADMIN, space.slug(), new SpaceMember(ISSUER, subject, SpaceRole.VIEWER));
+        SpaceView editorView = spaces().viewForWrite(ADMIN, space.slug());
+        members().changeRole(editorView, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
         MvcResult after = performWithToken(post(WRITE_CALL), token);
 
         // then
         String code = jsonOf(after).path("code").asString();
         assertThat(statusOf(before)).isEqualTo(200);
         assertThat(statusOf(after)).isEqualTo(403);
-        assertThat(code).isEqualTo(TokenError.INSUFFICIENT_SCOPE.getCode());
+        assertThat(code).isEqualTo(CommonError.INSUFFICIENT_SCOPE.getCode());
     }
 
     private MvcResult performWithToken(MockHttpServletRequestBuilder request, CreatedToken token) throws Exception {
@@ -763,7 +798,8 @@ class TokensHttpIntegrationTest extends SecurityIntegrationTest {
         String slug = uniqueSlug(prefix);
         PutResult created = service.put(ADMIN, slug, "Space " + prefix, null);
         Space space = created.space();
-        members().addMember(ADMIN, space.slug(), new SpaceMember(ISSUER, subject, role));
+        SpaceView adminView = spaces().viewForWrite(ADMIN, space.slug());
+        members().addMember(adminView, new SpaceMember(ISSUER, subject, role), AuditActors.user(ADMIN));
         return space;
     }
 

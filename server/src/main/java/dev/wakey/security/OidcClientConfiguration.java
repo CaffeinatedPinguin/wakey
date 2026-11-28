@@ -14,6 +14,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.registration.ClientRegistration.ClientSettings;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
+import org.springframework.security.oauth2.core.oidc.IdTokenClaimNames;
 
 /** The {@code oidc} registration with an explicit proof key and the Admin authority mapping. */
 @Configuration(proxyBeanMethods = false)
@@ -22,7 +23,7 @@ class OidcClientConfiguration {
 
     private static final String OIDC_REGISTRATION_ID = "oidc";
 
-    private static final String OIDC_USER_NAME_ATTRIBUTE = "sub";
+    private static final String OIDC_USER_NAME_ATTRIBUTE = IdTokenClaimNames.SUB;
 
     @Bean
     GrantedAuthoritiesMapper adminAuthoritiesMapper(SecurityProperties properties) {

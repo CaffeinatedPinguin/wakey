@@ -7,16 +7,25 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import dev.wakey.audit.ActorKind;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditPage;
 import dev.wakey.audit.AuditRecord;
 import dev.wakey.checks.CheckError;
+import dev.wakey.settings.SettingAuditAction;
 import dev.wakey.settings.SettingError;
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.spaces.SpaceView;
+import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
+import dev.wakey.tokens.ApiTokens;
+import dev.wakey.tokens.CreatedToken;
+import dev.wakey.tokens.TokenOptions;
+import dev.wakey.tokens.TokenOwner;
+import dev.wakey.tokens.TokenScope;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
 import java.util.ArrayList;
@@ -28,6 +37,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MvcResult;
@@ -143,10 +153,68 @@ class SettingsControllerIntegrationTest extends SecurityIntegrationTest {
 
         // then
         assertThat(statusOf(result)).isEqualTo(204);
-        assertThat(history).hasSize(1);
-        AuditRecord change = history.getFirst();
-        assertThat(change.action()).isEqualTo("space.plan");
+        AuditRecord change = history.stream()
+                .filter(record -> record.action().equals(SettingAuditAction.PLAN.getCode()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(change.action()).isEqualTo(SettingAuditAction.PLAN.getCode());
         assertThat(change.details()).isEqualTo("{\"old\":\"small\",\"new\":\"large\"}");
+    }
+
+    @Test
+    void aSettingChangedWithATokenIsAuditedAsATokenAction() throws Exception {
+        // given
+        String subject = uniqueSubject("token-settings");
+        String slug = uniqueSlug("token-settings");
+        createSpace(slug);
+        addMember(slug, subject, SpaceRole.EDITOR);
+        UUID spaceId = bean(SpaceService.class).view(fixtureAdmin(), slug).id();
+        CreatedToken token = bean(ApiTokens.class)
+                .create(
+                        new TokenOwner(ISSUER, subject),
+                        slug,
+                        "settings-audit",
+                        new TokenOptions(TokenScope.WRITE, null));
+
+        // when
+        MockHttpServletRequestBuilder request = put(SPACES_PATH + "/" + slug + "/settings/check.interval")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"value\":\"45\"}")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token.secret());
+        MvcResult result = mockMvc().perform(request).andReturn();
+        List<AuditRecord> history =
+                bean(AuditLog.class).history(spaceId, "space_setting", "check.interval", new AuditPage(null, 10));
+
+        // then
+        assertThat(statusOf(result)).isEqualTo(204);
+        AuditRecord change = history.stream()
+                .filter(record -> record.action().equals(SettingAuditAction.SET.getCode()))
+                .findFirst()
+                .orElseThrow();
+        var actor = change.actor();
+        assertThat(actor.kind()).isEqualTo(ActorKind.TOKEN);
+        assertThat(actor.subject()).isEqualTo(subject);
+    }
+
+    @Test
+    void assigningTheSamePlanAgainRecordsNoSecondAuditEntry() throws Exception {
+        // given
+        String admin = uniqueSubject("plan-audit-once");
+        String slug = uniqueSlug("plan-audit-once");
+        createSpace(slug);
+        UUID spaceId = bean(SpaceService.class).view(fixtureAdmin(), slug).id();
+        AuditLog auditLog = bean(AuditLog.class);
+
+        // when
+        putPlan(admin, true, slug, "large");
+        putPlan(admin, true, slug, "large");
+        List<AuditRecord> history = auditLog.history(spaceId, "space", slug, new AuditPage(null, 10));
+
+        // then the second, idempotent assignment adds no audit entry
+        long planChanges = history.stream()
+                .filter(record -> record.action().equals(SettingAuditAction.PLAN.getCode()))
+                .count();
+        assertThat(planChanges).isEqualTo(1L);
     }
 
     @Test
@@ -587,11 +655,18 @@ class SettingsControllerIntegrationTest extends SecurityIntegrationTest {
     private void createSpace(String slug) {
         SpaceService spaces = bean(SpaceService.class);
         spaces.put(fixtureAdmin(), slug, "Settings space", null);
-        spaces.assignPlan(fixtureAdmin(), slug, "small");
+        SpaceView view = spaces.viewForWrite(fixtureAdmin(), slug);
+        spaces.assignPlan(view, "small");
     }
 
     private void addMember(String slug, String subject, SpaceRole role) {
-        bean(SpaceMembers.class).addMember(fixtureAdmin(), slug, new SpaceMember(ISSUER, subject, role));
+        CurrentUser admin = fixtureAdmin();
+        SpaceService spaces = bean(SpaceService.class);
+        bean(SpaceMembers.class)
+                .addMember(
+                        spaces.viewForWrite(admin, slug),
+                        new SpaceMember(ISSUER, subject, role),
+                        AuditActors.user(admin));
     }
 
     private static RequestPostProcessor login(String subject, boolean admin) {
