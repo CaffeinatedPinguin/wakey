@@ -13,6 +13,6 @@ class RateLimitConfiguration {
 
     @Bean
     RateLimiter rateLimiter(RateLimitProperties properties, Clock clock) {
-        return new TokenBucketRateLimiter(properties.maxKeys(), clock);
+        return new Bucket4jRateLimiter(properties.maxKeys(), clock);
     }
 }

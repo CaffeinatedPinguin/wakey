@@ -9,6 +9,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.util.HexFormat;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
@@ -24,6 +26,10 @@ final class LoginRateLimitFilter extends OncePerRequestFilter {
             PathPatternRequestMatcher.pathPattern(ApiPaths.OIDC_CALLBACK));
 
     private static final String KEY_PREFIX = "login:";
+
+    private static final int IPV6_ADDRESS_BYTES = 16;
+
+    private static final int IPV6_PREFIX_BYTES = 8;
 
     private final RateLimiter limiter;
 
@@ -46,7 +52,7 @@ final class LoginRateLimitFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String address = request.getRemoteAddr();
-        Decision decision = limiter.tryAcquire(KEY_PREFIX + address, limit);
+        Decision decision = limiter.tryAcquire(loginKey(address), limit);
         if (!decision.allowed()) {
             log.warn(
                     "login rate limit exceeded: reason={} address={} path={}",
@@ -57,5 +63,28 @@ final class LoginRateLimitFilter extends OncePerRequestFilter {
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    /**
+     * One IPv6 /64 shares a login limit: an ISP usually hands a client a whole /64, and a client can
+     * freely rotate addresses inside it. IPv4 stays a single address, so there is nothing to group.
+     */
+    private static String loginKey(String address) {
+        try {
+            return KEY_PREFIX + normalizedAddress(address);
+        } catch (IllegalArgumentException unparsed) {
+            log.debug("client address is not an IP literal: address={}", address, unparsed);
+            return KEY_PREFIX + address;
+        }
+    }
+
+    private static String normalizedAddress(String address) {
+        InetAddress parsed = InetAddress.ofLiteral(address);
+        byte[] bytes = parsed.getAddress();
+        if (bytes.length == IPV6_ADDRESS_BYTES) {
+            String prefix = HexFormat.of().formatHex(bytes, 0, IPV6_PREFIX_BYTES);
+            return "v6/" + prefix;
+        }
+        return "v4/" + parsed.getHostAddress();
     }
 }

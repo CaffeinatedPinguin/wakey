@@ -1,12 +1,15 @@
 server:
   port: 8080
-  # A reverse proxy is trusted only from the loopback and private networks below; it then supplies
-  # the real client address in X-Forwarded-For. An operator overrides the regex through the
-  # environment (SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES) for a proxy on another network.
-  forward-headers-strategy: native
+  request:
+    header:
+      forwarded:
+        strategy: web-server
+  # A reverse proxy is trusted only from the loopback by default; it then supplies the real client
+  # address in X-Forwarded-For. A proxy on another network (for example a compose network) is added
+  # by the operator through the environment (SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES).
   tomcat:
     remoteip:
-      internal-proxies: 10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.1[6-9]{1}\.\d{1,3}\.\d{1,3}|172\.2[0-9]{1}\.\d{1,3}\.\d{1,3}|172\.3[0-1]{1}\.\d{1,3}\.\d{1,3}|0:0:0:0:0:0:0:1|::1
+      internal-proxies: 127\.\d{1,3}\.\d{1,3}\.\d{1,3}|::1|0:0:0:0:0:0:0:1
   servlet:
     session:
       cookie:

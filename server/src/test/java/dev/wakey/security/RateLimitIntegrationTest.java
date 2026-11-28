@@ -124,6 +124,21 @@ class RateLimitIntegrationTest extends SecurityIntegrationTest {
     }
 
     @Test
+    void addressesInOneIpv6Slash64ShareTheLoginLimit() throws Exception {
+        // given a drained limit for one address inside an IPv6 /64
+        String firstAddress = "2001:db8:1:2::1";
+        rejectLoginAfter(firstAddress);
+
+        // when a second address from the same /64 and an address from another /64 try to log in
+        MvcResult siblingAddress = loginAttempt("2001:db8:1:2::abcd");
+        MvcResult otherSubnet = loginAttempt("2001:db8:9:9::1");
+
+        // then the sibling shares the drained limit while the other /64 has its own
+        assertThat(statusOf(siblingAddress)).isEqualTo(TOO_MANY_REQUESTS);
+        assertThat(statusOf(otherSubnet)).isNotEqualTo(TOO_MANY_REQUESTS);
+    }
+
+    @Test
     void anApiTokenOverItsPlanLimitGetsTooManyRequests() throws Exception {
         // given
         String subject = uniqueSubject("plan-limit");
