@@ -1,20 +1,17 @@
 package dev.wakey.security;
 
+import dev.wakey.tokens.TokenSecrets;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -28,14 +25,12 @@ import org.springframework.stereotype.Component;
 /**
  * Lists and ends the browser sessions of one member. The Spring Session JDBC principal index stores
  * the subject only, so it finds the candidates and the stored authentication decides the issuer. The
- * session id stays internal: callers get a truncated SHA-256 identifier instead.
+ * session id stays internal: callers get a truncated digest identifier instead.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class UserSessions {
-
-    private static final String DIGEST_ALGORITHM = "SHA-256";
 
     private static final int OPAQUE_ID_LENGTH = 22;
 
@@ -44,19 +39,19 @@ public class UserSessions {
 
     private final FindByIndexNameSessionRepository<? extends Session> sessions;
 
+    private final SecurityProperties properties;
+
     public void invalidateAll(String issuer, String subject) {
         log.debug("Invalidating sessions of issuer {} and subject {}", issuer, subject);
-        List<Session> ended = sessionsOf(issuer, subject);
-        for (Session session : ended) {
-            sessions.deleteById(session.getId());
-        }
-        log.info("Ended {} sessions of issuer {} and subject {}", ended.size(), issuer, subject);
+        int ended = deleteWhere(issuer, subject, session -> true);
+        log.info("Ended {} sessions of issuer {} and subject {}", ended, issuer, subject);
     }
 
     public List<SessionView> list(CurrentUser user, @Nullable String currentSessionId) {
+        Duration sessionMaxAge = properties.sessionMaxAge();
         List<SessionView> views = new ArrayList<>();
         for (Session session : sessionsOf(user.issuer(), user.subject())) {
-            views.add(SessionView.of(session, currentSessionId));
+            views.add(SessionView.of(session, currentSessionId, sessionMaxAge));
         }
         views.sort(NEWEST_FIRST);
         log.debug("Listed {} sessions of subject {}", views.size(), user.subject());
@@ -64,26 +59,31 @@ public class UserSessions {
     }
 
     public void revoke(CurrentUser user, String opaqueId) {
-        Session target = find(user, opaqueId).orElseThrow(() -> new ApiException(CommonError.NOT_FOUND));
-        sessions.deleteById(target.getId());
+        int ended = deleteWhere(
+                user.issuer(),
+                user.subject(),
+                session -> SessionView.idOf(session).equals(opaqueId));
+        if (ended == 0) {
+            throw new ApiException(CommonError.NOT_FOUND);
+        }
         log.info("Ended 1 session of issuer {} and subject {}", user.issuer(), user.subject());
     }
 
     public void revokeOthers(CurrentUser user, @Nullable String currentSessionId) {
+        int ended = deleteWhere(
+                user.issuer(), user.subject(), session -> !Objects.equals(session.getId(), currentSessionId));
+        log.info("Ended {} other sessions of issuer {} and subject {}", ended, user.issuer(), user.subject());
+    }
+
+    private int deleteWhere(String issuer, String subject, Predicate<Session> predicate) {
         int ended = 0;
-        for (Session session : sessionsOf(user.issuer(), user.subject())) {
-            if (!Objects.equals(session.getId(), currentSessionId)) {
+        for (Session session : sessionsOf(issuer, subject)) {
+            if (predicate.test(session)) {
                 sessions.deleteById(session.getId());
                 ended++;
             }
         }
-        log.info("Ended {} other sessions of issuer {} and subject {}", ended, user.issuer(), user.subject());
-    }
-
-    private Optional<Session> find(CurrentUser user, String opaqueId) {
-        return sessionsOf(user.issuer(), user.subject()).stream()
-                .filter(session -> opaqueId(session.getId()).equals(opaqueId))
-                .findFirst();
+        return ended;
     }
 
     private List<Session> sessionsOf(String issuer, String subject) {
@@ -111,28 +111,28 @@ public class UserSessions {
         return user.issuer().equals(issuer) && user.subject().equals(subject);
     }
 
-    private static String opaqueId(String sessionId) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance(DIGEST_ALGORITHM);
-            byte[] hash = digest.digest(sessionId.getBytes(StandardCharsets.UTF_8));
-            String encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(hash);
-            return encoded.substring(0, OPAQUE_ID_LENGTH);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException("SHA-256 is not available", exception);
-        }
-    }
-
     /** One session as the caller may see it; {@code id} is an opaque hash, never the session id. */
     public record SessionView(String id, Instant createdAt, Instant lastUsedAt, Instant expiresAt, boolean current) {
 
-        static SessionView of(Session session, @Nullable String currentSessionId) {
+        static SessionView of(Session session, @Nullable String currentSessionId, Duration sessionMaxAge) {
             String sessionId = session.getId();
+            Instant createdAt = session.getCreationTime();
             Instant lastUsedAt = session.getLastAccessedTime();
-            Duration maxInactiveInterval = session.getMaxInactiveInterval();
-            String opaqueId = opaqueId(sessionId);
-            Instant expiresAt = lastUsedAt.plus(maxInactiveInterval);
+            Instant expiresAt = expiry(lastUsedAt, session.getMaxInactiveInterval(), createdAt, sessionMaxAge);
             boolean current = Objects.equals(sessionId, currentSessionId);
-            return new SessionView(opaqueId, session.getCreationTime(), lastUsedAt, expiresAt, current);
+            return new SessionView(idOf(session), createdAt, lastUsedAt, expiresAt, current);
+        }
+
+        static String idOf(Session session) {
+            String sessionId = session.getId();
+            return TokenSecrets.hash(sessionId).substring(0, OPAQUE_ID_LENGTH);
+        }
+
+        private static Instant expiry(
+                Instant lastUsedAt, Duration maxInactiveInterval, Instant createdAt, Duration sessionMaxAge) {
+            Instant inactivityExpiry = lastUsedAt.plus(maxInactiveInterval);
+            Instant absoluteExpiry = createdAt.plus(sessionMaxAge);
+            return inactivityExpiry.isBefore(absoluteExpiry) ? inactivityExpiry : absoluteExpiry;
         }
     }
 }

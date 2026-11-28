@@ -3,6 +3,7 @@ package dev.wakey.spaces;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import dev.wakey.security.SecurityProperties;
 import dev.wakey.security.UserSessions;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.web.CurrentUser;
@@ -56,15 +57,17 @@ class SpaceRoleTransactionTest extends PostgresIntegrationTest {
 
         @Bean
         @Primary
-        UserSessions failingUserSessions(FindByIndexNameSessionRepository<? extends Session> sessions) {
-            return new FailingUserSessions(sessions);
+        UserSessions failingUserSessions(
+                FindByIndexNameSessionRepository<? extends Session> sessions, SecurityProperties properties) {
+            return new FailingUserSessions(sessions, properties);
         }
     }
 
     private static final class FailingUserSessions extends UserSessions {
 
-        private FailingUserSessions(FindByIndexNameSessionRepository<? extends Session> sessions) {
-            super(sessions);
+        private FailingUserSessions(
+                FindByIndexNameSessionRepository<? extends Session> sessions, SecurityProperties properties) {
+            super(sessions, properties);
         }
 
         @Override

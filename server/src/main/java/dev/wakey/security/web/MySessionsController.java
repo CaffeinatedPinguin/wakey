@@ -2,20 +2,16 @@ package dev.wakey.security.web;
 
 import dev.wakey.security.UserSessions;
 import dev.wakey.spaces.web.SessionUser;
-import dev.wakey.web.ApiPaths;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
-import io.swagger.v3.oas.annotations.security.SecurityRequirement;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -31,30 +27,18 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequiredArgsConstructor
-@SecurityRequirement(name = "sessionAuth")
 final class MySessionsController {
-
-    private static final String SESSIONS_PATH = ApiPaths.API_V1 + "/me/sessions";
-
-    private static final String SESSION_PATH = SESSIONS_PATH + "/{id}";
 
     private static final String ERROR_MEDIA_TYPE = MediaType.APPLICATION_PROBLEM_JSON_VALUE;
 
     private final UserSessions sessions;
 
     @Operation(operationId = "listMySessions", summary = "List the active sessions of the caller")
-    @ApiResponses({
-        @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true),
-        @ApiResponse(
-                responseCode = "403",
-                description = "The caller uses an API token.",
-                content =
-                        @Content(mediaType = ERROR_MEDIA_TYPE, schema = @Schema(implementation = ProblemDetail.class)))
-    })
-    @GetMapping(path = SESSIONS_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
-    List<SessionResponse> listMySessions(SessionUser session, HttpServletRequest request) {
-        String currentId = currentSessionId(request);
-        List<UserSessions.SessionView> views = sessions.list(session.user(), currentId);
+    @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+    @SessionOperation
+    @GetMapping(path = MePaths.SESSIONS, produces = MediaType.APPLICATION_JSON_VALUE)
+    List<SessionResponse> listMySessions(SessionUser session, HttpSession httpSession) {
+        List<UserSessions.SessionView> views = sessions.list(session.user(), httpSession.getId());
         return views.stream().map(SessionResponse::from).toList();
     }
 
@@ -62,17 +46,13 @@ final class MySessionsController {
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "The session was ended."),
         @ApiResponse(
-                responseCode = "403",
-                description = "The caller uses an API token.",
-                content =
-                        @Content(mediaType = ERROR_MEDIA_TYPE, schema = @Schema(implementation = ProblemDetail.class))),
-        @ApiResponse(
                 responseCode = "404",
                 description = "The session was not found.",
                 content =
                         @Content(mediaType = ERROR_MEDIA_TYPE, schema = @Schema(implementation = ProblemDetail.class)))
     })
-    @DeleteMapping(path = SESSION_PATH)
+    @SessionOperation
+    @DeleteMapping(path = MePaths.SESSION)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void revokeMySession(
             @Parameter(
@@ -86,26 +66,12 @@ final class MySessionsController {
     }
 
     @Operation(operationId = "revokeMyOtherSessions", summary = "End every other session of the caller")
-    @ApiResponses({
-        @ApiResponse(responseCode = "204", description = "Every other session was ended."),
-        @ApiResponse(
-                responseCode = "403",
-                description = "The caller uses an API token.",
-                content =
-                        @Content(mediaType = ERROR_MEDIA_TYPE, schema = @Schema(implementation = ProblemDetail.class)))
-    })
-    @DeleteMapping(path = SESSIONS_PATH)
+    @ApiResponse(responseCode = "204", description = "Every other session was ended.")
+    @SessionOperation
+    @DeleteMapping(path = MePaths.SESSIONS)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void revokeMyOtherSessions(SessionUser session, HttpServletRequest request) {
-        sessions.revokeOthers(session.user(), currentSessionId(request));
-    }
-
-    private static @Nullable String currentSessionId(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        if (session == null) {
-            return null;
-        }
-        return session.getId();
+    void revokeMyOtherSessions(SessionUser session, HttpSession httpSession) {
+        sessions.revokeOthers(session.user(), httpSession.getId());
     }
 
     record SessionResponse(String id, Instant createdAt, Instant lastUsedAt, Instant expiresAt, boolean current) {
