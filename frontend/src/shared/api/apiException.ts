@@ -54,6 +54,7 @@ export interface ApiExceptionInit {
   params?: Readonly<Record<string, unknown>> | undefined
   errors?: ApiFieldError[] | undefined
   detail?: string | undefined
+  retryAfter?: number | undefined
 }
 
 // The one exception application code sees for a failed API call. `code` is the
@@ -65,8 +66,9 @@ export class ApiException extends Error {
   readonly params: Readonly<Record<string, unknown>>
   readonly errors: ApiFieldError[]
   readonly detail: string | undefined
+  readonly retryAfter: number | undefined
 
-  constructor({ status, code, params = {}, errors = [], detail }: ApiExceptionInit) {
+  constructor({ status, code, params = {}, errors = [], detail, retryAfter }: ApiExceptionInit) {
     super(`API request failed with code ${code}`)
     this.name = 'ApiException'
     this.status = status
@@ -74,6 +76,7 @@ export class ApiException extends Error {
     this.params = params
     this.errors = errors
     this.detail = detail
+    this.retryAfter = retryAfter
   }
 }
 
@@ -108,14 +111,29 @@ function networkException(): ApiException {
   return new ApiException({ code: ClientErrorCode.NETWORK })
 }
 
+function retryAfterOf(response: AxiosResponse<unknown>): number | undefined {
+  if (response.status !== HttpStatus.TOO_MANY_REQUESTS) {
+    return undefined
+  }
+  const header: unknown = response.headers['retry-after']
+  if (typeof header !== 'string') {
+    return undefined
+  }
+  const seconds = Number(header)
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined
+}
+
 function responseException(response: AxiosResponse<unknown>): ApiException {
   const errorBody = parseApiException(response.data)
+  const retryAfter = retryAfterOf(response)
+  const params = errorBody?.params ?? {}
   return new ApiException({
     status: response.status,
     code: errorCodeOf(errorBody?.code ?? ClientErrorCode.UNKNOWN),
-    params: errorBody?.params ?? {},
+    params: retryAfter === undefined ? params : { ...params, seconds: retryAfter },
     errors: errorBody?.errors ?? [],
     detail: errorBody?.detail,
+    retryAfter,
   })
 }
 

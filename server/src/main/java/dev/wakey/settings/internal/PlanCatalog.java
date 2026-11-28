@@ -16,7 +16,7 @@ public final class PlanCatalog {
 
     private static final String BUILT_IN_PLAN = "default";
 
-    private static final PlanProperties UNRESTRICTED = new PlanProperties(true, null, null, null, null);
+    private static final PlanProperties UNRESTRICTED = new PlanProperties(true, null, null, null, null, null);
 
     private final Map<String, PlanProperties> plans;
 
@@ -24,16 +24,10 @@ public final class PlanCatalog {
         this.plans = plans;
     }
 
-    /** Validates the plans at startup: exactly one is the default when any plan is configured. */
+    /** Wraps the already validated plans; an empty map means the built-in unrestricted plan. */
     public static PlanCatalog from(Map<String, PlanProperties> configuredPlans) {
         Map<String, PlanProperties> plans =
                 configuredPlans.isEmpty() ? Map.of(BUILT_IN_PLAN, UNRESTRICTED) : Map.copyOf(configuredPlans);
-        long defaultPlans =
-                plans.values().stream().filter(PlanProperties::defaultPlan).count();
-        if (defaultPlans != 1L) {
-            throw new IllegalStateException(
-                    "Exactly one plan must set wakey.plans.<name>.default=true, but " + defaultPlans + " do");
-        }
         return new PlanCatalog(plans);
     }
 

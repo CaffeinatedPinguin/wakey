@@ -1,4 +1,4 @@
-import axios, { CanceledError } from 'axios'
+import axios, { AxiosError, AxiosHeaders, CanceledError } from 'axios'
 import type { AxiosInstance } from 'axios'
 import { describe, expect, it } from 'vitest'
 import { installMockApi } from '../../test/mockApi'
@@ -11,6 +11,7 @@ import {
 } from './apiException'
 import { createApiClient } from './client'
 import { ErrorCode } from './generated/enums'
+import { HttpStatus } from './httpStatus'
 
 function createClient(): AxiosInstance {
   return createApiClient({ baseURL: appConfig.apiBaseUrl })
@@ -73,6 +74,28 @@ describe('API exception mapping', () => {
     const error = expectApiException(await failureOf(() => createClient().get('/spaces')))
 
     expect(error.code).toBe(ClientErrorCode.UNKNOWN)
+  })
+})
+
+describe('rate limit response', () => {
+  it('a 429 response keeps the Retry-After seconds', async () => {
+    const client = createClient()
+    client.defaults.adapter = (config) =>
+      Promise.reject(
+        new AxiosError('Too Many Requests', 'ERR_BAD_REQUEST', config, undefined, {
+          data: { code: ErrorCode.TOO_MANY_REQUESTS },
+          status: HttpStatus.TOO_MANY_REQUESTS,
+          statusText: 'Too Many Requests',
+          headers: new AxiosHeaders({ 'retry-after': '7' }),
+          config,
+        }),
+      )
+
+    const error = expectApiException(await failureOf(() => client.get('/spaces')))
+
+    expect(error.status).toBe(HttpStatus.TOO_MANY_REQUESTS)
+    expect(error.retryAfter).toBe(7)
+    expect(error.params).toEqual({ seconds: 7 })
   })
 })
 

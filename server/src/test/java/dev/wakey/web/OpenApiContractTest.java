@@ -53,6 +53,14 @@ class OpenApiContractTest extends SecurityIntegrationTest {
     // Every entry needs a justification in ADR 0006 before it is added.
     private static final Set<String> PUBLIC_OPERATIONS = Set.of();
 
+    private static final List<String> SESSION_ONLY_OPERATIONS = List.of(
+            "get /api/v1/me/sessions",
+            "delete /api/v1/me/sessions",
+            "delete /api/v1/me/sessions/{id}",
+            "get /api/v1/spaces/{slug}/tokens",
+            "post /api/v1/spaces/{slug}/tokens",
+            "delete /api/v1/spaces/{slug}/tokens/{id}");
+
     private static final String ERROR_SCHEMA_REF = "#/components/schemas/ProblemDetail";
 
     private static final String SPACE_ROLE_REFERENCE = "#/components/schemas/" + SpaceRole.class.getSimpleName();
@@ -127,14 +135,16 @@ class OpenApiContractTest extends SecurityIntegrationTest {
         JsonNode paths = MAPPER.readTree(generatedContract()).path("paths");
 
         // then
-        assertResponses(paths, "/api/v1/spaces/{slug}/checks", "get", "200", "400", "401", "404");
-        assertResponses(paths, "/api/v1/spaces/{slug}/checks/counts", "get", "200", "401", "404");
-        assertResponses(paths, "/api/v1/spaces/{slug}/checks/{id}", "get", "200", "401", "404");
-        assertResponses(paths, "/api/v1/spaces/{slug}/checks", "post", "201", "400", "401", "403", "404");
-        assertResponses(paths, "/api/v1/spaces/{slug}/checks/{id}", "put", "200", "400", "401", "403", "404", "409");
-        assertResponses(paths, "/api/v1/spaces/{slug}/checks/{id}/pause", "post", "200", "400", "401", "403", "404");
-        assertResponses(paths, "/api/v1/spaces/{slug}/checks/{id}/resume", "post", "200", "401", "403", "404");
-        assertResponses(paths, "/api/v1/spaces/{slug}/checks/{id}", "delete", "204", "401", "403", "404");
+        assertResponses(paths, "/api/v1/spaces/{slug}/checks", "get", "200", "400", "401", "404", "429");
+        assertResponses(paths, "/api/v1/spaces/{slug}/checks/counts", "get", "200", "401", "404", "429");
+        assertResponses(paths, "/api/v1/spaces/{slug}/checks/{id}", "get", "200", "401", "404", "429");
+        assertResponses(paths, "/api/v1/spaces/{slug}/checks", "post", "201", "400", "401", "403", "404", "429");
+        assertResponses(
+                paths, "/api/v1/spaces/{slug}/checks/{id}", "put", "200", "400", "401", "403", "404", "409", "429");
+        assertResponses(
+                paths, "/api/v1/spaces/{slug}/checks/{id}/pause", "post", "200", "400", "401", "403", "404", "429");
+        assertResponses(paths, "/api/v1/spaces/{slug}/checks/{id}/resume", "post", "200", "401", "403", "404", "429");
+        assertResponses(paths, "/api/v1/spaces/{slug}/checks/{id}", "delete", "204", "401", "403", "404", "429");
     }
 
     @Test
@@ -142,21 +152,24 @@ class OpenApiContractTest extends SecurityIntegrationTest {
         // given
         JsonNode paths = MAPPER.readTree(generatedContract()).path("paths");
         Map<String, String[]> expected = Map.ofEntries(
-                Map.entry("get /api/v1/spaces/{slug}/checks", new String[] {"200", "400", "401", "404"}),
-                Map.entry("post /api/v1/spaces/{slug}/checks", new String[] {"201", "400", "401", "403", "404"}),
+                Map.entry("get /api/v1/spaces/{slug}/checks", new String[] {"200", "400", "401", "404", "429"}),
+                Map.entry("post /api/v1/spaces/{slug}/checks", new String[] {"201", "400", "401", "403", "404", "429"}),
                 Map.entry(
                         "post /api/v1/spaces/{slug}/checks/bulk",
-                        new String[] {"200", "400", "401", "403", "404", "409"}),
-                Map.entry("get /api/v1/spaces/{slug}/checks/counts", new String[] {"200", "401", "404"}),
-                Map.entry("get /api/v1/spaces/{slug}/checks/{id}", new String[] {"200", "401", "404"}),
+                        new String[] {"200", "400", "401", "403", "404", "409", "429"}),
+                Map.entry("get /api/v1/spaces/{slug}/checks/counts", new String[] {"200", "401", "404", "429"}),
+                Map.entry("get /api/v1/spaces/{slug}/checks/{id}", new String[] {"200", "401", "404", "429"}),
                 Map.entry(
                         "put /api/v1/spaces/{slug}/checks/{id}",
-                        new String[] {"200", "400", "401", "403", "404", "409"}),
+                        new String[] {"200", "400", "401", "403", "404", "409", "429"}),
                 Map.entry(
                         "post /api/v1/spaces/{slug}/checks/{id}/pause",
-                        new String[] {"200", "400", "401", "403", "404"}),
-                Map.entry("post /api/v1/spaces/{slug}/checks/{id}/resume", new String[] {"200", "401", "403", "404"}),
-                Map.entry("delete /api/v1/spaces/{slug}/checks/{id}", new String[] {"204", "401", "403", "404"}));
+                        new String[] {"200", "400", "401", "403", "404", "429"}),
+                Map.entry(
+                        "post /api/v1/spaces/{slug}/checks/{id}/resume",
+                        new String[] {"200", "401", "403", "404", "429"}),
+                Map.entry(
+                        "delete /api/v1/spaces/{slug}/checks/{id}", new String[] {"204", "401", "403", "404", "429"}));
         int checked = 0;
 
         // when
@@ -314,7 +327,7 @@ class OpenApiContractTest extends SecurityIntegrationTest {
         for (String code : List.of("200", "201")) {
             assertMediaType(responses, code, "application/json");
         }
-        for (String code : List.of("400", "401", "403", "404", "409")) {
+        for (String code : List.of("400", "401", "403", "404", "409", "429")) {
             assertMediaType(responses, code, "application/problem+json");
         }
     }
@@ -801,6 +814,55 @@ class OpenApiContractTest extends SecurityIntegrationTest {
             requirement.propertyNames().forEach(names::add);
         }
         return names;
+    }
+
+    private static boolean isSessionOnly(JsonNode document, JsonNode operation) {
+        return securityNames(document, operation).equals(List.of("sessionAuth"));
+    }
+
+    @Test
+    void sessionOnlyOperationsDoNotDocumentTooManyRequests() throws Exception {
+        // given
+        JsonNode paths = MAPPER.readTree(generatedContract()).path("paths");
+        JsonNode meResponses = paths.path("/api/v1/me").path("get").path("responses");
+
+        // when
+        for (String label : SESSION_ONLY_OPERATIONS) {
+            String[] parts = label.split(" ");
+            JsonNode operation = paths.path(parts[1]).path(parts[0]);
+            JsonNode responses = operation.path("responses");
+            assertThat(operation.isMissingNode()).as(label).isFalse();
+            assertThat(responses.has("429")).as(label).isFalse();
+        }
+
+        // then
+        assertThat(meResponses.has("429")).isTrue();
+    }
+
+    @Test
+    void everyTokenAvailableOperationDocumentsTooManyRequestsWithRetryAfter() throws Exception {
+        // given
+        JsonNode document = MAPPER.readTree(generatedContract());
+        JsonNode paths = document.path("paths");
+        int checked = 0;
+
+        // when
+        for (String path : paths.propertyNames()) {
+            for (String method : HTTP_METHODS) {
+                JsonNode operation = paths.path(path).path(method);
+                if (operation.isMissingNode() || isSessionOnly(document, operation)) {
+                    continue;
+                }
+                checked++;
+                JsonNode response = operation.path("responses").path("429");
+                JsonNode headers = response.path("headers");
+                assertThat(response.isMissingNode()).as(path + " " + method).isFalse();
+                assertThat(headers.has("Retry-After")).as(path + " " + method).isTrue();
+            }
+        }
+
+        // then
+        assertThat(checked).isPositive();
     }
 
     @Test

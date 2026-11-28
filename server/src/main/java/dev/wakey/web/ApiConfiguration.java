@@ -35,8 +35,9 @@ public class ApiConfiguration {
                 .group(GROUP)
                 .pathsToMatch(ApiPaths.API_V1_ALL)
                 .addOpenApiCustomizer(openApi -> documentPublicApi(openApi, apiProperties, codes))
-                .addOperationCustomizer(OpenApiUnauthenticatedResponse.customizer(ERROR_SCHEMA_REF))
-                .addOperationCustomizer(OpenApiSlugNotFoundResponse.customizer(ERROR_SCHEMA_REF))
+                .addOperationCustomizer(OpenApiErrorResponses.unauthenticated(ERROR_SCHEMA_REF))
+                .addOperationCustomizer(OpenApiErrorResponses.slugNotFound(ERROR_SCHEMA_REF))
+                .addOpenApiCustomizer(OpenApiErrorResponses.tooManyRequests(ERROR_SCHEMA_REF))
                 .build();
     }
 

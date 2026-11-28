@@ -1,27 +1,25 @@
 package dev.wakey.settings.internal;
 
 import dev.wakey.settings.InstanceDefaultsProperties;
-import dev.wakey.settings.PlanProperties;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import org.springframework.boot.context.properties.ConfigurationProperties;
+import dev.wakey.settings.PlansProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 
-/** Binds the plan definitions and validates them once, when the application starts. */
+/**
+ * Binds the plan definitions and validates them once, when the application starts. The validation
+ * auto-configuration is imported explicitly so a slice test with only this configuration still runs
+ * Bean Validation on the bound plans.
+ */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(InstanceDefaultsProperties.class)
+@EnableConfigurationProperties({InstanceDefaultsProperties.class, PlansProperties.class})
+@Import(ValidationAutoConfiguration.class)
 class PlansConfiguration {
 
     @Bean
-    @ConfigurationProperties("wakey.plans")
-    Map<String, PlanProperties> plans() {
-        return new LinkedHashMap<>();
-    }
-
-    @Bean
-    PlanCatalog planCatalog(Map<String, PlanProperties> plans) {
-        return PlanCatalog.from(plans);
+    PlanCatalog planCatalog(PlansProperties plans) {
+        return PlanCatalog.from(plans.plans());
     }
 }
