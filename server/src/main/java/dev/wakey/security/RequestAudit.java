@@ -1,10 +1,9 @@
 package dev.wakey.security;
 
-import dev.wakey.audit.ActorKind;
 import dev.wakey.audit.AuditActor;
+import dev.wakey.audit.AuditChange;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditOutcome;
-import dev.wakey.audit.AuditSecurityEvent;
 import dev.wakey.audit.AuditSource;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -33,21 +32,14 @@ final class RequestAudit {
     }
 
     void deniedAsSystem(String reason) {
-        record(reason, new AuditActor(null, ActorKind.SYSTEM));
+        record(reason, AuditActor.SYSTEM);
     }
 
     private void record(String reason, AuditActor actor) {
-        AuditSecurityEvent event = new AuditSecurityEvent(
-                "access.denied",
-                REQUEST_OBJECT_TYPE,
-                reason,
-                AuditOutcome.DENIED,
-                AuditSource.API,
-                actor,
-                null,
-                Map.of());
+        AuditChange change = new AuditChange(
+                SecurityAuditAction.ACCESS_DENIED.getCode(), REQUEST_OBJECT_TYPE, reason, null, actor, Map.of());
         try {
-            auditLog.recordSecurityEvent(event);
+            auditLog.recordSecurityEvent(change, AuditOutcome.DENIED, AuditSource.API);
         } catch (NestedRuntimeException exception) {
             log.warn("Could not record the audit event of a rejected request", exception);
         }
@@ -56,7 +48,7 @@ final class RequestAudit {
     private static AuditActor actor() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || authentication instanceof AnonymousAuthenticationToken) {
-            return new AuditActor(null, ActorKind.SYSTEM);
+            return AuditActor.SYSTEM;
         }
         boolean token = authentication instanceof ApiTokenAuthentication;
         return AuditActor.of(authentication.getName(), token);

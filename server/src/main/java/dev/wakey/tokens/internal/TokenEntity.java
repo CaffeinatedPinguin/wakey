@@ -20,4 +20,21 @@ public record TokenEntity(
         @Nullable Instant expiresAt,
         Instant createdAt,
         @Nullable Instant lastUsedAt,
-        @Nullable Instant revokedAt) {}
+        @Nullable Instant revokedAt) {
+
+    /** Revokes the token without touching any other column. */
+    public TokenEntity withRevokedAt(Instant revokedAt) {
+        return new TokenEntity(
+                id,
+                spaceId,
+                ownerIssuer,
+                ownerSubject,
+                name,
+                scope,
+                tokenHash,
+                expiresAt,
+                createdAt,
+                lastUsedAt,
+                revokedAt);
+    }
+}

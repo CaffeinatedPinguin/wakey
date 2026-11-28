@@ -101,7 +101,7 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         assertThat(history).isNotEmpty();
         AuditRecord entry = history.getFirst();
         String subject = entry.actor().subject();
-        assertThat(entry.action()).isEqualTo("login");
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.LOGIN.getCode());
         assertThat(entry.outcome()).isEqualTo(AuditOutcome.SUCCESS);
         assertThat(subject).isEqualTo("login-subject");
         assertThat(entry.spaceId()).isNull();
@@ -120,7 +120,7 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         // then
         assertThat(history).isNotEmpty();
         AuditRecord entry = history.getFirst();
-        assertThat(entry.action()).isEqualTo("login");
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.LOGIN.getCode());
         assertThat(entry.outcome()).isEqualTo(AuditOutcome.DENIED);
         assertThat(entry.spaceId()).isNull();
     }
@@ -143,7 +143,7 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         assertThat(history).isNotEmpty();
         AuditRecord entry = history.getFirst();
         String subject = entry.actor().subject();
-        assertThat(entry.action()).isEqualTo("logout");
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.LOGOUT.getCode());
         assertThat(entry.outcome()).isEqualTo(AuditOutcome.SUCCESS);
         assertThat(subject).isEqualTo("logout-subject");
     }
@@ -163,7 +163,7 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         AuditRecord entry = history.getFirst();
         JsonNode details = details(entry);
         String subject = entry.actor().subject();
-        assertThat(entry.action()).isEqualTo("login");
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.LOGIN.getCode());
         assertThat(entry.outcome()).isEqualTo(AuditOutcome.SUCCESS);
         assertThat(subject).isEqualTo("success-subject");
         assertThat(text(details, "username")).isEqualTo("alice");
@@ -204,7 +204,7 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         // then
         AuditRecord entry = history.getFirst();
         JsonNode details = details(entry);
-        assertThat(entry.action()).isEqualTo("login");
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.LOGIN.getCode());
         assertThat(entry.outcome()).isEqualTo(AuditOutcome.DENIED);
         assertThat(text(details, "reason")).isEqualTo("access_denied");
         assertThat(text(details, "address")).isEqualTo("192.0.2.10");
@@ -242,7 +242,7 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         // then
         AuditRecord entry = history.getFirst();
         JsonNode details = details(entry);
-        assertThat(entry.action()).isEqualTo("logout");
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.LOGOUT.getCode());
         assertThat(text(details, "username")).isEqualTo("dave");
         assertThat(text(details, "issuer")).isEqualTo(ISSUER);
     }
@@ -303,7 +303,7 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         assertThat(history).isNotEmpty();
         AuditRecord entry = history.getFirst();
         AuditActor actor = entry.actor();
-        assertThat(entry.action()).isEqualTo("access.denied");
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.ACCESS_DENIED.getCode());
         assertThat(entry.outcome()).isEqualTo(AuditOutcome.DENIED);
         assertThat(actor.kind()).isEqualTo(ActorKind.SYSTEM);
         assertThat(actor.subject()).isNull();
@@ -334,7 +334,7 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         assertThat(history).isNotEmpty();
         AuditRecord entry = history.getFirst();
         AuditActor actor = entry.actor();
-        assertThat(entry.action()).isEqualTo("access.denied");
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.ACCESS_DENIED.getCode());
         assertThat(actor.subject()).isEqualTo(subject);
         assertThat(actor.kind()).isEqualTo(ActorKind.TOKEN);
     }
@@ -357,7 +357,7 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         assertThat(history).isNotEmpty();
         AuditRecord entry = history.getFirst();
         AuditActor actor = entry.actor();
-        assertThat(entry.action()).isEqualTo("access.denied");
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.ACCESS_DENIED.getCode());
         assertThat(actor.subject()).isEqualTo(subject);
     }
 
@@ -386,7 +386,7 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         assertThat(history).isNotEmpty();
         AuditRecord entry = history.getFirst();
         AuditActor actor = entry.actor();
-        assertThat(entry.action()).isEqualTo("access.denied");
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.ACCESS_DENIED.getCode());
         assertThat(entry.outcome()).isEqualTo(AuditOutcome.DENIED);
         assertThat(actor.subject()).isEqualTo(subject);
         assertThat(actor.kind()).isEqualTo(ActorKind.USER);
@@ -404,7 +404,7 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         // then
         assertThat(history).isNotEmpty();
         AuditRecord entry = history.getFirst();
-        assertThat(entry.action()).isEqualTo("login");
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.LOGIN.getCode());
         assertThat(entry.outcome()).isEqualTo(AuditOutcome.SUCCESS);
     }
 

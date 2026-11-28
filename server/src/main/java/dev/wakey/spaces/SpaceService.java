@@ -1,17 +1,14 @@
 package dev.wakey.spaces;
 
 import dev.wakey.audit.AuditActor;
-import dev.wakey.audit.AuditChange;
-import dev.wakey.audit.AuditLog;
+import dev.wakey.spaces.internal.SpaceAudit;
 import dev.wakey.spaces.internal.SpaceEntity;
 import dev.wakey.spaces.internal.SpaceStore;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
 import dev.wakey.web.DisplayText;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -35,7 +32,7 @@ public class SpaceService {
 
     private final SpaceStore store;
 
-    private final AuditLog audit;
+    private final SpaceAudit audit;
 
     /**
      * Creates a space or renames it by slug. A repeat with the same name and the current version (or
@@ -197,10 +194,8 @@ public class SpaceService {
     }
 
     private void recordCreated(CurrentUser actor, SpaceEntity created, String name) {
-        Map<String, Object> details = Map.<String, Object>of("name", name);
         AuditActor auditActor = AuditActor.of(actor.subject(), false);
-        AuditChange change = new AuditChange("space.put", "space", created.slug(), created.id(), auditActor, details);
-        audit.record(change);
+        audit.spaceCreated(auditActor, created, name);
         log.info(
                 "Created space {} with name {} by {} (admin: {})",
                 created.slug(),
@@ -210,12 +205,8 @@ public class SpaceService {
     }
 
     private void recordRenamed(CurrentUser actor, SpaceEntity before, SpaceEntity after) {
-        Map<String, Object> details = new LinkedHashMap<>();
-        details.put("oldName", before.name());
-        details.put("newName", after.name());
         AuditActor auditActor = AuditActor.of(actor.subject(), false);
-        AuditChange change = new AuditChange("space.put", "space", after.slug(), after.id(), auditActor, details);
-        audit.record(change);
+        audit.spaceRenamed(auditActor, before, after);
         log.info(
                 "Renamed space {} from {} to {} by {} (admin: {})",
                 after.slug(),

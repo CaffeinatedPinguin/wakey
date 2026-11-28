@@ -13,6 +13,7 @@ import dev.wakey.audit.AuditActor;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditPage;
 import dev.wakey.audit.AuditRecord;
+import dev.wakey.spaces.SpaceAuditAction;
 import dev.wakey.spaces.SpaceError;
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
@@ -293,7 +294,7 @@ class SpaceMembersControllerIntegrationTest extends SecurityIntegrationTest {
         // then
         assertThat(statusOf(result)).isEqualTo(201);
         AuditRecord event = history.stream()
-                .filter(record -> record.action().equals("space_member.add"))
+                .filter(record -> record.action().equals(SpaceAuditAction.MEMBER_ADD.getCode()))
                 .filter(record -> record.details().contains(added))
                 .findFirst()
                 .orElseThrow();
@@ -328,7 +329,7 @@ class SpaceMembersControllerIntegrationTest extends SecurityIntegrationTest {
         // then
         assertThat(statusOf(result)).isEqualTo(204);
         AuditRecord event = history.stream()
-                .filter(record -> record.action().equals("space_member.remove"))
+                .filter(record -> record.action().equals(SpaceAuditAction.MEMBER_REMOVE.getCode()))
                 .filter(record -> record.details().contains(removed))
                 .findFirst()
                 .orElseThrow();

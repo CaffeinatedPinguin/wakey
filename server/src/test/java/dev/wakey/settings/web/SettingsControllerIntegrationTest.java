@@ -12,6 +12,7 @@ import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditPage;
 import dev.wakey.audit.AuditRecord;
 import dev.wakey.checks.CheckSettingError;
+import dev.wakey.settings.SettingAuditAction;
 import dev.wakey.settings.SettingError;
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
@@ -152,10 +153,10 @@ class SettingsControllerIntegrationTest extends SecurityIntegrationTest {
         // then
         assertThat(statusOf(result)).isEqualTo(204);
         AuditRecord change = history.stream()
-                .filter(record -> record.action().equals("space.plan"))
+                .filter(record -> record.action().equals(SettingAuditAction.PLAN.getCode()))
                 .findFirst()
                 .orElseThrow();
-        assertThat(change.action()).isEqualTo("space.plan");
+        assertThat(change.action()).isEqualTo(SettingAuditAction.PLAN.getCode());
         assertThat(change.details()).isEqualTo("{\"old\":\"small\",\"new\":\"large\"}");
     }
 
@@ -186,7 +187,7 @@ class SettingsControllerIntegrationTest extends SecurityIntegrationTest {
         // then
         assertThat(statusOf(result)).isEqualTo(204);
         AuditRecord change = history.stream()
-                .filter(record -> record.action().equals("setting.set"))
+                .filter(record -> record.action().equals(SettingAuditAction.SET.getCode()))
                 .findFirst()
                 .orElseThrow();
         var actor = change.actor();
@@ -210,7 +211,7 @@ class SettingsControllerIntegrationTest extends SecurityIntegrationTest {
 
         // then the second, idempotent assignment adds no audit entry
         long planChanges = history.stream()
-                .filter(record -> record.action().equals("space.plan"))
+                .filter(record -> record.action().equals(SettingAuditAction.PLAN.getCode()))
                 .count();
         assertThat(planChanges).isEqualTo(1L);
     }

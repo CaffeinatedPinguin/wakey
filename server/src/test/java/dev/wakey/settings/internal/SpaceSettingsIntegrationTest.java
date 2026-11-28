@@ -20,6 +20,7 @@ import dev.wakey.settings.InstanceDefaultsProperties;
 import dev.wakey.settings.Language;
 import dev.wakey.settings.PlanProperties;
 import dev.wakey.settings.SettingAudit;
+import dev.wakey.settings.SettingAuditAction;
 import dev.wakey.settings.SettingCatalog;
 import dev.wakey.settings.SettingError;
 import dev.wakey.settings.SettingSource;
@@ -450,7 +451,10 @@ class SpaceSettingsIntegrationTest extends PostgresIntegrationTest {
         // then
         assertThat(history)
                 .extracting(AuditRecord::action)
-                .containsExactly("setting.reset", "setting.set", "setting.set");
+                .containsExactly(
+                        SettingAuditAction.RESET.getCode(),
+                        SettingAuditAction.SET.getCode(),
+                        SettingAuditAction.SET.getCode());
         AuditRecord reset = history.get(0);
         AuditRecord secondSet = history.get(1);
         AuditRecord firstSet = history.get(2);

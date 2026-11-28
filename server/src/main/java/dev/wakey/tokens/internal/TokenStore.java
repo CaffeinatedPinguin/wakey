@@ -2,6 +2,7 @@ package dev.wakey.tokens.internal;
 
 import dev.wakey.tokens.TokenOwner;
 import dev.wakey.tokens.TokenSummary;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -20,6 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @RequiredArgsConstructor
 public class TokenStore {
+
+    /** How long a written {@code last_used_at} stays trusted before the next write refreshes it. */
+    public static final Duration LAST_USED_REFRESH = Duration.ofMinutes(1);
 
     private final TokenRepository tokenRows;
 
@@ -94,19 +98,7 @@ public class TokenStore {
     }
 
     private void revokeNow(TokenEntity token, Instant now) {
-        TokenEntity revoked = new TokenEntity(
-                token.id(),
-                token.spaceId(),
-                token.ownerIssuer(),
-                token.ownerSubject(),
-                token.name(),
-                token.scope(),
-                token.tokenHash(),
-                token.expiresAt(),
-                token.createdAt(),
-                token.lastUsedAt(),
-                now);
-        aggregates.update(revoked);
+        aggregates.update(token.withRevokedAt(now));
     }
 
     private static TokenSummary toSummary(TokenEntity token) {

@@ -23,10 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SpaceSettings {
 
-    private static final String SET_ACTION = "setting.set";
-
-    private static final String RESET_ACTION = "setting.reset";
-
     private final SettingStore store;
 
     private final SpaceService spaceService;
@@ -80,7 +76,8 @@ public class SpaceSettings {
         Map<SettingKey, String> draft = effectiveValues(spaceId, plan, definition.key(), canonical);
         definition.crossCheck(draft);
         store.save(spaceId, value.key(), canonical);
-        SettingChange change = new SettingChange(SET_ACTION, spaceId, value.key(), oldValue, canonical, actor);
+        SettingChange change =
+                new SettingChange(SettingAuditAction.SET.getCode(), spaceId, value.key(), oldValue, canonical, actor);
         audit.settingChanged(change);
         log.info(
                 "Set setting {} in space {} to {} by {} {}",
@@ -101,7 +98,8 @@ public class SpaceSettings {
         store.delete(spaceId, key);
         Map<SettingKey, String> draft = effectiveValues(spaceId, plan, definition.key(), null);
         definition.crossCheck(draft);
-        SettingChange change = new SettingChange(RESET_ACTION, spaceId, key, oldValue, null, actor);
+        SettingChange change =
+                new SettingChange(SettingAuditAction.RESET.getCode(), spaceId, key, oldValue, null, actor);
         audit.settingChanged(change);
         log.info("Reset setting {} in space {} by {} {}", key, spaceId, actor.kind(), actor.subject());
     }
@@ -117,7 +115,8 @@ public class SpaceSettings {
         for (Map.Entry<String, String> override : overrides.entrySet()) {
             String key = override.getKey();
             store.delete(spaceId, key);
-            SettingChange change = new SettingChange(RESET_ACTION, spaceId, key, override.getValue(), null, actor);
+            SettingChange change = new SettingChange(
+                    SettingAuditAction.RESET.getCode(), spaceId, key, override.getValue(), null, actor);
             audit.settingChanged(change);
         }
         log.info(

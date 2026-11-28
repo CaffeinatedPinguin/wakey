@@ -1,5 +1,6 @@
 package dev.wakey.audit;
 
+import dev.wakey.audit.internal.AuditEventEntity;
 import dev.wakey.audit.internal.AuditStore;
 import java.time.Clock;
 import java.util.List;
@@ -18,6 +19,9 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class AuditLog {
 
+    /** The longest accepted serialized {@code details} payload, in characters. */
+    public static final int MAX_DETAILS_LENGTH = 4000;
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final AuditStore store;
@@ -25,52 +29,49 @@ public class AuditLog {
     private final Clock clock;
 
     /**
-     * Appends one successful API write as part of the caller's transaction. This class owns the
-     * only JSON serialization of the audit details and builds the stored entry.
+     * Appends one successful API write as part of the caller's transaction.
      *
      * @param change the write to append
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(AuditChange change) {
-        String details = JSON.writeValueAsString(change.details());
-        AuditEntry entry = new AuditEntry(
-                change.action(),
-                change.objectType(),
-                change.objectId(),
-                AuditOutcome.SUCCESS,
-                AuditSource.API,
-                change.actor(),
-                change.spaceId(),
-                details);
-        append(entry);
+        append(change, AuditOutcome.SUCCESS, AuditSource.API);
     }
 
     /**
      * Appends one security event in its own transaction. Use it for events that are not part of a
-     * business write, such as a login or a rejected request. This class owns the only JSON
-     * serialization of the audit details and builds the stored entry.
+     * business write, such as a login or a rejected request.
      *
-     * @param event the event to append
+     * @param change the event to append
+     * @param outcome whether the event succeeded or was denied
+     * @param source where the event came from
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void recordSecurityEvent(AuditSecurityEvent event) {
-        String details = JSON.writeValueAsString(event.details());
-        AuditEntry entry = new AuditEntry(
-                event.action(),
-                event.objectType(),
-                event.objectId(),
-                event.outcome(),
-                event.source(),
-                event.actor(),
-                event.spaceId(),
-                details);
-        append(entry);
+    public void recordSecurityEvent(AuditChange change, AuditOutcome outcome, AuditSource source) {
+        append(change, outcome, source);
     }
 
-    private void append(AuditEntry entry) {
-        UUID id = UUID.randomUUID();
-        store.append(entry, id, clock.instant());
-        log.debug("Recorded audit event {} for {} {}", entry.action(), entry.objectType(), entry.objectId());
+    private void append(AuditChange change, AuditOutcome outcome, AuditSource source) {
+        String details = JSON.writeValueAsString(change.details());
+        if (details.length() > MAX_DETAILS_LENGTH) {
+            throw new IllegalArgumentException(
+                    "details must be at most " + MAX_DETAILS_LENGTH + " characters, but was " + details.length());
+        }
+        AuditActor actor = change.actor();
+        AuditEventEntity event = new AuditEventEntity(
+                UUID.randomUUID(),
+                clock.instant(),
+                actor.subject(),
+                actor.kind(),
+                source,
+                change.spaceId(),
+                change.action(),
+                change.objectType(),
+                change.objectId(),
+                outcome,
+                details);
+        store.append(event);
+        log.debug("Recorded audit event {} for {} {}", change.action(), change.objectType(), change.objectId());
     }
 
     /**

@@ -94,7 +94,7 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         List<AuditRecord> history = bean(AuditLog.class).history(spaceId, "space", slug, new AuditPage(null, 10));
 
         // then
-        assertThat(history).extracting(AuditRecord::action).containsExactly("space.put");
+        assertThat(history).extracting(AuditRecord::action).containsExactly(SpaceAuditAction.SPACE_PUT.getCode());
         AuditRecord event = history.getFirst();
         var actor = event.actor();
         assertThat(actor.subject()).isEqualTo(ADMIN.subject());
@@ -117,7 +117,7 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
                 bean(AuditLog.class).history(space.id(), "space_member", objectId, new AuditPage(null, 10));
 
         // then
-        assertThat(history).extracting(AuditRecord::action).containsExactly("space_member.add");
+        assertThat(history).extracting(AuditRecord::action).containsExactly(SpaceAuditAction.MEMBER_ADD.getCode());
         AuditRecord event = history.getFirst();
         var actor = event.actor();
         assertThat(actor.subject()).isEqualTo(ADMIN.subject());

@@ -8,8 +8,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import dev.wakey.audit.AuditChange;
 import dev.wakey.audit.AuditLog;
-import dev.wakey.audit.AuditSecurityEvent;
+import dev.wakey.audit.AuditOutcome;
+import dev.wakey.audit.AuditSource;
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
@@ -49,7 +51,7 @@ class FailingAuditWriteIntegrationTest extends SecurityIntegrationTest {
         // given
         doThrow(new DataAccessResourceFailureException("audit is down"))
                 .when(auditLog)
-                .recordSecurityEvent(any(AuditSecurityEvent.class));
+                .recordSecurityEvent(any(AuditChange.class), any(AuditOutcome.class), any(AuditSource.class));
         String subject = "failing-audit-" + UUID.randomUUID();
         String slug = "failing-audit-" + UUID.randomUUID().toString().substring(0, 8);
         SpaceService spaces = bean(SpaceService.class);

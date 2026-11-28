@@ -98,7 +98,7 @@ class ApiTokensIntegrationTest extends PostgresIntegrationTest {
                 bean(AuditLog.class).history(space.id(), "api_token", tokenId.toString(), new AuditPage(null, 10));
 
         // then
-        assertThat(history).extracting(AuditRecord::action).containsExactly("token.create");
+        assertThat(history).extracting(AuditRecord::action).containsExactly(TokenAuditAction.CREATE.getCode());
         AuditRecord event = history.getFirst();
         var actor = event.actor();
         assertThat(actor.subject()).isEqualTo(EDITOR.subject());
@@ -121,7 +121,9 @@ class ApiTokensIntegrationTest extends PostgresIntegrationTest {
                 bean(AuditLog.class).history(space.id(), "api_token", tokenId.toString(), new AuditPage(null, 10));
 
         // then
-        assertThat(history).extracting(AuditRecord::action).containsExactly("token.revoke", "token.create");
+        assertThat(history)
+                .extracting(AuditRecord::action)
+                .containsExactly(TokenAuditAction.REVOKE.getCode(), TokenAuditAction.CREATE.getCode());
         AuditRecord revoked = history.getFirst();
         assertThat(revoked.details()).isEqualTo("{}");
     }
@@ -146,7 +148,7 @@ class ApiTokensIntegrationTest extends PostgresIntegrationTest {
         AuditRecord createEvent = createdHistory.getFirst();
         assertThat(createEvent.details()).isEqualTo("{\"name\":\"ordered\",\"scope\":\"READ\"}");
         AuditRecord revokeAll = removed.stream()
-                .filter(record -> record.action().equals("token.revoke_all"))
+                .filter(record -> record.action().equals(TokenAuditAction.REVOKE_ALL.getCode()))
                 .findFirst()
                 .orElseThrow();
         assertThat(revokeAll.details())

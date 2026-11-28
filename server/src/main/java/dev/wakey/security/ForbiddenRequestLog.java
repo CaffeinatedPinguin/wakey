@@ -1,5 +1,6 @@
 package dev.wakey.security;
 
+import dev.wakey.tokens.TokenScope;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.ApiRequestDenied;
 import dev.wakey.web.CommonError;
@@ -11,6 +12,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.csrf.InvalidCsrfTokenException;
@@ -28,6 +30,8 @@ final class ForbiddenRequestLog implements AccessDeniedHandler {
 
     private static final String INSUFFICIENT_SCOPE_CHALLENGE = "Bearer error=\"insufficient_scope\"";
 
+    private static final String SCOPE_READ = ApiTokenAuthentication.scopeAuthority(TokenScope.READ);
+
     private final HandlerExceptionResolver resolver;
 
     private final RequestAudit requestAudit;
@@ -40,7 +44,7 @@ final class ForbiddenRequestLog implements AccessDeniedHandler {
 
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException exception) {
-        if (isInsufficientScope(request)) {
+        if (isInsufficientScope()) {
             rejectInsufficientScope(request, response);
         } else {
             String reason = reasonFor(exception).getWireName();
@@ -75,9 +79,12 @@ final class ForbiddenRequestLog implements AccessDeniedHandler {
         }
     }
 
-    private static boolean isInsufficientScope(HttpServletRequest request) {
+    private static boolean isInsufficientScope() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication instanceof ApiTokenAuthentication token && token.deniesWrite(request.getMethod());
+        return authentication != null
+                && authentication.getAuthorities().stream()
+                        .map(GrantedAuthority::getAuthority)
+                        .anyMatch(SCOPE_READ::equals);
     }
 
     private void logRejected(String reason, HttpServletRequest request) {

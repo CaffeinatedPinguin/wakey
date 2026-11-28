@@ -1,11 +1,11 @@
 package dev.wakey.security;
 
-import dev.wakey.audit.ActorKind;
 import dev.wakey.audit.AuditActor;
+import dev.wakey.audit.AuditChange;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditOutcome;
-import dev.wakey.audit.AuditSecurityEvent;
 import dev.wakey.audit.AuditSource;
+import dev.wakey.web.CurrentUser;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +17,7 @@ import org.springframework.security.authentication.event.AuthenticationSuccessEv
 import org.springframework.security.authentication.event.LogoutSuccessEvent;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.stereotype.Component;
@@ -31,19 +32,19 @@ final class AuthenticationLog {
 
     private static final String ANONYMOUS_OBJECT_ID = "anonymous";
 
-    private static final String[] USER_NAME_CLAIMS = {"preferred_username", "email", "name"};
+    private static final String[] USER_NAME_CLAIMS = {
+        StandardClaimNames.PREFERRED_USERNAME, StandardClaimNames.EMAIL, StandardClaimNames.NAME
+    };
 
     private final AuditLog auditLog;
 
     @EventListener
     void onAuthenticationSuccess(AuthenticationSuccessEvent event) {
         Authentication authentication = event.getAuthentication();
-        String subject = authentication.getName();
+        CurrentUser user = CurrentUser.from(authentication);
         String username = userName(authentication);
-        boolean admin = AdminAuthoritiesMapper.isAdmin(authentication);
-        log.info("login succeeded for subject {} (username: {}, admin: {})", subject, username, admin);
-        String issuer = issuer(authentication);
-        recordSession("login", subject, AuditActor.of(subject, false), loginDetails(username, issuer));
+        log.info("login succeeded for subject {} (username: {}, admin: {})", user.subject(), username, user.admin());
+        recordSession(SecurityAuditAction.LOGIN, user, username);
     }
 
     @EventListener
@@ -59,33 +60,32 @@ final class AuthenticationLog {
     @EventListener
     void onLogoutSuccess(LogoutSuccessEvent event) {
         Authentication authentication = event.getAuthentication();
-        String subject = authentication.getName();
+        CurrentUser user = CurrentUser.from(authentication);
         String username = userName(authentication);
-        log.info("logout succeeded for subject {} (username: {})", subject, username);
-        String issuer = issuer(authentication);
-        recordSession("logout", subject, AuditActor.of(subject, false), loginDetails(username, issuer));
+        log.info("logout succeeded for subject {} (username: {})", user.subject(), username);
+        recordSession(SecurityAuditAction.LOGOUT, user, username);
     }
 
-    private void recordSession(String action, String subject, AuditActor actor, Map<String, ?> details) {
-        AuditSecurityEvent event = new AuditSecurityEvent(
-                action, SESSION_OBJECT_TYPE, subject, AuditOutcome.SUCCESS, AuditSource.UI, actor, null, details);
-        auditLog.recordSecurityEvent(event);
+    private void recordSession(SecurityAuditAction action, CurrentUser user, @Nullable String username) {
+        Map<String, Object> details = loginDetails(username, user.issuer());
+        AuditActor actor = AuditActor.of(user.subject(), false);
+        String objectId = user.subject();
+        AuditChange change = new AuditChange(action.getCode(), SESSION_OBJECT_TYPE, objectId, null, actor, details);
+        auditLog.recordSecurityEvent(change, AuditOutcome.SUCCESS, AuditSource.UI);
     }
 
-    private void recordFailure(Map<String, ?> details) {
-        AuditSecurityEvent event = new AuditSecurityEvent(
-                "login",
+    private void recordFailure(Map<String, Object> details) {
+        AuditChange change = new AuditChange(
+                SecurityAuditAction.LOGIN.getCode(),
                 SESSION_OBJECT_TYPE,
                 ANONYMOUS_OBJECT_ID,
-                AuditOutcome.DENIED,
-                AuditSource.UI,
-                new AuditActor(null, ActorKind.SYSTEM),
                 null,
+                AuditActor.SYSTEM,
                 details);
-        auditLog.recordSecurityEvent(event);
+        auditLog.recordSecurityEvent(change, AuditOutcome.DENIED, AuditSource.UI);
     }
 
-    private static Map<String, Object> loginDetails(@Nullable String username, @Nullable String issuer) {
+    private static Map<String, Object> loginDetails(@Nullable String username, String issuer) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("username", username);
         details.put("issuer", issuer);
@@ -127,16 +127,6 @@ final class AuthenticationLog {
             Object value = oidcUser.getClaim(claim);
             if (value instanceof String name && !name.isBlank()) {
                 return name;
-            }
-        }
-        return null;
-    }
-
-    private static @Nullable String issuer(Authentication authentication) {
-        if (authentication.getPrincipal() instanceof OidcUser oidcUser) {
-            Object issuer = oidcUser.getClaim("iss");
-            if (issuer instanceof String text) {
-                return text;
             }
         }
         return null;

@@ -5,7 +5,6 @@ import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.authority.mapping.GrantedAuthoritiesMapper;
@@ -28,12 +27,6 @@ final class AdminAuthoritiesMapper implements GrantedAuthoritiesMapper {
             mapped.add(ADMIN_AUTHORITY);
         }
         return mapped;
-    }
-
-    static boolean isAdmin(Authentication authentication) {
-        return authentication.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .anyMatch(CurrentUser.ADMIN_ROLE::equals);
     }
 
     private boolean hasAdminGroup(Collection<? extends GrantedAuthority> authorities) {

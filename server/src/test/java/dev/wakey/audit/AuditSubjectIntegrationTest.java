@@ -5,6 +5,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
+import dev.wakey.security.SecurityAuditAction;
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
@@ -53,7 +54,9 @@ class AuditSubjectIntegrationTest extends SecurityIntegrationTest {
 
         // then
         assertThat(history).hasSize(2);
-        assertThat(history).extracting(AuditRecord::action).containsExactlyInAnyOrder("login", "logout");
+        assertThat(history)
+                .extracting(AuditRecord::action)
+                .containsExactlyInAnyOrder(SecurityAuditAction.LOGIN.getCode(), SecurityAuditAction.LOGOUT.getCode());
     }
 
     @Test

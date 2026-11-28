@@ -3,6 +3,8 @@ package dev.wakey.audit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import dev.wakey.security.SecurityAuditAction;
+import dev.wakey.spaces.SpaceAuditAction;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -156,17 +158,17 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
     void deniedOutcomeIsStored() {
         // given
         String objectId = uniqueObjectId();
-        AuditSecurityEvent event = securityEvent(objectId, Map.of("reason", "missing role"));
+        AuditChange event = securityEvent(objectId, Map.of("reason", "missing role"));
 
         // when
-        auditLog().recordSecurityEvent(event);
+        auditLog().recordSecurityEvent(event, AuditOutcome.DENIED, AuditSource.API);
         List<AuditRecord> history = auditLog().history(SPACE_ID, OBJECT_TYPE, objectId, page(null, 10));
 
         // then
         assertThat(history).hasSize(1);
         AuditRecord stored = history.get(0);
         assertThat(stored.outcome()).isEqualTo(AuditOutcome.DENIED);
-        assertThat(stored.action()).isEqualTo("access.denied");
+        assertThat(stored.action()).isEqualTo(SecurityAuditAction.ACCESS_DENIED.getCode());
     }
 
     @Test
@@ -209,11 +211,12 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
     @Test
     void detailsLongerThanTheLimitAreRejected() {
         // given
-        String details = "x".repeat(AuditEntry.MAX_DETAILS_LENGTH + 1);
-        AuditSecurityEvent event = securityEvent(uniqueObjectId(), Map.of("text", details));
+        String details = "x".repeat(AuditLog.MAX_DETAILS_LENGTH + 1);
+        AuditChange event = securityEvent(uniqueObjectId(), Map.of("text", details));
 
         // when
-        Throwable rejection = catchThrowable(() -> auditLog().recordSecurityEvent(event));
+        Throwable rejection =
+                catchThrowable(() -> auditLog().recordSecurityEvent(event, AuditOutcome.DENIED, AuditSource.API));
 
         // then
         assertThat(rejection).isInstanceOf(IllegalArgumentException.class);
@@ -273,19 +276,17 @@ class AuditLogIntegrationTest extends PostgresIntegrationTest {
     }
 
     private static AuditChange changeFor(@Nullable UUID spaceId, String objectId, Map<String, ?> details) {
-        return new AuditChange(
-                "space.put", OBJECT_TYPE, objectId, spaceId, new AuditActor(USER_SUBJECT, ActorKind.USER), details);
+        AuditTarget target = new AuditTarget(SpaceAuditAction.SPACE_PUT.getCode(), OBJECT_TYPE, objectId, spaceId);
+        return AuditChange.success(target, new AuditActor(USER_SUBJECT, ActorKind.USER), details);
     }
 
-    private static AuditSecurityEvent securityEvent(String objectId, Map<String, ?> details) {
-        return new AuditSecurityEvent(
-                "access.denied",
+    private static AuditChange securityEvent(String objectId, Map<String, ?> details) {
+        return new AuditChange(
+                SecurityAuditAction.ACCESS_DENIED.getCode(),
                 OBJECT_TYPE,
                 objectId,
-                AuditOutcome.DENIED,
-                AuditSource.API,
-                new AuditActor(USER_SUBJECT, ActorKind.TOKEN),
                 SPACE_ID,
+                new AuditActor(USER_SUBJECT, ActorKind.TOKEN),
                 details);
     }
 

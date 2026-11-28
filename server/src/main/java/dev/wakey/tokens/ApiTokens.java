@@ -7,12 +7,11 @@ import dev.wakey.tokens.internal.TokenEntity;
 import dev.wakey.tokens.internal.TokenProperties;
 import dev.wakey.tokens.internal.TokenSecrets;
 import dev.wakey.tokens.internal.TokenStore;
-import dev.wakey.tokens.internal.TokenValidation;
 import dev.wakey.web.ApiException;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -29,8 +28,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ApiTokens {
-
-    private static final int LAST_USED_REFRESH_SECONDS = 60;
 
     private final TokenStore store;
 
@@ -52,7 +49,7 @@ public class ApiTokens {
     public CreatedToken create(TokenOwner owner, String spaceSlug, String name, TokenOptions options) {
         String checkedName = spaceService.normalizeName(name);
         Instant now = Instant.now(clock);
-        TokenValidation.requireFutureExpiry(options.expiresAt(), now);
+        requireFutureExpiry(options, now);
         var space = spaces.requireMember(spaceSlug, owner.issuer(), owner.subject());
         var scope = options.scope();
         SpaceAccess.requireWriteTokenAllowed(space, scope);
@@ -185,9 +182,15 @@ public class ApiTokens {
                     maxPerOwner,
                     owner.subject(),
                     active);
-            var params = new LinkedHashMap<String, Object>();
-            params.put("bound", maxPerOwner);
+            var params = Map.<String, Object>of("bound", maxPerOwner);
             throw new ApiException(TokenError.TOKEN_LIMIT, params);
+        }
+    }
+
+    private static void requireFutureExpiry(TokenOptions options, Instant now) {
+        var expiresAt = options.expiresAt();
+        if (expiresAt != null && !expiresAt.isAfter(now)) {
+            throw ApiException.invalidField(TokenError.INVALID_EXPIRY, "/expiresAt");
         }
     }
 
@@ -198,7 +201,7 @@ public class ApiTokens {
 
     private TokenIdentity useToken(TokenEntity token, SpaceAccess.Membership membership, Instant now) {
         var lastUsedAt = token.lastUsedAt();
-        boolean refresh = lastUsedAt == null || lastUsedAt.isBefore(now.minusSeconds(LAST_USED_REFRESH_SECONDS));
+        boolean refresh = lastUsedAt == null || lastUsedAt.isBefore(now.minus(TokenStore.LAST_USED_REFRESH));
         if (refresh) {
             store.markUsed(token.id(), now);
         } else {
