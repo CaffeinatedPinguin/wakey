@@ -1,14 +1,17 @@
 package dev.wakey.testsupport;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
-import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaModifier;
-import com.tngtech.archunit.core.importer.ClassFileImporter;
-import java.util.List;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.Set;
-import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertySource;
@@ -19,10 +22,12 @@ import org.springframework.test.context.TestPropertySource;
  * the context, because they need a value or a bean that the whole run cannot share; any other test
  * with its own property source, import or dynamic property source must move its data to the shared
  * test profile.
+ *
+ * <p>This guard deliberately imports the test classes (no {@code DoNotIncludeTests}), because it
+ * inspects the integration tests themselves.
  */
+@AnalyzeClasses(packages = "dev.wakey")
 class IntegrationContextGuardTest {
-
-    private static final String ROOT_PACKAGE = "dev.wakey";
 
     private static final Set<String> ALLOWED_CONTEXT_CLASSES = Set.of(
             "dev.wakey.checks.internal.CheckQueryCountTest",
@@ -35,20 +40,41 @@ class IntegrationContextGuardTest {
             "dev.wakey.spaces.web.DefaultPageSizeIntegrationTest",
             "dev.wakey.web.OpenApiDisabledTest");
 
-    @Test
-    void integrationTestsShareOneSpringContextExceptForTheGlobalOnes() {
-        // when
-        JavaClasses classes = new ClassFileImporter().importPackages(ROOT_PACKAGE);
-        List<String> ownContexts = classes.stream()
-                .filter(javaClass -> javaClass.isAssignableTo(PostgresIntegrationTest.class.getName()))
-                .filter(javaClass -> !javaClass.getModifiers().contains(JavaModifier.ABSTRACT))
-                .filter(IntegrationContextGuardTest::hasOwnContext)
-                .map(JavaClass::getName)
-                .sorted()
-                .toList();
+    private static final DescribedPredicate<JavaClass> GUARDED_CLASS = DescribedPredicate.describe(
+            "is a concrete integration test or a class allowed to customise the context",
+            IntegrationContextGuardTest::isGuarded);
 
-        // then
-        assertThat(ownContexts).containsExactlyInAnyOrderElementsOf(ALLOWED_CONTEXT_CLASSES);
+    @ArchTest
+    static final ArchRule integrationTestsShareOneSpringContextExceptForTheGlobalOnes =
+            classes().that(GUARDED_CLASS).should(customiseTheContextOnlyWhenAllowed());
+
+    private static ArchCondition<JavaClass> customiseTheContextOnlyWhenAllowed() {
+        return new ArchCondition<>("customise the Spring context only when allowed") {
+            @Override
+            public void check(JavaClass javaClass, ConditionEvents events) {
+                boolean allowed = ALLOWED_CONTEXT_CLASSES.contains(javaClass.getName());
+                boolean integrationTest = isIntegrationTest(javaClass);
+                boolean ownContext = hasOwnContext(javaClass);
+                if (allowed && (!integrationTest || !ownContext)) {
+                    String message = javaClass.getName() + " is allowed to customise the context but is not a concrete"
+                            + " integration test with its own context; update ALLOWED_CONTEXT_CLASSES.";
+                    events.add(SimpleConditionEvent.violated(javaClass, message));
+                } else if (integrationTest && ownContext && !allowed) {
+                    String message = javaClass.getName() + " customises the Spring context; move its data to the shared"
+                            + " test profile or add it to ALLOWED_CONTEXT_CLASSES.";
+                    events.add(SimpleConditionEvent.violated(javaClass, message));
+                }
+            }
+        };
+    }
+
+    private static boolean isGuarded(JavaClass javaClass) {
+        return isIntegrationTest(javaClass) || ALLOWED_CONTEXT_CLASSES.contains(javaClass.getName());
+    }
+
+    private static boolean isIntegrationTest(JavaClass javaClass) {
+        return javaClass.isAssignableTo(PostgresIntegrationTest.class)
+                && !javaClass.getModifiers().contains(JavaModifier.ABSTRACT);
     }
 
     private static boolean hasOwnContext(JavaClass javaClass) {
