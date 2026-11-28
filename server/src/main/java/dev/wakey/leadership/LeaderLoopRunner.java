@@ -89,14 +89,12 @@ public final class LeaderLoopRunner implements SmartLifecycle {
         String name = loop.leaseName();
         LoopLeadership state = leadership.computeIfAbsent(name, _ -> new LoopLeadership());
         Instant now = clock.instant();
-        if (state.isRenewalDue(now, renewInterval())) {
-            renew(name, state, now);
-        }
-        if (!state.leader) {
+        @Nullable LeaseGrant grant = state.isRenewalDue(now, renewInterval()) ? renew(name, state, now) : state.grant;
+        if (grant == null) {
             return false;
         }
         try {
-            loop.runOnce();
+            loop.runOnce(grant);
         } catch (NestedRuntimeException
                 | IllegalStateException
                 | IllegalArgumentException
@@ -171,21 +169,24 @@ public final class LeaderLoopRunner implements SmartLifecycle {
         }
     }
 
-    private void renew(String name, LoopLeadership state, Instant now) {
-        boolean wasLeader = state.leader;
+    private @Nullable LeaseGrant renew(String name, LoopLeadership state, Instant now) {
+        boolean wasLeader = state.grant != null;
         state.lastRenewal = now;
         try {
-            state.leader = lease.acquireOrRenew(name).isPresent();
-            logRoleChange(name, wasLeader, state.leader);
+            @Nullable LeaseGrant acquired = lease.acquireOrRenew(name).orElse(null);
+            state.grant = acquired;
+            logRoleChange(name, wasLeader, acquired != null);
+            return acquired;
         } catch (NestedRuntimeException
                 | IllegalStateException
                 | IllegalArgumentException
                 | NoSuchElementException exception) {
-            state.leader = false;
+            state.grant = null;
             if (wasLeader) {
                 log.info("Lost leader lease {}", name);
             }
             handleFailure(name, state, exception);
+            return null;
         }
     }
 
@@ -213,7 +214,7 @@ public final class LeaderLoopRunner implements SmartLifecycle {
 
     private static final class LoopLeadership {
 
-        private boolean leader;
+        private @Nullable LeaseGrant grant;
 
         private @Nullable Instant lastRenewal;
 

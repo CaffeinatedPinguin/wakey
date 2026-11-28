@@ -5,6 +5,7 @@ import dev.wakey.checks.CheckDraft;
 import dev.wakey.checks.CheckFilter;
 import dev.wakey.checks.CheckPosition;
 import dev.wakey.checks.CheckResult;
+import dev.wakey.checks.CheckType;
 import dev.wakey.checks.PausedReason;
 import dev.wakey.checks.StateCounts;
 import dev.wakey.web.ApiException;
@@ -14,6 +15,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,9 +29,13 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class CheckStore {
 
+    private static final int DUE_LIMIT = 500;
+
     private final CheckRepository checks;
 
     private final CheckQueries queries;
+
+    private final CheckDueQueries dueQueries;
 
     private final CheckResultStore results;
 
@@ -55,27 +61,17 @@ public class CheckStore {
     }
 
     /**
-     * The active checks whose interval has elapsed since their newest result, or since their
-     * creation when they have no result yet. The due moment comes from the stored time, so a late
-     * cycle never shifts later intervals.
+     * The active checks of the supported types whose due moment passed. Selecting them in the
+     * queries adapter moves the next due moment in the same transaction, so the next cycle cannot
+     * select a check whose result is still on its way.
      */
-    public List<CheckEntity> due(Instant now) {
-        List<CheckEntity> active = queries.active();
-        List<CheckEntity> due = new ArrayList<>(active.size());
-        for (CheckEntity check : active) {
-            Optional<CheckResult> latest = results.latest(check.id());
-            Instant base = latest.map(CheckResult::checkedAt).orElse(check.createdAt());
-            Instant dueAt = base.plusSeconds(check.intervalSeconds());
-            if (!dueAt.isAfter(now)) {
-                due.add(check);
-            }
-        }
-        return due;
+    public List<CheckEntity> due(Instant now, Set<CheckType> types) {
+        return dueQueries.due(now, types, DUE_LIMIT);
     }
 
     /** The due checks as public snapshots, so the executor role sees only the module's main package. */
-    public List<Check> dueChecks(Instant now) {
-        List<CheckEntity> entities = due(now);
+    public List<Check> dueChecks(Instant now, Set<CheckType> types) {
+        List<CheckEntity> entities = due(now, types);
         List<Check> checks = new ArrayList<>(entities.size());
         for (CheckEntity entity : entities) {
             checks.add(CheckMapper.toCheck(entity));
@@ -109,14 +105,18 @@ public class CheckStore {
         UUID id = UUID.randomUUID();
         var now = clock.instant();
         checks.save(CheckEntity.created(id, spaceId, draft, now));
+        Instant nextDueAt = now.plusSeconds(draft.intervalSeconds());
+        dueQueries.nextDue(id, nextDueAt);
         return get(spaceId, id);
     }
 
     public Check update(Check existing, CheckDraft changes, long expectedVersion) {
         var now = clock.instant();
         CheckEntity updated = CheckEntity.updated(existing, changes, expectedVersion, now);
+        Instant nextDueAt = now.plusSeconds(changes.intervalSeconds());
         try {
             checks.save(updated);
+            dueQueries.nextDue(existing.id(), nextDueAt);
         } catch (OptimisticLockingFailureException exception) {
             log.debug(
                     "Version conflict updating check {} in space {} with expected version {}",

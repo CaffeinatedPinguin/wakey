@@ -5,10 +5,13 @@ import dev.wakey.checks.CheckExecutors;
 import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckResults;
 import dev.wakey.checks.CheckSchedule;
+import dev.wakey.leadership.LeaderLease;
+import dev.wakey.leadership.LeaseGrant;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -17,8 +20,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Runs the checks that are due at the cycle moment through the executor of their type on bounded
- * virtual threads and publishes every produced result in its own short transaction. Results of
- * checks deleted or paused after selection are dropped instead of published.
+ * virtual threads and publishes every produced result in its own short transaction. The cycle does
+ * not wait for the measurements; the next due moment of a selected check stops the next cycle from
+ * selecting it again. A result is published only while the granting leader still holds its lease.
  */
 @Slf4j
 @Component
@@ -37,33 +41,41 @@ class CheckScheduler {
 
     private final Clock clock;
 
-    void runCycle() {
+    private final LeaderLease lease;
+
+    CompletableFuture<Void> runCycle(LeaseGrant grant) {
         Instant now = clock.instant();
         List<Check> due = schedule.due(now);
-        log.debug("Scheduler cycle selected {} due checks", due.size());
+        if (!due.isEmpty()) {
+            log.debug("Scheduler cycle selected {} due checks", due.size());
+        }
         List<Runnable> work = new ArrayList<>(due.size());
         for (Check check : due) {
-            work.add(() -> execute(check));
+            work.add(() -> execute(check, grant));
         }
-        tasks.runAll(work);
+        return tasks.runAll(work);
     }
 
-    private void execute(Check check) {
+    private void execute(Check check, LeaseGrant grant) {
         log.debug("Starting check {}", check.id());
         long startedNanos = System.nanoTime();
         try {
             CheckResult result = executors.executorFor(check.type()).execute(check);
             long durationMillis = (System.nanoTime() - startedNanos) / 1_000_000L;
             log.debug("Finished check {} with state {} in {} ms", check.id(), result.state(), durationMillis);
-            publish(check, result);
+            publish(check, result, grant);
         } catch (IllegalArgumentException | IllegalStateException exception) {
             log.warn("Check {} failed before it produced a result", check.id(), exception);
         }
     }
 
-    private void publish(Check check, CheckResult result) {
+    private void publish(Check check, CheckResult result, LeaseGrant grant) {
         TransactionTemplate template = new TransactionTemplate(transactions);
         template.executeWithoutResult(status -> {
+            if (!lease.holds(grant.name(), grant.fencingToken())) {
+                log.info("Dropping the result of check {}: lease {} was lost", check.id(), grant.name());
+                return;
+            }
             boolean active = schedule.active(check.id());
             if (active) {
                 results.publish(check.id(), check.spaceId(), result);

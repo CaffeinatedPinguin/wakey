@@ -84,7 +84,7 @@ class LeaderLoopRunnerTest {
             }
 
             @Override
-            public void runOnce() {
+            public void runOnce(LeaseGrant grant) {
                 if (runs.incrementAndGet() == 1) {
                     throw new CannotCreateTransactionException("database is down");
                 }
@@ -115,7 +115,7 @@ class LeaderLoopRunnerTest {
             }
 
             @Override
-            public void runOnce() {
+            public void runOnce(LeaseGrant grant) {
                 if (runs.incrementAndGet() == 1) {
                     throw new NullPointerException("unexpected");
                 }
@@ -154,7 +154,7 @@ class LeaderLoopRunnerTest {
             }
 
             @Override
-            public void runOnce() {
+            public void runOnce(LeaseGrant grant) {
                 stepStarted.countDown();
                 while (finishStep.getCount() > 0) {
                     try {
@@ -276,7 +276,7 @@ class LeaderLoopRunnerTest {
         }
 
         @Override
-        public void runOnce() {
+        public void runOnce(LeaseGrant grant) {
             runs.incrementAndGet();
         }
 

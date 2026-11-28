@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The scheduling view of checks for the executor role: the checks that are due now and whether a
@@ -18,9 +19,16 @@ public class CheckSchedule {
 
     private final CheckStore store;
 
-    /** The active checks whose interval has elapsed, as snapshots of the module's main package. */
+    private final CheckExecutors executors;
+
+    /**
+     * The active checks of a type with an executor whose due moment passed, as snapshots of the
+     * module's main package. Selecting a check moves its next due moment in the same transaction, so
+     * a check is never selected twice before its interval elapses again.
+     */
+    @Transactional
     public List<Check> due(Instant now) {
-        return store.dueChecks(now);
+        return store.dueChecks(now, executors.supportedTypes());
     }
 
     /** Tells whether the check still exists and is not paused. */

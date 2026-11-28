@@ -1,6 +1,7 @@
 package dev.wakey.executor.internal;
 
 import dev.wakey.leadership.LeaderLoop;
+import dev.wakey.leadership.LeaseGrant;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -21,7 +22,7 @@ class CheckSchedulerLoop implements LeaderLoop {
     }
 
     @Override
-    public void runOnce() {
-        scheduler.runCycle();
+    public void runOnce(LeaseGrant grant) {
+        scheduler.runCycle(grant);
     }
 }

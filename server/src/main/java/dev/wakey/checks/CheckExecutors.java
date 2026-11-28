@@ -3,6 +3,7 @@ package dev.wakey.checks;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -23,6 +24,11 @@ public final class CheckExecutors {
             }
         }
         this.executors = Map.copyOf(byType);
+    }
+
+    /** The types that have an executor; a check of another type is never selected. */
+    public Set<CheckType> supportedTypes() {
+        return executors.keySet();
     }
 
     /** Returns the executor of the type or fails loudly when no bean handles it. */

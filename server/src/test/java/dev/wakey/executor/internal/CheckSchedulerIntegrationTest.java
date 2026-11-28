@@ -10,6 +10,7 @@ import dev.wakey.checks.Check;
 import dev.wakey.checks.CheckActor;
 import dev.wakey.checks.CheckDraft;
 import dev.wakey.checks.CheckExecutor;
+import dev.wakey.checks.CheckExecutors;
 import dev.wakey.checks.CheckExecutorsFixture;
 import dev.wakey.checks.CheckFormDescriptor;
 import dev.wakey.checks.CheckResult;
@@ -19,12 +20,9 @@ import dev.wakey.checks.CheckService;
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.PausedReason;
-import dev.wakey.checks.internal.CheckEntity;
-import dev.wakey.checks.internal.CheckQueries;
-import dev.wakey.checks.internal.CheckRepository;
 import dev.wakey.checks.internal.CheckResultConsumerFixture;
-import dev.wakey.checks.internal.CheckResultStore;
 import dev.wakey.checks.internal.CheckStore;
+import dev.wakey.checks.internal.CheckStoreFixture;
 import dev.wakey.leadership.LeaderLease;
 import dev.wakey.leadership.LeaderLoopRunner;
 import dev.wakey.leadership.LeadershipProperties;
@@ -44,8 +42,11 @@ import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterEach;
@@ -111,7 +112,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         slug = uniqueSlug("scheduler");
         space = spaces.put(FIXTURE_ADMIN, slug, "Scheduler", null).space();
         bean(SpaceMembers.class).addMember(FIXTURE_ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR));
-        store = scopedStore(space.id());
+        store = CheckStoreFixture.scopedTo(applicationContext(), space.id());
     }
 
     @AfterEach
@@ -129,7 +130,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         clock.pinAt(dueAt(check));
 
         // when
-        scheduler.runCycle();
+        scheduler.runCycle(schedulerGrant()).join();
         consumer.consumeBatch();
 
         // then
@@ -152,7 +153,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         clock.pinAt(dueAt(check));
 
         // when
-        scheduler.runCycle();
+        scheduler.runCycle(schedulerGrant()).join();
         consumer.consumeBatch();
 
         // then
@@ -173,10 +174,10 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         clock.pinAt(tooEarly);
 
         // when
-        scheduler.runCycle();
+        scheduler.runCycle(schedulerGrant()).join();
         int callsBeforeDue = executor.calls();
         clock.pinAt(dueAt(check));
-        scheduler.runCycle();
+        scheduler.runCycle(schedulerGrant()).join();
         consumer.consumeBatch();
 
         // then
@@ -205,12 +206,14 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         boolean followerScheduled = follower.runOnce(loop);
         int callsAfterFollower = executor.calls();
         boolean leaderScheduled = leader.runOnce(loop);
+        boolean leaderExecuted = executor.awaitFirstCall();
         int callsAfterLeader = executor.calls();
 
         // then
         assertThat(followerScheduled).isFalse();
         assertThat(callsAfterFollower).isZero();
         assertThat(leaderScheduled).isTrue();
+        assertThat(leaderExecuted).isTrue();
         assertThat(callsAfterLeader).isEqualTo(1);
     }
 
@@ -224,7 +227,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         clock.pinAt(dueAt(check));
 
         // when
-        scheduler.runCycle();
+        scheduler.runCycle(schedulerGrant()).join();
         consumer.consumeBatch();
 
         // then
@@ -245,7 +248,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         clock.pinAt(dueAt(check));
 
         // when
-        scheduler.runCycle();
+        scheduler.runCycle(schedulerGrant()).join();
         consumer.consumeBatch();
 
         // then
@@ -267,10 +270,9 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
             Check check = checks.get(space.id(), id);
             clock.pinAt(dueAt(check));
             CheckScheduler scheduler = scheduler(HttpCheckFixture.executor(address -> true));
-            CheckSchedulerLoop loop = new CheckSchedulerLoop(scheduler);
 
             // when
-            loop.runOnce();
+            scheduler.runCycle(schedulerGrant()).join();
             consumer.consumeBatch();
             MvcResult listed = mockMvc().perform(listRequest()).andReturn();
             JsonNode page = jsonOf(listed);
@@ -284,24 +286,87 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         }
     }
 
-    /**
-     * The shared database holds checks of the other tests, so the scheduler of this test sees only
-     * the checks of its own space. The production scheduler has no space scope; this one exists
-     * only to keep the test isolated.
-     */
-    private CheckStore scopedStore(UUID spaceId) {
-        CheckRepository repository = bean(CheckRepository.class);
-        CheckQueries queries = bean(CheckQueries.class);
-        CheckResultStore resultStore = bean(CheckResultStore.class);
-        Clock clockBean = bean(Clock.class);
-        return new CheckStore(repository, queries, resultStore, clockBean) {
-            @Override
-            public List<CheckEntity> due(Instant now) {
-                return super.due(now).stream()
-                        .filter(entity -> entity.spaceId().equals(spaceId))
-                        .toList();
-            }
-        };
+    @Test
+    void aCheckRunsOnceEvenWhenTheConsumerIsStopped() {
+        // given
+        Check check = createCheck("once", 60);
+        RecordingExecutor executor = new RecordingExecutor(clock);
+        CheckScheduler scheduler = scheduler(executor);
+        Instant firstDue = dueAt(check);
+        clock.pinAt(firstDue);
+
+        // when
+        scheduler.runCycle(schedulerGrant()).join();
+        clock.pinAt(firstDue.plusSeconds(10));
+        scheduler.runCycle(schedulerGrant()).join();
+
+        // then
+        long storedResults = resultCount(check.id());
+        assertThat(executor.calls()).isEqualTo(1);
+        assertThat(storedResults).isZero();
+    }
+
+    @Test
+    void aCheckWithoutAnExecutorIsNotSelected() {
+        // given
+        CheckDraft draft = new CheckDraft("tcp", CheckType.TCP, "tcp.test:443", 60, 10, 1, null, null, null, List.of());
+        Check check = checks.create(space.id(), draft, ACTOR);
+        RecordingExecutor executor = new RecordingExecutor(clock);
+        CheckScheduler scheduler = scheduler(executor);
+        clock.pinAt(dueAt(check));
+
+        // when
+        scheduler.runCycle(schedulerGrant()).join();
+
+        // then
+        assertThat(executor.calls()).isZero();
+    }
+
+    @Test
+    void aSlowCheckDoesNotDelayTheNextCycle() throws Exception {
+        // given
+        Check check = createCheck("slow", 60);
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        RecordingExecutor executor = new RecordingExecutor(clock, _ -> {
+            started.countDown();
+            await(release);
+        });
+        CheckScheduler scheduler = scheduler(executor);
+        clock.pinAt(dueAt(check));
+
+        // when
+        CompletableFuture<Void> firstCycle = scheduler.runCycle(schedulerGrant());
+        boolean startedInTime = started.await(10, TimeUnit.SECONDS);
+        CompletableFuture<Void> secondCycle = scheduler.runCycle(schedulerGrant());
+        secondCycle.get(10, TimeUnit.SECONDS);
+        int callsAfterSecondCycle = executor.calls();
+
+        // then
+        assertThat(startedInTime).isTrue();
+        assertThat(callsAfterSecondCycle).isEqualTo(1);
+        release.countDown();
+        firstCycle.get(10, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void aResultIsDroppedAfterTheLeaseWasLost() {
+        // given
+        Check check = createCheck("lost-lease", 60);
+        RecordingExecutor executor = new RecordingExecutor(clock);
+        CheckScheduler scheduler = scheduler(lostLease(), executor);
+        clock.pinAt(dueAt(check));
+
+        // when
+        scheduler.runCycle(schedulerGrant()).join();
+        consumer.consumeBatch();
+
+        // then
+        Optional<CheckResult> latest = results.latest(check.id());
+        long storedResults = resultCount(check.id());
+        assertThat(executor.calls()).isEqualTo(1);
+        assertThat(latest).isEmpty();
+        assertThat(storedResults).isZero();
     }
 
     private static Instant dueAt(Check check) {
@@ -309,8 +374,18 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
     }
 
     private CheckScheduler scheduler(CheckExecutor... executors) {
-        var registry = CheckExecutorsFixture.of(List.of(executors));
-        return new CheckScheduler(new CheckSchedule(store), registry, results, transactions, tasks, clock);
+        LeaderLease lease = lease(grant());
+        return scheduler(lease, executors);
+    }
+
+    private CheckScheduler scheduler(LeaderLease leaderLease, CheckExecutor... executors) {
+        CheckExecutors registry = CheckExecutorsFixture.of(List.of(executors));
+        return new CheckScheduler(
+                new CheckSchedule(store, registry), registry, results, transactions, tasks, clock, leaderLease);
+    }
+
+    private static LeaseGrant schedulerGrant() {
+        return grant().orElseThrow();
     }
 
     private Check createCheck(String name, int intervalSeconds) {
@@ -341,7 +416,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
                 .single();
     }
 
-    private Optional<LeaseGrant> grant() {
+    private static Optional<LeaseGrant> grant() {
         return Optional.of(new LeaseGrant(
                 CheckSchedulerLoop.LEASE_NAME, "holder", 1L, OffsetDateTime.parse("2026-01-01T00:00:00Z")));
     }
@@ -361,6 +436,31 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
                 return grant.isPresent();
             }
         };
+    }
+
+    private static LeaderLease lostLease() {
+        return new LeaderLease() {
+            @Override
+            public Optional<LeaseGrant> acquireOrRenew(String name) {
+                return grant();
+            }
+
+            @Override
+            public void release(String name) {}
+
+            @Override
+            public boolean holds(String name, long token) {
+                return false;
+            }
+        };
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     private RequestPostProcessor login() {
@@ -396,6 +496,8 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
 
         private final AtomicInteger calls = new AtomicInteger();
 
+        private final CountDownLatch firstCall = new CountDownLatch(1);
+
         RecordingExecutor(Clock clock) {
             this(clock, check -> {});
         }
@@ -413,6 +515,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         @Override
         public CheckResult execute(Check check) {
             calls.incrementAndGet();
+            firstCall.countDown();
             action.accept(check);
             Instant checkedAt = clock.instant();
             return new CheckResult(null, checkedAt, CheckState.UP, null, 200, 5, "HTTP/2", null);
@@ -425,6 +528,15 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
 
         int calls() {
             return calls.get();
+        }
+
+        boolean awaitFirstCall() {
+            try {
+                return firstCall.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
         }
     }
 }
