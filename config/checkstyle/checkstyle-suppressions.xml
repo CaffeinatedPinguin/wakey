@@ -6,4 +6,7 @@
   <!-- The single checks controller binds one argument type per review rule (filter, path, page
        limit), so its fan-out is above the limit; owner decision of 2026-11-27, this class only. -->
   <suppress checks="ClassFanOutComplexity" files="[\/]checks[\/]web[\/]ChecksController\.java$"/>
+  <!-- The security configuration is the one place that builds the filter chain: logout and its
+       headers plus the login and API token limit filters; owner decision of 2026-11-28, this class only. -->
+  <suppress checks="ClassFanOutComplexity" files="[\/]security[\/]SecurityConfiguration\.java$"/>
 </suppressions>
