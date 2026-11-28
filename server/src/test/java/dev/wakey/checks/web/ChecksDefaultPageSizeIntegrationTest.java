@@ -70,8 +70,7 @@ class ChecksDefaultPageSizeIntegrationTest extends SecurityIntegrationTest {
         PutResult put = spaces.put(FIXTURE_ADMIN, slug, "Checks", null);
         bean(SpaceMembers.class)
                 .addMember(
-                        FIXTURE_ADMIN,
-                        slug,
+                        spaces.viewForWrite(FIXTURE_ADMIN, slug),
                         new SpaceMember(ISSUER, member, SpaceRole.EDITOR),
                         AuditActors.user(FIXTURE_ADMIN));
         return put.space();

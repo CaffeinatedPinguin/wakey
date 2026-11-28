@@ -1,10 +1,15 @@
 package dev.wakey.tokens.web;
 
-import dev.wakey.spaces.web.SessionUser;
-import dev.wakey.spaces.web.SpaceReader;
+import dev.wakey.spaces.SpaceReader;
+import dev.wakey.tokens.ApiTokens;
+import dev.wakey.tokens.CreatedToken;
+import dev.wakey.tokens.TokenOptions;
+import dev.wakey.tokens.TokenOwner;
 import dev.wakey.web.CursorPage;
+import dev.wakey.web.SessionUser;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -22,7 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 final class TokensController {
 
-    private final TokensResources resources;
+    private final ApiTokens tokens;
 
     @CreateTokenOperation
     ResponseEntity<CreateTokenResponse> createToken(
@@ -30,19 +35,28 @@ final class TokensController {
             SpaceReader reader,
             SessionUser session,
             @Valid @RequestBody CreateTokenRequest request) {
-        CreateTokenResponse response = resources.create(session, slug, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        TokenOptions options = new TokenOptions(request.scope(), request.expiresAt());
+        CreatedToken created = tokens.create(owner(session), slug, request.name(), options);
+        return ResponseEntity.status(HttpStatus.CREATED).body(CreateTokenResponse.from(created));
     }
 
     @ListTokensOperation
     CursorPage<TokenSummary> listTokens(@PathVariable String slug, SpaceReader reader, SessionUser session) {
-        return resources.list(session, slug);
+        List<TokenSummary> summaries = tokens.list(owner(session), slug).stream()
+                .map(TokenSummary::from)
+                .toList();
+        return new CursorPage<>(summaries, null);
     }
 
     @RevokeTokenOperation
     ResponseEntity<Void> revokeToken(
             @PathVariable String slug, @PathVariable UUID id, SpaceReader reader, SessionUser session) {
-        resources.revoke(session, slug, id);
+        tokens.revoke(owner(session), slug, id);
         return ResponseEntity.noContent().build();
+    }
+
+    private static TokenOwner owner(SessionUser session) {
+        var user = session.user();
+        return new TokenOwner(user.issuer(), user.subject());
     }
 }

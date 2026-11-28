@@ -1,5 +1,6 @@
 package dev.wakey.settings.web;
 
+import dev.wakey.spaces.AdminOnly;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
+@AdminOnly
 @Operation(operationId = "putSpacePlan", summary = "Assign a plan to a space idempotently")
 @ApiResponses({
     @ApiResponse(responseCode = "204", description = "The plan was assigned."),

@@ -317,7 +317,10 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         SpaceService spaces = bean(SpaceService.class);
         spaces.put(ADMIN, slug, "Insufficient scope", null);
         bean(SpaceMembers.class)
-                .addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
+                .addMember(
+                        spaces.viewForWrite(ADMIN, slug),
+                        new SpaceMember(ISSUER, subject, SpaceRole.EDITOR),
+                        AuditActors.user(ADMIN));
         TokenOwner owner = new TokenOwner(ISSUER, subject);
         TokenOptions options = new TokenOptions(TokenScope.READ, null);
         CreatedToken token = bean(ApiTokens.class).create(owner, slug, "audit", options);
@@ -369,7 +372,10 @@ class SecurityAuditIntegrationTest extends SecurityIntegrationTest {
         SpaceService spaces = bean(SpaceService.class);
         spaces.put(ADMIN, slug, "Domain denial", null);
         bean(SpaceMembers.class)
-                .addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
+                .addMember(
+                        spaces.viewForWrite(ADMIN, slug),
+                        new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
+                        AuditActors.user(ADMIN));
         RequestPostProcessor login =
                 oidcLogin().idToken(token -> token.subject(subject).issuer(ISSUER));
         MockHttpServletRequestBuilder request = delete(SPACES + "/" + slug + "/checks/" + UUID.randomUUID())

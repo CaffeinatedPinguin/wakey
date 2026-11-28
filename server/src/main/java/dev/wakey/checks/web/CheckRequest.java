@@ -6,7 +6,7 @@ import dev.wakey.checks.CheckFieldLimits;
 import dev.wakey.checks.CheckLimits;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.CheckUpdate;
-import dev.wakey.spaces.web.SpaceWriter;
+import dev.wakey.spaces.SpaceWriter;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

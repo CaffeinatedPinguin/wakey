@@ -204,8 +204,10 @@ class SpaceIsolationContractTest extends SecurityIntegrationTest {
     }
 
     private void addMember(String slug, String subject, SpaceRole role) {
+        SpaceService spaces = bean(SpaceService.class);
         SpaceMembers members = bean(SpaceMembers.class);
-        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, role), AuditActors.user(ADMIN));
+        members.addMember(
+                spaces.viewForWrite(ADMIN, slug), new SpaceMember(ISSUER, subject, role), AuditActors.user(ADMIN));
     }
 
     private CreatedToken createToken(String subject, String slug, TokenScope scope) {

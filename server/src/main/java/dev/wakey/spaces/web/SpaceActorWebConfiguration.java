@@ -1,6 +1,8 @@
 package dev.wakey.spaces.web;
 
-import dev.wakey.web.CurrentUser;
+import dev.wakey.spaces.SpaceCaller;
+import dev.wakey.spaces.SpaceReader;
+import dev.wakey.spaces.SpaceWriter;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.utils.SpringDocUtils;
@@ -15,13 +17,7 @@ class SpaceActorWebConfiguration implements WebMvcConfigurer {
 
     static {
         SpringDocUtils.getConfig()
-                .addRequestWrapperToIgnore(
-                        CurrentUser.class,
-                        SpaceReader.class,
-                        SpaceWriter.class,
-                        SpaceUpsert.class,
-                        SessionUser.class,
-                        SpaceCaller.class);
+                .addRequestWrapperToIgnore(SpaceReader.class, SpaceWriter.class, SpaceUpsert.class, SpaceCaller.class);
     }
 
     private final SpaceActors actors;

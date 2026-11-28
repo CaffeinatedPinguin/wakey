@@ -3,7 +3,6 @@ package dev.wakey.settings;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -35,22 +34,22 @@ class PlanAssignmentTest extends PostgresIntegrationTest {
     void assigningAPlanChecksTheAdminRuleOnce() {
         // given a member who is not an application Admin
         SpaceService spaces = bean(SpaceService.class);
-        PlanAssignment assignments = bean(PlanAssignment.class);
         String slug = uniqueSlug("plan-once");
         spaces.put(ADMIN, slug, "Plan once", null);
         bean(SpaceMembers.class)
                 .addMember(
-                        ADMIN, slug, new SpaceMember(ISSUER, "plan-editor", SpaceRole.EDITOR), AuditActors.user(ADMIN));
+                        spaces.viewForWrite(ADMIN, slug),
+                        new SpaceMember(ISSUER, "plan-editor", SpaceRole.EDITOR),
+                        AuditActors.user(ADMIN));
         CurrentUser editor = new CurrentUser(ISSUER, "plan-editor", false);
 
-        // when
-        Throwable rejected =
-                catchThrowable(() -> assignments.assign(editor, slug, "default", AuditActors.user(editor)));
+        // when the resolver reads the space for the Admin-only write
+        Throwable rejected = catchThrowable(() -> spaces.viewForAdmin(editor, slug));
 
-        // then a non-admin is rejected by the writer, and the settings use case only delegates to it
+        // then a non-admin is rejected before the use case resolves the plan name
         assertThat(rejected).isInstanceOf(ApiException.class);
         assertThat(((ApiException) rejected).getErrorCode()).isEqualTo(CommonError.FORBIDDEN);
-        assertDelegatesTheAdminRuleToTheWriter();
+        assertDelegatesTheAssignmentToTheSpaceWriter();
     }
 
     @Test
@@ -60,10 +59,10 @@ class PlanAssignmentTest extends PostgresIntegrationTest {
         PlanAssignment assignments = bean(PlanAssignment.class);
         String slug = uniqueSlug("unknown-plan");
         spaces.put(ADMIN, slug, "Unknown plan", null);
+        SpaceView view = spaces.viewForAdmin(ADMIN, slug);
 
         // when
-        Throwable rejected =
-                catchThrowable(() -> assignments.assign(ADMIN, slug, "missing-plan", AuditActors.user(ADMIN)));
+        Throwable rejected = catchThrowable(() -> assignments.assign(view, "missing-plan", AuditActors.user(ADMIN)));
 
         // then an unknown plan is a domain error and nothing was assigned or logged
         assertThat(rejected).isInstanceOf(ApiException.class);
@@ -71,19 +70,18 @@ class PlanAssignmentTest extends PostgresIntegrationTest {
         assertThat(output.getAll()).doesNotContain("Assigned plan");
     }
 
-    private static void assertDelegatesTheAdminRuleToTheWriter() {
+    private static void assertDelegatesTheAssignmentToTheSpaceWriter() {
         SpaceService writer = mock(SpaceService.class);
         PlanCatalog plans = mock(PlanCatalog.class);
         PlanAssignment assignments = new PlanAssignment(writer, plans, mock(SettingAudit.class));
-        CurrentUser editor = mock(CurrentUser.class);
+        CurrentUser editor = new CurrentUser(ISSUER, "plan-editor", false);
         SpaceView view = mock(SpaceView.class);
-        when(writer.view(editor, "space")).thenReturn(view);
+        when(view.planName()).thenReturn(null);
         when(plans.nameOrDefault(null)).thenReturn("small");
 
-        assignments.assign(editor, "space", "small", AuditActors.user(editor));
+        assignments.assign(view, "small", AuditActors.user(editor));
 
-        verify(editor, never()).requireAdmin();
-        verify(writer).assignPlan(editor, "space", "small");
+        verify(writer).assignPlan(view, "small");
     }
 
     private static String uniqueSlug(String prefix) {

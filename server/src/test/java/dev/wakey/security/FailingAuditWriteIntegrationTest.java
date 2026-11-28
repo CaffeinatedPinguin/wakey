@@ -57,7 +57,10 @@ class FailingAuditWriteIntegrationTest extends SecurityIntegrationTest {
         SpaceService spaces = bean(SpaceService.class);
         spaces.put(ADMIN, slug, "Failing audit", null);
         bean(SpaceMembers.class)
-                .addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
+                .addMember(
+                        spaces.viewForWrite(ADMIN, slug),
+                        new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
+                        AuditActors.user(ADMIN));
         MockHttpServletRequestBuilder denial = delete(SPACES + "/" + slug + "/checks/" + UUID.randomUUID())
                 .with(login(subject))
                 .with(csrf());

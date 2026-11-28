@@ -15,6 +15,7 @@ import dev.wakey.spaces.SpaceMemberId;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.spaces.SpaceView;
 import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.web.ApiException;
@@ -137,7 +138,9 @@ class ApiTokensIntegrationTest extends PostgresIntegrationTest {
         // when
         CreatedToken created = tokens().create(EDITOR_OWNER, slug, "ordered", new TokenOptions(TokenScope.READ, null));
         UUID tokenId = created.token().id();
-        members().removeMember(ADMIN, slug, new SpaceMemberId(ISSUER, EDITOR.subject()), AuditActors.user(ADMIN));
+        members()
+                .removeMember(
+                        manageable(ADMIN, slug), new SpaceMemberId(ISSUER, EDITOR.subject()), AuditActors.user(ADMIN));
         List<AuditRecord> createdHistory =
                 bean(AuditLog.class).history(space.id(), "api_token", tokenId.toString(), new AuditPage(null, 10));
         String spaceId = space.id().toString();
@@ -227,8 +230,7 @@ class ApiTokensIntegrationTest extends PostgresIntegrationTest {
         // when
         members()
                 .removeMember(
-                        ADMIN,
-                        revokedSpace.slug(),
+                        manageable(ADMIN, revokedSpace),
                         new SpaceMemberId(ISSUER, EDITOR.subject()),
                         AuditActors.user(ADMIN));
         Optional<TokenIdentity> afterRemoval = tokens().authenticate(revokedToken.secret());
@@ -285,10 +287,16 @@ class ApiTokensIntegrationTest extends PostgresIntegrationTest {
         PutResult created = spaces().put(ADMIN, uniqueSlug("owner-issuers"), "Owner issuers", null);
         Space space = created.space();
         String slug = space.slug();
-        members().addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
         members()
                 .addMember(
-                        ADMIN, slug, new SpaceMember(otherIssuer, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
+                        manageable(ADMIN, slug),
+                        new SpaceMember(ISSUER, subject, SpaceRole.EDITOR),
+                        AuditActors.user(ADMIN));
+        members()
+                .addMember(
+                        manageable(ADMIN, slug),
+                        new SpaceMember(otherIssuer, subject, SpaceRole.EDITOR),
+                        AuditActors.user(ADMIN));
         TokenOwner firstOwner = new TokenOwner(ISSUER, subject);
         TokenOwner secondOwner = new TokenOwner(otherIssuer, subject);
         for (int index = 0; index < 50; index++) {
@@ -429,8 +437,7 @@ class ApiTokensIntegrationTest extends PostgresIntegrationTest {
         Optional<TokenIdentity> before = tokens().authenticate(created.secret());
         members()
                 .changeRole(
-                        ADMIN,
-                        slug,
+                        manageable(ADMIN, slug),
                         new SpaceMember(ISSUER, EDITOR.subject(), SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
         Optional<TokenIdentity> after = tokens().authenticate(created.secret());
@@ -451,7 +458,9 @@ class ApiTokensIntegrationTest extends PostgresIntegrationTest {
 
         // when
         Optional<TokenIdentity> beforeRemoval = tokens().authenticate(created.secret());
-        members().removeMember(ADMIN, slug, new SpaceMemberId(ISSUER, EDITOR.subject()), AuditActors.user(ADMIN));
+        members()
+                .removeMember(
+                        manageable(ADMIN, slug), new SpaceMemberId(ISSUER, EDITOR.subject()), AuditActors.user(ADMIN));
         Optional<TokenIdentity> afterRemoval = tokens().authenticate(created.secret());
 
         // then
@@ -580,20 +589,29 @@ class ApiTokensIntegrationTest extends PostgresIntegrationTest {
         return bean(SpaceMembers.class);
     }
 
+    private SpaceView manageable(CurrentUser actor, String slug) {
+        return spaces().viewForWrite(actor, slug);
+    }
+
+    private SpaceView manageable(CurrentUser actor, Space space) {
+        String slug = space.slug();
+        return spaces().viewForWrite(actor, slug);
+    }
+
     private Space seedSpaceWithMembers(String prefix) {
         SpaceService service = spaces();
         PutResult created = service.put(ADMIN, uniqueSlug(prefix), "Space " + prefix, null);
         Space space = created.space();
+        SpaceView editorView = service.viewForWrite(ADMIN, space.slug());
         members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        editorView,
                         new SpaceMember(ISSUER, EDITOR.subject(), SpaceRole.EDITOR),
                         AuditActors.user(ADMIN));
+        SpaceView viewerView = service.viewForWrite(ADMIN, space.slug());
         members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        viewerView,
                         new SpaceMember(ISSUER, VIEWER.subject(), SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
         return space;

@@ -1,8 +1,10 @@
 package dev.wakey.settings.web;
 
+import dev.wakey.settings.PlanAssignment;
 import dev.wakey.settings.SettingValue;
-import dev.wakey.spaces.web.SpaceReader;
-import dev.wakey.spaces.web.SpaceWriter;
+import dev.wakey.settings.SpaceSettings;
+import dev.wakey.spaces.SpaceReader;
+import dev.wakey.spaces.SpaceWriter;
 import dev.wakey.web.CursorPage;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -21,11 +23,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 final class SettingsController {
 
-    private final SettingsResources resources;
+    private final SpaceSettings settings;
+
+    private final PlanAssignment assignments;
 
     @GetSpaceSettingsOperation
     CursorPage<SpaceSettingResponse> getSpaceSettings(@PathVariable String slug, SpaceReader reader) {
-        return resources.list(reader.space());
+        var effective = settings.effectiveAll(reader.space());
+        return new CursorPage<>(SpaceSettingResponse.from(effective), null);
     }
 
     @PutSpaceSettingOperation
@@ -35,26 +40,26 @@ final class SettingsController {
             SpaceWriter writer,
             @Valid @RequestBody SetSpaceSettingRequest request) {
         SettingValue value = new SettingValue(key, request.value());
-        resources.set(writer.space(), value, writer.actor());
+        settings.set(writer.space(), value, writer.actor());
         return ResponseEntity.noContent().build();
     }
 
     @ResetSpaceSettingsOperation
     ResponseEntity<Void> resetSpaceSettings(@PathVariable String slug, SpaceWriter writer) {
-        resources.resetAll(writer.space(), writer.actor());
+        settings.resetAll(writer.space(), writer.actor());
         return ResponseEntity.noContent().build();
     }
 
     @DeleteSpaceSettingOperation
     ResponseEntity<Void> deleteSpaceSetting(@PathVariable String slug, @PathVariable String key, SpaceWriter writer) {
-        resources.reset(writer.space(), key, writer.actor());
+        settings.reset(writer.space(), key, writer.actor());
         return ResponseEntity.noContent().build();
     }
 
     @PutSpacePlanOperation
     ResponseEntity<Void> putSpacePlan(
             @PathVariable String slug, SpaceWriter writer, @Valid @RequestBody PutSpacePlanRequest request) {
-        resources.assign(writer.user(), slug, request.plan(), writer.actor());
+        assignments.assign(writer.space(), request.plan(), writer.actor());
         return ResponseEntity.noContent().build();
     }
 }

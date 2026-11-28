@@ -9,6 +9,7 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 
@@ -27,5 +28,5 @@ import org.springframework.web.bind.annotation.RequestMethod;
     @ApiResponse(responseCode = "400", description = "The request contains invalid fields."),
     @ApiResponse(responseCode = "403", description = "Access is denied.")
 })
-@RequestMapping(method = RequestMethod.POST)
+@RequestMapping(method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
 @interface AddSpaceMemberOperation {}

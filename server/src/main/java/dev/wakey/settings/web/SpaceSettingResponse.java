@@ -1,6 +1,8 @@
 package dev.wakey.settings.web;
 
 import dev.wakey.settings.EffectiveSetting;
+import dev.wakey.settings.EffectiveSettingEntry;
+import dev.wakey.settings.EffectiveSettings;
 import dev.wakey.settings.Language;
 import dev.wakey.settings.SettingDefinition;
 import dev.wakey.settings.SettingGroup;
@@ -8,6 +10,7 @@ import dev.wakey.settings.SettingSource;
 import dev.wakey.settings.SettingType;
 import dev.wakey.settings.SpacePlan;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.ArrayList;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -77,6 +80,17 @@ public record SpaceSettingResponse(
                 implementation = SettingGroup.class,
                 enumAsRef = true)
         SettingGroup group) {
+
+    static List<SpaceSettingResponse> from(EffectiveSettings effective) {
+        List<SpaceSettingResponse> response = new ArrayList<>();
+        for (EffectiveSettingEntry entry : effective.settings()) {
+            SettingDefinition definition = entry.definition();
+            EffectiveSetting setting = entry.setting();
+            SpacePlan plan = effective.plan();
+            response.add(from(definition, setting, plan));
+        }
+        return response;
+    }
 
     static SpaceSettingResponse from(SettingDefinition definition, EffectiveSetting setting, SpacePlan plan) {
         String key = definition.key().key();

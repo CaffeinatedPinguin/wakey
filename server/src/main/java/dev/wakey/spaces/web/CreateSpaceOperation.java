@@ -2,6 +2,7 @@ package dev.wakey.spaces.web;
 
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
+@Tag(name = "spaces")
 @ApiResponses({
     @ApiResponse(responseCode = "400", description = "The request is invalid."),
     @ApiResponse(responseCode = "403", description = "Access is denied."),

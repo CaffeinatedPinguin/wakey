@@ -3,7 +3,6 @@ package dev.wakey.spaces;
 import dev.wakey.audit.AuditActor;
 import dev.wakey.spaces.internal.SpaceAudit;
 import dev.wakey.spaces.internal.SpaceStore;
-import dev.wakey.web.CurrentUser;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -15,17 +14,15 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * The membership use cases. The rule that says who may manage a space stays in {@link SpaceService}
- * through {@link SpaceService#viewForWrite}; this class owns membership changes and publishes the
- * events that remove the affected sessions and tokens in the same transaction.
+ * The membership use cases. The access rule is applied by the HTTP resolver, which passes the
+ * already resolved {@link SpaceView}; this class owns membership changes and publishes the events
+ * that remove the affected sessions and tokens in the same transaction.
  */
 @Slf4j
 @Validated
 @Service
 @RequiredArgsConstructor
 public class SpaceMembers {
-
-    private final SpaceService spaces;
 
     private final SpaceStore store;
 
@@ -34,13 +31,11 @@ public class SpaceMembers {
     private final SpaceAudit audit;
 
     /**
-     * Adds a member to a space the caller manages and reports whether it was created; an existing
-     * membership keeps its role.
+     * Adds a member to a resolved space and reports whether it was created; an existing membership
+     * keeps its role. The insert runs in a savepoint, so a concurrent duplicate only reads the row.
      */
     @Transactional
-    public AddMemberResult addMember(
-            CurrentUser actor, @InvalidSlug String slug, @Valid SpaceMember member, AuditActor auditActor) {
-        var space = spaces.viewForWrite(actor, slug);
+    public AddMemberResult addMember(SpaceView space, @Valid SpaceMember member, AuditActor auditActor) {
         AddMemberResult result;
         try {
             result = store.addMember(space.id(), member);
@@ -62,14 +57,13 @@ public class SpaceMembers {
                 space.id(),
                 stored.role(),
                 result.created(),
-                actor.subject(),
-                actor.admin());
+                auditActor.subject(),
+                space.admin());
         return result;
     }
 
-    /** Lists the members of a space the caller can read, ordered by issuer and subject. */
-    public List<SpaceMember> listMembers(CurrentUser actor, @InvalidSlug String slug, SpaceMemberId after, int limit) {
-        var space = spaces.view(actor, slug);
+    /** Lists the members of a resolved space, ordered by issuer and subject. */
+    public List<SpaceMember> listMembers(SpaceView space, SpaceMemberId after, int limit) {
         var members = store.listMembers(space.id(), after, limit);
         log.debug("Listed {} members in space {} with limit {}", members.size(), space.id(), limit);
         return members;
@@ -77,9 +71,7 @@ public class SpaceMembers {
 
     /** Changes a member's role and ends that user's sessions when the role really changes. */
     @Transactional
-    public void changeRole(
-            CurrentUser actor, @InvalidSlug String slug, @Valid SpaceMember member, AuditActor auditActor) {
-        var space = spaces.viewForWrite(actor, slug);
+    public void changeRole(SpaceView space, @Valid SpaceMember member, AuditActor auditActor) {
         SpaceMemberId target = new SpaceMemberId(member.issuer(), member.subject());
         var current = store.findRole(space.id(), target);
         SpaceRole currentRole = current.orElseThrow(SpaceService::notFound);
@@ -97,16 +89,14 @@ public class SpaceMembers {
                     spaceId,
                     currentRole,
                     member.role(),
-                    actor.subject(),
-                    actor.admin());
+                    auditActor.subject(),
+                    space.admin());
         }
     }
 
     /** Removes a member and publishes the event that ends that user's sessions and tokens. */
     @Transactional
-    public void removeMember(
-            CurrentUser actor, @InvalidSlug String slug, @Valid SpaceMemberId member, AuditActor auditActor) {
-        var space = spaces.viewForWrite(actor, slug);
+    public void removeMember(SpaceView space, @Valid SpaceMemberId member, AuditActor auditActor) {
         if (!store.removeMember(space.id(), member)) {
             throw SpaceService.notFound();
         }
@@ -120,7 +110,7 @@ public class SpaceMembers {
                 subject,
                 issuer,
                 spaceId,
-                actor.subject(),
-                actor.admin());
+                auditActor.subject(),
+                space.admin());
     }
 }

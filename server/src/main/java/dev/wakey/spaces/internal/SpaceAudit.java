@@ -4,6 +4,7 @@ import dev.wakey.audit.AuditActor;
 import dev.wakey.audit.AuditChange;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditTarget;
+import dev.wakey.spaces.Space;
 import dev.wakey.spaces.SpaceAuditAction;
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMemberId;
@@ -25,13 +26,13 @@ public class SpaceAudit {
 
     private final AuditLog auditLog;
 
-    public void spaceCreated(AuditActor actor, SpaceEntity space, String name) {
+    public void spaceCreated(AuditActor actor, Space space, String name) {
         Map<String, Object> details = Map.of("name", name);
         AuditTarget target = new AuditTarget(SpaceAuditAction.SPACE_PUT.getCode(), SPACE, space.slug(), space.id());
         auditLog.record(AuditChange.success(target, actor, details));
     }
 
-    public void spaceRenamed(AuditActor actor, SpaceEntity before, SpaceEntity after) {
+    public void spaceRenamed(AuditActor actor, Space before, Space after) {
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("oldName", before.name());
         details.put("newName", after.name());

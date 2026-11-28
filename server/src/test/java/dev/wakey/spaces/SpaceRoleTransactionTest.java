@@ -31,12 +31,13 @@ class SpaceRoleTransactionTest extends PostgresIntegrationTest {
         String slug = uniqueSlug("rollback");
         String subject = uniqueSubject("role-change");
         service.put(ADMIN, slug, "Rollback space", null);
-        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
+        SpaceView manageable = service.viewForWrite(ADMIN, slug);
+        members.addMember(manageable, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
         CurrentUser member = new CurrentUser(ISSUER, subject, false);
 
         // when
         Throwable failure = catchThrowable(() -> members.changeRole(
-                ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN)));
+                manageable, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN)));
         SpaceView view = service.view(member, slug);
 
         // then

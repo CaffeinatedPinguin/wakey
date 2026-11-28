@@ -1,8 +1,8 @@
 package dev.wakey.checks.web;
 
 import dev.wakey.checks.CheckService;
-import dev.wakey.spaces.web.SpaceReader;
-import dev.wakey.spaces.web.SpaceWriter;
+import dev.wakey.spaces.SpaceReader;
+import dev.wakey.spaces.SpaceWriter;
 import dev.wakey.web.ApiProperties;
 import dev.wakey.web.CursorPage;
 import dev.wakey.web.PageQuery;

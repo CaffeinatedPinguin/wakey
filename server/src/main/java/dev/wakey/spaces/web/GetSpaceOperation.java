@@ -3,6 +3,7 @@ package dev.wakey.spaces.web;
 import dev.wakey.web.ApiPaths;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
+@Tag(name = "spaces")
 @ApiResponses({
     @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true),
     @ApiResponse(responseCode = "400", description = "The slug is invalid.")

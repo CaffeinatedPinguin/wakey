@@ -67,9 +67,8 @@ class ArchitectureTest {
             Map.entry("executor", "executor"),
             Map.entry("alerts", "alerts"));
 
-    /** A module is visible to the others only through its main package; the spaces web contract is public. */
-    private static final DescribedPredicate<JavaClass> PUBLIC_MODULE_CLASSES =
-            resideInAPackage("dev.wakey.*").or(resideInAPackage("dev.wakey.spaces.web"));
+    /** A module is visible to the others only through its main package. */
+    private static final DescribedPredicate<JavaClass> PUBLIC_MODULE_CLASSES = resideInAPackage("dev.wakey.*");
 
     private static final String[] DECLARED_MODULE_PACKAGES = MODULE_DEPENDENCIES.keySet().stream()
             .map(module -> ROOT_PACKAGE + "." + module + "..")

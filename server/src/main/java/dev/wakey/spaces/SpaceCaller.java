@@ -1,4 +1,4 @@
-package dev.wakey.spaces.web;
+package dev.wakey.spaces;
 
 import dev.wakey.web.CurrentUser;
 

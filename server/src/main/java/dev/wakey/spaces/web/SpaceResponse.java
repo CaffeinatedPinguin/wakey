@@ -3,8 +3,14 @@ package dev.wakey.spaces.web;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceSlug;
 import dev.wakey.spaces.SpaceView;
+import dev.wakey.web.ApiException;
+import dev.wakey.web.ApiPaths;
+import dev.wakey.web.CommonError;
+import dev.wakey.web.CursorCodec;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.net.URI;
 import org.jspecify.annotations.Nullable;
+import org.springframework.web.util.UriComponentsBuilder;
 
 /** A space as seen by the caller, with the caller's membership role. */
 @Schema(description = "A space as seen by the caller")
@@ -35,5 +41,24 @@ public record SpaceResponse(
 
     static SpaceResponse from(SpaceView view) {
         return new SpaceResponse(view.slug(), view.name(), view.version(), view.role());
+    }
+
+    static String afterSlug(@Nullable String cursor) {
+        if (cursor == null) {
+            return "";
+        }
+        int maxCursorLength = CursorCodec.maxCursorLength(SpaceSlug.MAX_LENGTH);
+        String sortValue = CursorCodec.decode(cursor, maxCursorLength);
+        if (!SpaceSlug.isValid(sortValue)) {
+            throw new ApiException(CommonError.INVALID_CURSOR);
+        }
+        return sortValue;
+    }
+
+    static URI location(String slug) {
+        return UriComponentsBuilder.fromPath(ApiPaths.SPACES)
+                .pathSegment(slug)
+                .build()
+                .toUri();
     }
 }

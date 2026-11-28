@@ -437,8 +437,10 @@ class SpaceMembersControllerIntegrationTest extends SecurityIntegrationTest {
 
     private void addMemberToSpace(String slug, String issuer, String subject, SpaceRole role) {
         SpaceMembers members = bean(SpaceMembers.class);
+        SpaceService service = bean(SpaceService.class);
         CurrentUser admin = fixtureAdmin();
-        members.addMember(admin, slug, new SpaceMember(issuer, subject, role), AuditActors.user(admin));
+        members.addMember(
+                service.viewForWrite(admin, slug), new SpaceMember(issuer, subject, role), AuditActors.user(admin));
     }
 
     private Session createSession(String subject) {

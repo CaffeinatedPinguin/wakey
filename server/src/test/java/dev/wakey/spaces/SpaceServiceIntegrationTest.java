@@ -7,7 +7,6 @@ import dev.wakey.audit.ActorKind;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditPage;
 import dev.wakey.audit.AuditRecord;
-import dev.wakey.settings.PlanAssignment;
 import dev.wakey.spaces.internal.SpaceMemberEntity;
 import dev.wakey.spaces.internal.SpaceMemberRepository;
 import dev.wakey.testsupport.AuditActors;
@@ -111,7 +110,11 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         String subject = uniqueSubject("audited-member");
 
         // when
-        members().addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
+        members()
+                .addMember(
+                        manageable(ADMIN, slug),
+                        new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
+                        AuditActors.user(ADMIN));
         String objectId = space.id().toString();
         List<AuditRecord> history =
                 bean(AuditLog.class).history(space.id(), "space_member", objectId, new AuditPage(null, 10));
@@ -215,18 +218,17 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         Throwable read = catchThrowable(() -> service.view(STRANGER, space.slug()));
         Throwable add = catchThrowable(() -> members()
                 .addMember(
-                        STRANGER,
-                        space.slug(),
+                        manageable(STRANGER, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
                         AuditActors.user(STRANGER)));
         Throwable change = catchThrowable(() -> members()
                 .changeRole(
-                        STRANGER,
-                        space.slug(),
+                        manageable(STRANGER, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.EDITOR),
                         AuditActors.user(STRANGER)));
         Throwable remove = catchThrowable(() -> members()
-                .removeMember(STRANGER, space.slug(), new SpaceMemberId(ISSUER, subject), AuditActors.user(STRANGER)));
+                .removeMember(
+                        manageable(STRANGER, space), new SpaceMemberId(ISSUER, subject), AuditActors.user(STRANGER)));
         Throwable write = catchThrowable(() -> service.put(STRANGER, uniqueSlug("stranger-write"), "Denied", null));
         List<SpaceView> visible = service.listVisible(STRANGER, null, 100);
 
@@ -242,12 +244,11 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
     @Test
     void assigningAPlanRequiresAnAdmin() {
         // given
-        PlanAssignment assignments = bean(PlanAssignment.class);
+        SpaceService spaces = service();
         Space space = seedSpace("plan-admin");
 
-        // when
-        Throwable assigned =
-                catchThrowable(() -> assignments.assign(EDITOR, space.slug(), "default", AuditActors.user(EDITOR)));
+        // when the resolver reads the space for the Admin-only write
+        Throwable assigned = catchThrowable(() -> spaces.viewForAdmin(EDITOR, space.slug()));
 
         // then
         assertError(assigned, CommonError.FORBIDDEN);
@@ -266,18 +267,19 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         Throwable write = catchThrowable(() -> service.put(VIEWER, uniqueSlug("viewer-write"), "Denied", null));
         Throwable add = catchThrowable(() -> members()
                 .addMember(
-                        VIEWER,
-                        slug,
+                        manageable(VIEWER, slug),
                         new SpaceMember(ISSUER, uniqueSubject("viewer-target"), SpaceRole.VIEWER),
                         AuditActors.user(VIEWER)));
         Throwable change = catchThrowable(() -> members()
                 .changeRole(
-                        VIEWER,
-                        slug,
+                        manageable(VIEWER, slug),
                         new SpaceMember(ISSUER, EDITOR.subject(), SpaceRole.VIEWER),
                         AuditActors.user(VIEWER)));
         Throwable remove = catchThrowable(() -> members()
-                .removeMember(VIEWER, slug, new SpaceMemberId(ISSUER, EDITOR.subject()), AuditActors.user(VIEWER)));
+                .removeMember(
+                        manageable(VIEWER, slug),
+                        new SpaceMemberId(ISSUER, EDITOR.subject()),
+                        AuditActors.user(VIEWER)));
 
         // then
         assertThat(read.id()).isEqualTo(space.id());
@@ -304,28 +306,34 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         // when
         members()
                 .addMember(
-                        EDITOR, ownSlug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(EDITOR));
+                        manageable(EDITOR, ownSlug),
+                        new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
+                        AuditActors.user(EDITOR));
         List<SpaceView> afterAdd = service.listVisible(member, null, 100);
         members()
                 .changeRole(
-                        EDITOR, ownSlug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(EDITOR));
+                        manageable(EDITOR, ownSlug),
+                        new SpaceMember(ISSUER, subject, SpaceRole.EDITOR),
+                        AuditActors.user(EDITOR));
         List<SpaceView> afterChange = service.listVisible(member, null, 100);
         Throwable foreignAdd = catchThrowable(() -> members()
                 .addMember(
-                        EDITOR,
-                        externalForeignSlug,
+                        manageable(EDITOR, externalForeignSlug),
                         new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
                         AuditActors.user(EDITOR)));
         Throwable foreignChange = catchThrowable(() -> members()
                 .changeRole(
-                        EDITOR,
-                        externalForeignSlug,
+                        manageable(EDITOR, externalForeignSlug),
                         new SpaceMember(ISSUER, subject, SpaceRole.EDITOR),
                         AuditActors.user(EDITOR)));
         Throwable foreignRemove = catchThrowable(() -> members()
                 .removeMember(
-                        EDITOR, externalForeignSlug, new SpaceMemberId(ISSUER, subject), AuditActors.user(EDITOR)));
-        members().removeMember(EDITOR, ownSlug, new SpaceMemberId(ISSUER, subject), AuditActors.user(EDITOR));
+                        manageable(EDITOR, externalForeignSlug),
+                        new SpaceMemberId(ISSUER, subject),
+                        AuditActors.user(EDITOR)));
+        members()
+                .removeMember(
+                        manageable(EDITOR, ownSlug), new SpaceMemberId(ISSUER, subject), AuditActors.user(EDITOR));
         List<SpaceView> afterRemove = service.listVisible(member, null, 100);
 
         // then
@@ -441,21 +449,21 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         // when
         Throwable addEmpty = catchThrowable(() -> members()
                 .addMember(
-                        ADMIN, space.slug(), new SpaceMember(ISSUER, "", SpaceRole.VIEWER), AuditActors.user(ADMIN)));
+                        manageable(ADMIN, space),
+                        new SpaceMember(ISSUER, "", SpaceRole.VIEWER),
+                        AuditActors.user(ADMIN)));
         Throwable addTooLong = catchThrowable(() -> members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, tooLong, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN)));
         Throwable changeBlank = catchThrowable(() -> members()
                 .changeRole(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, "   ", SpaceRole.EDITOR),
                         AuditActors.user(ADMIN)));
         Throwable removeTooLong = catchThrowable(() -> members()
-                .removeMember(ADMIN, space.slug(), new SpaceMemberId(ISSUER, tooLong), AuditActors.user(ADMIN)));
+                .removeMember(manageable(ADMIN, space), new SpaceMemberId(ISSUER, tooLong), AuditActors.user(ADMIN)));
 
         // then
         assertThat(addEmpty).isInstanceOf(ConstraintViolationException.class);
@@ -480,8 +488,7 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         // when
         members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
         List<SpaceView> visible = service.listVisible(member, null, 100);
@@ -499,8 +506,7 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         // when
         Throwable rejected = catchThrowable(() -> members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN)));
 
@@ -527,8 +533,7 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         // when
         Throwable rejected = catchThrowable(() -> members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, "   ", SpaceRole.VIEWER),
                         AuditActors.user(ADMIN)));
 
@@ -550,14 +555,12 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         // when
         Throwable controlFailure = catchThrowable(() -> members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, control, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN)));
         Throwable surrogateFailure = catchThrowable(() -> members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, unpairedSurrogate, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN)));
 
@@ -582,19 +585,21 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         CurrentUser secondMember = new CurrentUser("https://issuer-two.example", subject, false);
         members()
                 .addMember(
-                        ADMIN,
-                        slug,
+                        manageable(ADMIN, slug),
                         new SpaceMember(firstMember.issuer(), subject, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
         members()
                 .addMember(
-                        ADMIN,
-                        slug,
+                        manageable(ADMIN, slug),
                         new SpaceMember(secondMember.issuer(), subject, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
 
         // when
-        members().removeMember(ADMIN, slug, new SpaceMemberId(firstMember.issuer(), subject), AuditActors.user(ADMIN));
+        members()
+                .removeMember(
+                        manageable(ADMIN, slug),
+                        new SpaceMemberId(firstMember.issuer(), subject),
+                        AuditActors.user(ADMIN));
         Throwable firstView = catchThrowable(() -> service.view(firstMember, slug));
         SpaceView secondView = service.view(secondMember, slug);
 
@@ -612,8 +617,7 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         String bystander = uniqueSubject("bystander");
         members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
         Session changedSession = createSession(subject);
@@ -622,8 +626,7 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         // when
         members()
                 .changeRole(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.EDITOR),
                         AuditActors.user(ADMIN));
 
@@ -640,15 +643,14 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         String bystander = uniqueSubject("kept");
         members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
         Session removedSession = createSession(subject);
         Session bystanderSession = createSession(bystander);
 
         // when
-        members().removeMember(ADMIN, space.slug(), new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN));
+        members().removeMember(manageable(ADMIN, space), new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN));
 
         // then
         assertThat(sessionExists(removedSession)).isFalse();
@@ -662,14 +664,13 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         String subject = uniqueSubject("removed-ends");
         members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
         Session session = createSession(subject);
 
         // when
-        members().removeMember(ADMIN, space.slug(), new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN));
+        members().removeMember(manageable(ADMIN, space), new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN));
 
         // then
         assertThat(sessionExists(session)).isFalse();
@@ -683,15 +684,14 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         String otherIssuer = "https://other-issuer.example";
         members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
         Session removedSession = createSession(ISSUER, subject);
         Session otherIssuerSession = createSession(otherIssuer, subject);
 
         // when
-        members().removeMember(ADMIN, space.slug(), new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN));
+        members().removeMember(manageable(ADMIN, space), new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN));
 
         // then
         assertThat(sessionExists(removedSession)).isFalse();
@@ -705,8 +705,7 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         String subject = uniqueSubject("membership-event");
         members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.EDITOR),
                         AuditActors.user(ADMIN));
         Session beforeRoleChange = createSession(subject);
@@ -714,12 +713,11 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         // when the role really changes
         members()
                 .changeRole(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
         Session afterRoleChange = createSession(subject);
-        members().removeMember(ADMIN, space.slug(), new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN));
+        members().removeMember(manageable(ADMIN, space), new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN));
 
         // then both the old and the later sessions end through the published events
         assertThat(sessionExists(beforeRoleChange)).isFalse();
@@ -737,8 +735,7 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         // when
         members()
                 .addMember(
-                        ADMIN,
-                        space.slug(),
+                        manageable(ADMIN, space),
                         new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
         CurrentUser member = new CurrentUser(ISSUER, subject, false);
@@ -791,8 +788,7 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
                 start.await();
                 members()
                         .addMember(
-                                ADMIN,
-                                space.slug(),
+                                manageable(ADMIN, space),
                                 new SpaceMember(ISSUER, subject, SpaceRole.EDITOR),
                                 AuditActors.user(ADMIN));
                 return null;
@@ -801,8 +797,7 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
                 start.await();
                 members()
                         .addMember(
-                                ADMIN,
-                                space.slug(),
+                                manageable(ADMIN, space),
                                 new SpaceMember(ISSUER, subject, SpaceRole.VIEWER),
                                 AuditActors.user(ADMIN));
                 return null;
@@ -824,7 +819,9 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         assertThat(memberships).hasSize(1);
         SpaceRole storedRole = memberships.getFirst().role();
         SpaceRole otherRole = storedRole == SpaceRole.EDITOR ? SpaceRole.VIEWER : SpaceRole.EDITOR;
-        members().addMember(ADMIN, space.slug(), new SpaceMember(ISSUER, subject, otherRole), AuditActors.user(ADMIN));
+        members()
+                .addMember(
+                        manageable(ADMIN, space), new SpaceMember(ISSUER, subject, otherRole), AuditActors.user(ADMIN));
         List<SpaceMemberEntity> afterRepeatedAdd = repository.findByKeyIssuerAndKeySubject(ISSUER, subject);
         assertThat(afterRepeatedAdd).hasSize(1);
         SpaceRole repeatedRole = afterRepeatedAdd.getFirst().role();
@@ -884,6 +881,15 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         return bean(SpaceMembers.class);
     }
 
+    private SpaceView manageable(CurrentUser actor, String slug) {
+        return service().viewForWrite(actor, slug);
+    }
+
+    private SpaceView manageable(CurrentUser actor, Space space) {
+        String slug = space.slug();
+        return service().viewForWrite(actor, slug);
+    }
+
     private Space seedSpace(String prefix) {
         SpaceService service = service();
         PutResult created = service.put(ADMIN, uniqueSlug(prefix), "Space " + prefix, null);
@@ -891,14 +897,12 @@ class SpaceServiceIntegrationTest extends PostgresIntegrationTest {
         String slug = space.slug();
         members()
                 .addMember(
-                        ADMIN,
-                        slug,
+                        manageable(ADMIN, slug),
                         new SpaceMember(ISSUER, EDITOR.subject(), SpaceRole.EDITOR),
                         AuditActors.user(ADMIN));
         members()
                 .addMember(
-                        ADMIN,
-                        slug,
+                        manageable(ADMIN, slug),
                         new SpaceMember(ISSUER, VIEWER.subject(), SpaceRole.VIEWER),
                         AuditActors.user(ADMIN));
         return space;

@@ -4,6 +4,7 @@ import dev.wakey.web.ApiPaths;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestMethod;
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
+@Tag(name = "spaces")
 @RequestMapping(path = ApiPaths.SPACE, method = RequestMethod.PUT, produces = MediaType.APPLICATION_JSON_VALUE)
 @Operation(
         summary = "Create or rename a space idempotently",

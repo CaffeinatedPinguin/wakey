@@ -1932,14 +1932,6 @@
       "delete" : {
         "operationId" : "removeSpaceMember",
         "parameters" : [ {
-          "in" : "path",
-          "name" : "slug",
-          "required" : true,
-          "schema" : {
-            "pattern" : "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
-            "type" : "string"
-          }
-        }, {
           "description" : "The OIDC issuer of the member",
           "in" : "query",
           "name" : "issuer",
@@ -2011,14 +2003,6 @@
       "get" : {
         "operationId" : "listSpaceMembers",
         "parameters" : [ {
-          "in" : "path",
-          "name" : "slug",
-          "required" : true,
-          "schema" : {
-            "pattern" : "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
-            "type" : "string"
-          }
-        }, {
           "description" : "The page size, at least 1; values above the instance maximum are capped",
           "example" : 20,
           "in" : "query",
@@ -2089,15 +2073,6 @@
       },
       "post" : {
         "operationId" : "addSpaceMember",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "slug",
-          "required" : true,
-          "schema" : {
-            "pattern" : "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
-            "type" : "string"
-          }
-        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2178,14 +2153,6 @@
       "put" : {
         "operationId" : "changeSpaceMemberRole",
         "parameters" : [ {
-          "in" : "path",
-          "name" : "slug",
-          "required" : true,
-          "schema" : {
-            "pattern" : "^[a-z][a-z0-9-]{1,38}[a-z0-9]$",
-            "type" : "string"
-          }
-        }, {
           "description" : "The OIDC issuer of the member",
           "in" : "query",
           "name" : "issuer",

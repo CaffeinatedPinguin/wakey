@@ -7,6 +7,7 @@ import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.spaces.SpaceView;
 import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.testsupport.QueryCountingConfiguration;
@@ -42,7 +43,10 @@ class TokenQueryCountTest extends PostgresIntegrationTest {
         String slug = uniqueSlug("space-reads");
         spaces.put(ADMIN, slug, "Space reads", null);
         String subject = uniqueSubject("space-reads-editor");
-        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
+        members.addMember(
+                spaces.viewForWrite(ADMIN, slug),
+                new SpaceMember(ISSUER, subject, SpaceRole.EDITOR),
+                AuditActors.user(ADMIN));
         TokenOwner owner = new TokenOwner(ISSUER, subject);
         CreatedToken created = tokens.create(owner, slug, "reads", new TokenOptions(TokenScope.READ, null));
 
@@ -68,8 +72,9 @@ class TokenQueryCountTest extends PostgresIntegrationTest {
         UUID spaceId = space.id();
         String fewSubject = uniqueSubject("few");
         String manySubject = uniqueSubject("many");
-        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, fewSubject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
-        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, manySubject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
+        SpaceView manageable = spaces.viewForWrite(ADMIN, slug);
+        members.addMember(manageable, new SpaceMember(ISSUER, fewSubject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
+        members.addMember(manageable, new SpaceMember(ISSUER, manySubject, SpaceRole.EDITOR), AuditActors.user(ADMIN));
         seedTokens(tokens, slug, fewSubject, 2);
         seedTokens(tokens, slug, manySubject, 10);
         Instant now = Instant.now(bean(Clock.class));

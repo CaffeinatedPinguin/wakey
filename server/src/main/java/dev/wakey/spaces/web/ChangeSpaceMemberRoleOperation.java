@@ -10,6 +10,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -25,5 +26,5 @@ import org.springframework.web.bind.annotation.ResponseStatus;
     @ApiResponse(responseCode = "403", description = "Access is denied.")
 })
 @ResponseStatus(HttpStatus.NO_CONTENT)
-@RequestMapping(path = "/role", method = RequestMethod.PUT)
+@RequestMapping(path = "/role", method = RequestMethod.PUT, produces = MediaType.APPLICATION_JSON_VALUE)
 @interface ChangeSpaceMemberRoleOperation {}

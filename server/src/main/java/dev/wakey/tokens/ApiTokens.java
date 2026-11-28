@@ -8,6 +8,7 @@ import dev.wakey.tokens.internal.TokenProperties;
 import dev.wakey.tokens.internal.TokenSecrets;
 import dev.wakey.tokens.internal.TokenStore;
 import dev.wakey.web.ApiException;
+import dev.wakey.web.CommonError;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -50,9 +51,11 @@ public class ApiTokens {
         String checkedName = spaceService.normalizeName(name);
         Instant now = Instant.now(clock);
         requireFutureExpiry(options, now);
-        var space = spaces.requireMember(spaceSlug, owner.issuer(), owner.subject());
+        var space = spaceService.viewForMember(owner.issuer(), owner.subject(), spaceSlug);
         var scope = options.scope();
-        SpaceAccess.requireWriteTokenAllowed(space, scope);
+        if (scope == TokenScope.WRITE && !space.canWrite()) {
+            throw new ApiException(CommonError.FORBIDDEN);
+        }
         requireTokenLimit(space.id(), owner, now);
         String secret = TokenSecrets.generate();
         String tokenHash = TokenSecrets.hash(secret);
@@ -101,7 +104,7 @@ public class ApiTokens {
 
     /** Lists every token of the owner in a space, revoked and expired ones included. */
     public List<TokenSummary> list(TokenOwner owner, String spaceSlug) {
-        var space = spaces.requireMember(spaceSlug, owner.issuer(), owner.subject());
+        var space = spaceService.viewForMember(owner.issuer(), owner.subject(), spaceSlug);
         List<TokenSummary> tokens = store.list(space.id(), owner);
         int count = tokens.size();
         log.debug("Listed {} tokens for subject {} in space {}", count, owner.subject(), space.id());
@@ -111,7 +114,7 @@ public class ApiTokens {
     /** Revokes the owner's token in a space; revoking an already revoked token changes nothing. */
     @Transactional
     public void revoke(TokenOwner owner, String spaceSlug, UUID tokenId) {
-        var space = spaces.requireMember(spaceSlug, owner.issuer(), owner.subject());
+        var space = spaceService.viewForMember(owner.issuer(), owner.subject(), spaceSlug);
         boolean revoked = store.revoke(space.id(), owner, tokenId, Instant.now(clock));
         if (!revoked) {
             log.debug(

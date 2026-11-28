@@ -4,6 +4,7 @@ import dev.wakey.audit.AuditActor;
 import dev.wakey.settings.internal.PlanCatalog;
 import dev.wakey.settings.internal.SettingStore;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.spaces.SpaceView;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -14,9 +15,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The settings use cases: the effective value of a space setting inside its plan and the space
- * overrides accepted only within that plan. The service resolves the plan of a space itself, so a
- * caller never passes a plan name.
+ * The settings use cases: the effective value of a resolved space setting inside its plan and the
+ * space overrides accepted only within that plan. The resolved view already carries the plan of the
+ * space, so a request never reads it twice.
  */
 @Slf4j
 @Service
@@ -33,56 +34,55 @@ public class SpaceSettings {
 
     private final SettingAudit audit;
 
-    /** The plan of a space, resolving the instance default when the space has no assigned plan. */
+    /** The plan of a resolved space, resolving the instance default when none is assigned. */
+    public SpacePlan planOf(SpaceView space) {
+        return plans.planOf(space.planName());
+    }
+
+    /** The plan of a space by id; used by modules that only carry the id. */
     public SpacePlan planOf(UUID spaceId) {
         @Nullable String assignedPlan = spaceService.planNameOf(spaceId).orElse(null);
         return plans.planOf(assignedPlan);
     }
 
     /** Reads one effective value: a space override, a plan bound or the instance default. */
-    public EffectiveSetting effective(UUID spaceId, String key) {
+    public EffectiveSetting effective(SpaceView space, String key) {
         SettingDefinition definition = catalog.require(key);
-        String override = store.findValue(spaceId, key).orElse(null);
-        SpacePlan spacePlan = planOf(spaceId);
-        return resolve(definition, spacePlan.properties(), override);
+        String override = store.findValue(space.id(), key).orElse(null);
+        var properties = planOf(space).properties();
+        return EffectiveSetting.resolve(definition, properties, override);
     }
 
-    /** Reads every catalog setting of a space, each with its source. */
-    public Map<String, EffectiveSetting> effectiveAll(UUID spaceId) {
-        PlanProperties plan = planOf(spaceId).properties();
-        Map<String, String> overrides = store.findAll(spaceId);
-        Map<String, EffectiveSetting> effective = new LinkedHashMap<>();
-        for (SettingDefinition definition : catalog.all()) {
-            String key = definition.key().key();
-            String override = overrides.get(key);
-            EffectiveSetting setting = resolve(definition, plan, override);
-            effective.put(key, setting);
-        }
-        log.debug("Read {} effective settings in space {}", effective.size(), spaceId);
-        return effective;
+    /** Reads every catalog setting of a resolved space, each with its source and its definition. */
+    public EffectiveSettings effectiveAll(SpaceView space) {
+        SpacePlan plan = planOf(space);
+        Map<String, String> overrides = store.findAll(space.id());
+        EffectiveSettings settings = EffectiveSettings.of(plan, catalog.all(), overrides);
+        int count = settings.settings().size();
+        log.debug("Read {} effective settings in space {}", count, space.id());
+        return settings;
     }
 
     /** Stores a space override; a value outside the plan bound or a bad format is rejected. */
     @Transactional
-    public void set(UUID spaceId, SettingValue value, AuditActor actor) {
-        SpacePlan spacePlan = planOf(spaceId);
-        PlanProperties plan = spacePlan.properties();
+    public void set(SpaceView space, SettingValue value, AuditActor actor) {
+        SpacePlan spacePlan = planOf(space);
+        var plan = spacePlan.properties();
         SettingDefinition definition = catalog.require(value.key());
         String canonical = definition.type().parse(value.value());
         definition.validate(canonical);
         definition.requireWithinBound(plan, spacePlan.name(), canonical);
-        spaceService.lock(spaceId);
-        String oldValue = store.findValue(spaceId, value.key()).orElse(null);
-        Map<SettingKey, String> draft = effectiveValues(spaceId, plan, definition.key(), canonical);
+        spaceService.lock(space.id());
+        Map<String, String> overrides = store.findAll(space.id());
+        String oldValue = overrides.get(value.key());
+        Map<SettingKey, String> draft = effectiveValues(overrides, spacePlan, definition.key(), canonical);
         definition.crossCheck(draft);
-        store.save(spaceId, value.key(), canonical);
-        SettingChange change =
-                new SettingChange(SettingAuditAction.SET.getCode(), spaceId, value.key(), oldValue, canonical, actor);
-        audit.settingChanged(change);
+        store.save(space.id(), value.key(), canonical);
+        audit.settingSet(space.id(), value, oldValue, actor);
         log.info(
                 "Set setting {} in space {} to {} by {} {}",
                 value.key(),
-                spaceId,
+                space.id(),
                 canonical,
                 actor.kind(),
                 actor.subject());
@@ -90,18 +90,17 @@ public class SpaceSettings {
 
     /** Removes a space override, falling back to the plan bound or the instance default. */
     @Transactional
-    public void reset(UUID spaceId, String key, AuditActor actor) {
-        PlanProperties plan = planOf(spaceId).properties();
+    public void reset(SpaceView space, String key, AuditActor actor) {
+        SpacePlan spacePlan = planOf(space);
         SettingDefinition definition = catalog.require(key);
-        spaceService.lock(spaceId);
-        String oldValue = store.findValue(spaceId, key).orElse(null);
-        store.delete(spaceId, key);
-        Map<SettingKey, String> draft = effectiveValues(spaceId, plan, definition.key(), null);
+        spaceService.lock(space.id());
+        Map<String, String> overrides = store.findAll(space.id());
+        String oldValue = overrides.get(key);
+        store.delete(space.id(), key);
+        Map<SettingKey, String> draft = effectiveValues(overrides, spacePlan, definition.key(), null);
         definition.crossCheck(draft);
-        SettingChange change =
-                new SettingChange(SettingAuditAction.RESET.getCode(), spaceId, key, oldValue, null, actor);
-        audit.settingChanged(change);
-        log.info("Reset setting {} in space {} by {} {}", key, spaceId, actor.kind(), actor.subject());
+        audit.settingReset(space.id(), key, oldValue, actor);
+        log.info("Reset setting {} in space {} by {} {}", key, space.id(), actor.kind(), actor.subject());
     }
 
     /**
@@ -109,44 +108,30 @@ public class SpaceSettings {
      * instance defaults. A space without overrides is a no-op.
      */
     @Transactional
-    public void resetAll(UUID spaceId, AuditActor actor) {
-        spaceService.lock(spaceId);
-        Map<String, String> overrides = store.findAll(spaceId);
+    public void resetAll(SpaceView space, AuditActor actor) {
+        spaceService.lock(space.id());
+        Map<String, String> overrides = store.findAll(space.id());
         for (Map.Entry<String, String> override : overrides.entrySet()) {
             String key = override.getKey();
-            store.delete(spaceId, key);
-            SettingChange change = new SettingChange(
-                    SettingAuditAction.RESET.getCode(), spaceId, key, override.getValue(), null, actor);
-            audit.settingChanged(change);
+            store.delete(space.id(), key);
+            audit.settingReset(space.id(), key, override.getValue(), actor);
         }
         log.info(
-                "Reset all {} settings in space {} by {} {}", overrides.size(), spaceId, actor.kind(), actor.subject());
-    }
-
-    private EffectiveSetting resolve(SettingDefinition definition, PlanProperties plan, @Nullable String override) {
-        if (override != null && definition.withinBound(plan, override)) {
-            return new EffectiveSetting(override, SettingSource.SPACE);
-        }
-        String instanceValue = definition.instanceValue().get();
-        return valueOrBound(definition, plan, instanceValue);
-    }
-
-    private EffectiveSetting valueOrBound(SettingDefinition definition, PlanProperties plan, String value) {
-        Integer bound = definition.bound(plan);
-        if (bound != null && !definition.withinBound(plan, value)) {
-            return new EffectiveSetting(String.valueOf(bound), SettingSource.PLAN);
-        }
-        return new EffectiveSetting(value, SettingSource.INSTANCE);
+                "Reset all {} settings in space {} by {} {}",
+                overrides.size(),
+                space.id(),
+                actor.kind(),
+                actor.subject());
     }
 
     private Map<SettingKey, String> effectiveValues(
-            UUID spaceId, PlanProperties plan, SettingKey changed, @Nullable String draft) {
-        Map<String, String> overrides = store.findAll(spaceId);
+            Map<String, String> overrides, SpacePlan spacePlan, SettingKey changed, @Nullable String draft) {
+        var plan = spacePlan.properties();
         Map<SettingKey, String> values = new LinkedHashMap<>();
         for (SettingDefinition definition : catalog.all()) {
             SettingKey key = definition.key();
             String candidate = key.equals(changed) ? draft : overrides.get(key.key());
-            EffectiveSetting effective = resolve(definition, plan, candidate);
+            EffectiveSetting effective = EffectiveSetting.resolve(definition, plan, candidate);
             values.put(key, effective.value());
         }
         return values;

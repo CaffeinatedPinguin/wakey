@@ -21,6 +21,11 @@ public record CursorPage<T>(
      * Builds a page from up to {@code pageSize + 1} rows; the extra row only signals that another page
      * exists, and the cursor is the sort value of the last row of this page.
      */
+    /** One page with exactly one item and no next cursor. */
+    public static <T> CursorPage<T> single(T item) {
+        return new CursorPage<>(List.of(item), null);
+    }
+
     public static <R, T> CursorPage<T> of(
             List<R> rows, int pageSize, Function<R, String> cursorOf, Function<R, T> map) {
         boolean hasMore = rows.size() > pageSize;

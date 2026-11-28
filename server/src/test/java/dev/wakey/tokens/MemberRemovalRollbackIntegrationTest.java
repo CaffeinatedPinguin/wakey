@@ -38,12 +38,13 @@ class MemberRemovalRollbackIntegrationTest extends PostgresIntegrationTest {
         String slug = uniqueSlug("rollback");
         String subject = uniqueSubject("removed");
         service.put(ADMIN, slug, "Rollback space", null);
-        members.addMember(ADMIN, slug, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
+        SpaceView manageable = service.viewForWrite(ADMIN, slug);
+        members.addMember(manageable, new SpaceMember(ISSUER, subject, SpaceRole.VIEWER), AuditActors.user(ADMIN));
         CurrentUser member = new CurrentUser(ISSUER, subject, false);
 
         // when
         Throwable failure = catchThrowable(
-                () -> members.removeMember(ADMIN, slug, new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN)));
+                () -> members.removeMember(manageable, new SpaceMemberId(ISSUER, subject), AuditActors.user(ADMIN)));
         SpaceView view = service.view(member, slug);
 
         // then

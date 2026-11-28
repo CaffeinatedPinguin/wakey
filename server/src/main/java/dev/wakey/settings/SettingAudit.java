@@ -7,6 +7,7 @@ import dev.wakey.audit.AuditTarget;
 import dev.wakey.spaces.SpaceView;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -22,10 +23,16 @@ public class SettingAudit {
 
     private final AuditLog auditLog;
 
-    void settingChanged(SettingChange change) {
-        Map<String, Object> details = changeDetails(change.oldValue(), change.newValue());
-        AuditActor actor = change.actor();
-        AuditTarget target = new AuditTarget(change.action(), SETTING_OBJECT_TYPE, change.key(), change.spaceId());
+    void settingSet(UUID spaceId, SettingValue value, @Nullable String oldValue, AuditActor actor) {
+        Map<String, Object> details = changeDetails(oldValue, value.value());
+        AuditTarget target =
+                new AuditTarget(SettingAuditAction.SET.getCode(), SETTING_OBJECT_TYPE, value.key(), spaceId);
+        auditLog.record(AuditChange.success(target, actor, details));
+    }
+
+    void settingReset(UUID spaceId, String key, @Nullable String oldValue, AuditActor actor) {
+        Map<String, Object> details = changeDetails(oldValue, null);
+        AuditTarget target = new AuditTarget(SettingAuditAction.RESET.getCode(), SETTING_OBJECT_TYPE, key, spaceId);
         auditLog.record(AuditChange.success(target, actor, details));
     }
 

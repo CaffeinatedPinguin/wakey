@@ -8,6 +8,7 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 
@@ -20,5 +21,5 @@ import org.springframework.web.bind.annotation.RequestMethod;
     @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true),
     @ApiResponse(responseCode = "400", description = "The limit or the cursor is invalid.")
 })
-@RequestMapping(method = RequestMethod.GET)
+@RequestMapping(method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
 @interface ListSpaceMembersOperation {}

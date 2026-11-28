@@ -1,7 +1,6 @@
-package dev.wakey.spaces.web;
+package dev.wakey.spaces;
 
 import dev.wakey.audit.AuditActor;
-import dev.wakey.spaces.SpaceView;
 import dev.wakey.web.CurrentUser;
 
 /**
@@ -10,7 +9,7 @@ import dev.wakey.web.CurrentUser;
  */
 public record SpaceWriter(CurrentUser user, SpaceView space, AuditActor actor) {
 
-    static SpaceWriter of(CurrentUser user, SpaceView space, boolean token) {
+    public static SpaceWriter of(CurrentUser user, SpaceView space, boolean token) {
         String subject = user.subject();
         AuditActor actor = AuditActor.of(subject, token);
         return new SpaceWriter(user, space, actor);

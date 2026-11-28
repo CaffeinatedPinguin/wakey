@@ -716,7 +716,11 @@ class SpacesControllerIntegrationTest extends SecurityIntegrationTest {
         SpaceService service = bean(SpaceService.class);
         CurrentUser admin = fixtureAdmin();
         PutResult created = service.put(admin, slug, name, null);
-        bean(SpaceMembers.class).addMember(admin, slug, new SpaceMember(ISSUER, member, role), AuditActors.user(admin));
+        bean(SpaceMembers.class)
+                .addMember(
+                        service.viewForWrite(admin, slug),
+                        new SpaceMember(ISSUER, member, role),
+                        AuditActors.user(admin));
         return created.space();
     }
 
