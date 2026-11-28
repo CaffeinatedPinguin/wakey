@@ -128,7 +128,7 @@ public class CheckService {
         spaces.lock(spaceId);
         var targets = store.targets(spaceId, command.ids(), command.filter());
         int matched = targets.size();
-        requireMatchingCount(command, matched, spaceId);
+        command.requireMatchingCount(matched);
         int affected = switch (command.action()) {
             case PAUSE -> store.pauseAll(targets, PausedReason.MANUAL);
             case RESUME -> store.resumeAll(targets);
@@ -145,19 +145,6 @@ public class CheckService {
                 actorKind(actor),
                 actor.subject());
         return affected;
-    }
-
-    private static void requireMatchingCount(CheckBulkCommand command, int matched, UUID spaceId) {
-        Integer expected = command.expectedCount();
-        if (expected != null && expected != matched) {
-            log.debug(
-                    "Bulk {} in space {} rejected: expected {} checks but {} matched",
-                    command.action(),
-                    spaceId,
-                    expected,
-                    matched);
-        }
-        command.requireMatchingCount(matched);
     }
 
     private static String actorKind(CheckActor actor) {

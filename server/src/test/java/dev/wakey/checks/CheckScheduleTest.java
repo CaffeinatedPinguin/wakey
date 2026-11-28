@@ -2,12 +2,14 @@ package dev.wakey.checks;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
+import dev.wakey.checks.internal.CheckStore;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-class CheckExecutorsTest {
+class CheckScheduleTest {
 
     @Test
     void everyCheckTypeHasOneExecutor() {
@@ -16,12 +18,12 @@ class CheckExecutorsTest {
         for (CheckType type : CheckType.values()) {
             executors.add(new FakeExecutor(type));
         }
-        CheckExecutors registry = new CheckExecutors(executors);
+        CheckSchedule schedule = new CheckSchedule(mock(CheckStore.class), executors);
 
         // when
         List<CheckType> resolved = new ArrayList<>();
         for (CheckType type : CheckType.values()) {
-            CheckExecutor executor = registry.executorFor(type);
+            CheckExecutor executor = schedule.executorFor(type);
             resolved.add(executor.type());
         }
 
@@ -30,24 +32,13 @@ class CheckExecutorsTest {
     }
 
     @Test
-    void aSecondExecutorOfTheSameTypeIsRejected() {
-        // given
-        CheckExecutor first = new FakeExecutor(CheckType.HTTP);
-        CheckExecutor second = new FakeExecutor(CheckType.HTTP);
-
-        // when
-        // then
-        assertThatThrownBy(() -> new CheckExecutors(List.of(first, second))).isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
     void aMissingExecutorIsReportedWithItsType() {
         // given
-        CheckExecutors registry = new CheckExecutors(List.of(new FakeExecutor(CheckType.HTTP)));
+        CheckSchedule schedule = new CheckSchedule(mock(CheckStore.class), List.of(new FakeExecutor(CheckType.HTTP)));
 
         // when
         // then
-        assertThatThrownBy(() -> registry.executorFor(CheckType.TCP))
+        assertThatThrownBy(() -> schedule.executorFor(CheckType.TCP))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("TCP");
     }

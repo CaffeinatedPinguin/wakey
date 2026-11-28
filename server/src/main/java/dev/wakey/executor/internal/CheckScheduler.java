@@ -1,7 +1,6 @@
 package dev.wakey.executor.internal;
 
 import dev.wakey.checks.Check;
-import dev.wakey.checks.CheckExecutors;
 import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckResults;
 import dev.wakey.checks.CheckSchedule;
@@ -31,8 +30,6 @@ class CheckScheduler {
 
     private final CheckSchedule schedule;
 
-    private final CheckExecutors executors;
-
     private final CheckResults results;
 
     private final PlatformTransactionManager transactions;
@@ -60,7 +57,7 @@ class CheckScheduler {
         log.debug("Starting check {}", check.id());
         long startedNanos = System.nanoTime();
         try {
-            CheckResult result = executors.executorFor(check.type()).execute(check);
+            CheckResult result = schedule.executorFor(check.type()).execute(check);
             long durationMillis = (System.nanoTime() - startedNanos) / 1_000_000L;
             log.debug("Finished check {} with state {} in {} ms", check.id(), result.state(), durationMillis);
             publish(check, result, grant);

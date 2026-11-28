@@ -17,10 +17,6 @@ public final class CheckStatePolicy {
     /** Categories that prove the target was measured, even when it answered that it is down. */
     private static final Set<ErrorCategory> SUCCESSFUL_CATEGORIES = Set.of(ErrorCategory.TARGET_DOWN);
 
-    /** Categories that do not prove the target was reachable. */
-    private static final Set<ErrorCategory> UNSUCCESSFUL_CATEGORIES =
-            Set.of(ErrorCategory.LOCATION_NETWORK, ErrorCategory.AUTH);
-
     private CheckStatePolicy() {}
 
     public static CheckOutcome evaluate(CheckResult result, boolean hasSuccessfulResult) {
@@ -50,10 +46,5 @@ public final class CheckStatePolicy {
     /** The categories that still count as a successful measurement. */
     public static Set<ErrorCategory> successfulCategories() {
         return SUCCESSFUL_CATEGORIES;
-    }
-
-    /** The categories that do not prove the measurement succeeded. */
-    public static Set<ErrorCategory> unsuccessfulCategories() {
-        return UNSUCCESSFUL_CATEGORIES;
     }
 }

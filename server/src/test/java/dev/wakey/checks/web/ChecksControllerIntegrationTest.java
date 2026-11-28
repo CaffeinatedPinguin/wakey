@@ -299,7 +299,7 @@ class ChecksControllerIntegrationTest extends SecurityIntegrationTest {
     }
 
     @Test
-    void aRunbookUrlThatIsNotHttpIsRejectedWithTheHttpUrlCode() throws Exception {
+    void aRunbookUrlThatIsNotHttpIsRejectedWithTheRunbookUrlCode() throws Exception {
         // given
         String editor = uniqueSubject("editor");
         String slug = uniqueSlug("runbook");
@@ -316,7 +316,7 @@ class ChecksControllerIntegrationTest extends SecurityIntegrationTest {
         assertThat(contentTypeOf(result)).isEqualTo(PROBLEM_JSON);
         assertThat(text(response, "code")).isEqualTo(CommonError.VALIDATION_FAILED.getCode());
         assertThat(text(error, "pointer")).isEqualTo("/runbookUrl");
-        assertThat(text(error, "code")).isEqualTo("http_url");
+        assertThat(text(error, "code")).isEqualTo(CheckError.INVALID_RUNBOOK_URL.getCode());
     }
 
     @Test

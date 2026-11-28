@@ -1,6 +1,7 @@
 package dev.wakey.checks.web;
 
 import dev.wakey.checks.Check;
+import dev.wakey.checks.CheckActor;
 import dev.wakey.checks.CheckResults;
 import dev.wakey.checks.CheckService;
 import dev.wakey.spaces.web.SpaceReader;
@@ -64,7 +65,7 @@ final class ChecksController {
     @ResponseStatus(HttpStatus.CREATED)
     CheckResponse createCheck(@PathVariable String slug, SpaceWriter writer, @Valid @RequestBody CheckRequest request) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = actorOf(writer);
         var created = checks.create(space.id(), request.toDraft(), actor);
         UUID id = created.id();
         boolean needsReview = results.needsConfigurationReview(id);
@@ -75,7 +76,7 @@ final class ChecksController {
     CheckResponse updateCheck(
             CheckPath path, SpaceWriter writer, @RequestParam long version, @Valid @RequestBody CheckRequest request) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = actorOf(writer);
         UUID id = path.id();
         var updated = checks.update(space.id(), request.toUpdate(id, version), actor);
         boolean needsReview = results.needsConfigurationReview(updated.id());
@@ -86,14 +87,14 @@ final class ChecksController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteCheck(CheckPath path, SpaceWriter writer) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = actorOf(writer);
         checks.delete(space.id(), path.id(), actor);
     }
 
     @RequestMapping(path = "/{id}/pause", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
     CheckResponse pauseCheck(CheckPath path, SpaceWriter writer, @Valid @RequestBody PauseCheckRequest request) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = actorOf(writer);
         UUID id = path.id();
         checks.pause(space.id(), id, request.reason(), actor);
         return read(space.id(), id);
@@ -102,7 +103,7 @@ final class ChecksController {
     @RequestMapping(path = "/{id}/resume", method = RequestMethod.POST, produces = MediaType.APPLICATION_JSON_VALUE)
     CheckResponse resumeCheck(CheckPath path, SpaceWriter writer) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = actorOf(writer);
         UUID id = path.id();
         checks.resume(space.id(), id, actor);
         return read(space.id(), id);
@@ -112,7 +113,7 @@ final class ChecksController {
     BulkChecksResponse bulkChecks(
             @PathVariable String slug, SpaceWriter writer, @Valid @RequestBody BulkChecksRequest request) {
         var space = writer.space();
-        var actor = CheckRequest.actorOf(writer);
+        var actor = actorOf(writer);
         var affected = checks.bulk(space.id(), request.toCommand(), actor);
         return BulkChecksResponse.from(affected);
     }
@@ -122,6 +123,11 @@ final class ChecksController {
         var latest = checks.latest(id);
         boolean needsReview = results.needsConfigurationReview(id);
         return CheckResponse.from(check, latest.orElse(null), needsReview);
+    }
+
+    private static CheckActor actorOf(SpaceWriter writer) {
+        var user = writer.user();
+        return CheckActor.of(user.subject(), writer.viaToken());
     }
 
     private static List<UUID> idsOf(List<Check> checks) {

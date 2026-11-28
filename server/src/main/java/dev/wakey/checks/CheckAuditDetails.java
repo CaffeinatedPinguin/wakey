@@ -2,7 +2,8 @@ package dev.wakey.checks;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.jspecify.annotations.Nullable;
+import java.util.Objects;
+import java.util.Set;
 
 /** Builds the short audit payload of a check change; it names the fields, never their secrets. */
 final class CheckAuditDetails {
@@ -72,23 +73,21 @@ final class CheckAuditDetails {
 
     private static List<String> optionalChanged(Check existing, CheckDraft changes) {
         List<String> changed = new ArrayList<>();
-        if (!same(existing.groupName(), changes.groupName())) {
+        if (!Objects.equals(existing.groupName(), changes.groupName())) {
             changed.add("groupName");
         }
-        if (!same(existing.description(), changes.description())) {
+        if (!Objects.equals(existing.description(), changes.description())) {
             changed.add("description");
         }
-        if (!same(existing.runbookUrl(), changes.runbookUrl())) {
+        if (!Objects.equals(existing.runbookUrl(), changes.runbookUrl())) {
             changed.add("runbookUrl");
         }
-        if (!existing.tags().equals(changes.tags())) {
+        Set<String> existingTags = Set.copyOf(existing.tags());
+        Set<String> changedTags = Set.copyOf(changes.tags());
+        if (!Objects.equals(existingTags, changedTags)) {
             changed.add("tags");
         }
         return changed;
-    }
-
-    private static boolean same(@Nullable String left, @Nullable String right) {
-        return left == null ? right == null : left.equals(right);
     }
 
     private static String json(List<String> fields) {

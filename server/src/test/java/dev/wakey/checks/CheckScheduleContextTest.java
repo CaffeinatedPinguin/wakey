@@ -3,10 +3,11 @@ package dev.wakey.checks;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.wakey.testsupport.PostgresIntegrationTest;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-class CheckExecutorsContextTest extends PostgresIntegrationTest {
+class CheckScheduleContextTest extends PostgresIntegrationTest {
 
     /**
      * TCP and CERTIFICATE checks are deferred to stages 1h and 1i. A new check type without an
@@ -17,15 +18,19 @@ class CheckExecutorsContextTest extends PostgresIntegrationTest {
     @Test
     void everyCheckTypeHasAnExecutorOrIsDeferred() {
         // given
-        CheckExecutors executors = bean(CheckExecutors.class);
+        CheckSchedule schedule = bean(CheckSchedule.class);
+        List<CheckType> registered = applicationContext().getBeansOfType(CheckExecutor.class).values().stream()
+                .map(CheckExecutor::type)
+                .toList();
 
         // when
         // then
+        assertThat(registered).doesNotHaveDuplicates();
         for (CheckType type : CheckType.values()) {
             if (DEFERRED.contains(type)) {
-                assertThat(executors.supportedTypes()).doesNotContain(type);
+                assertThat(schedule.supportedTypes()).doesNotContain(type);
             } else {
-                CheckExecutor executor = executors.executorFor(type);
+                CheckExecutor executor = schedule.executorFor(type);
                 assertThat(executor.type()).isEqualTo(type);
             }
         }

@@ -10,8 +10,6 @@ import dev.wakey.checks.Check;
 import dev.wakey.checks.CheckActor;
 import dev.wakey.checks.CheckDraft;
 import dev.wakey.checks.CheckExecutor;
-import dev.wakey.checks.CheckExecutors;
-import dev.wakey.checks.CheckExecutorsFixture;
 import dev.wakey.checks.CheckFormDescriptor;
 import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckResults;
@@ -135,7 +133,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
 
         // then
         Check stored = checks.get(space.id(), check.id());
-        Optional<CheckResult> latest = results.latest(check.id());
+        Optional<CheckResult> latest = checks.latest(check.id());
         long storedResults = resultCount(check.id());
         assertThat(executor.calls()).isEqualTo(1);
         assertThat(stored.state()).isEqualTo(CheckState.UP);
@@ -157,7 +155,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         consumer.consumeBatch();
 
         // then
-        Optional<CheckResult> latest = results.latest(check.id());
+        Optional<CheckResult> latest = checks.latest(check.id());
         long storedResults = resultCount(check.id());
         assertThat(executor.calls()).isZero();
         assertThat(latest).isEmpty();
@@ -181,7 +179,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         consumer.consumeBatch();
 
         // then
-        Optional<CheckResult> latest = results.latest(check.id());
+        Optional<CheckResult> latest = checks.latest(check.id());
         assertThat(callsBeforeDue).isZero();
         assertThat(executor.calls()).isEqualTo(1);
         assertThat(latest).isPresent();
@@ -231,7 +229,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         consumer.consumeBatch();
 
         // then
-        Optional<CheckResult> latest = results.latest(check.id());
+        Optional<CheckResult> latest = checks.latest(check.id());
         long storedResults = resultCount(check.id());
         assertThat(executor.calls()).isEqualTo(1);
         assertThat(latest).isEmpty();
@@ -252,7 +250,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         consumer.consumeBatch();
 
         // then
-        Optional<CheckResult> latest = results.latest(check.id());
+        Optional<CheckResult> latest = checks.latest(check.id());
         long storedResults = resultCount(check.id());
         assertThat(executor.calls()).isEqualTo(1);
         assertThat(latest).isEmpty();
@@ -362,7 +360,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         consumer.consumeBatch();
 
         // then
-        Optional<CheckResult> latest = results.latest(check.id());
+        Optional<CheckResult> latest = checks.latest(check.id());
         long storedResults = resultCount(check.id());
         assertThat(executor.calls()).isEqualTo(1);
         assertThat(latest).isEmpty();
@@ -379,9 +377,8 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
     }
 
     private CheckScheduler scheduler(LeaderLease leaderLease, CheckExecutor... executors) {
-        CheckExecutors registry = CheckExecutorsFixture.of(List.of(executors));
-        return new CheckScheduler(
-                new CheckSchedule(store, registry), registry, results, transactions, tasks, clock, leaderLease);
+        CheckSchedule schedule = new CheckSchedule(store, List.of(executors));
+        return new CheckScheduler(schedule, results, transactions, tasks, clock, leaderLease);
     }
 
     private static LeaseGrant schedulerGrant() {

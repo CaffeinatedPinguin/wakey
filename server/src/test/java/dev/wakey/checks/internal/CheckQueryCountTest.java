@@ -8,9 +8,9 @@ import dev.wakey.checks.CheckAuditLog;
 import dev.wakey.checks.CheckBulkAction;
 import dev.wakey.checks.CheckBulkCommand;
 import dev.wakey.checks.CheckDraft;
-import dev.wakey.checks.CheckExecutors;
 import dev.wakey.checks.CheckFilter;
 import dev.wakey.checks.CheckPlan;
+import dev.wakey.checks.CheckSchedule;
 import dev.wakey.checks.CheckService;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.EgressPolicy;
@@ -79,7 +79,7 @@ class CheckQueryCountTest extends PostgresIntegrationTest {
         UUID smallSpace = seedSpaceWithTaggedChecks(2);
         CheckService checks = bean(CheckService.class);
         CheckStore store = bean(CheckStore.class);
-        CheckExecutors executors = bean(CheckExecutors.class);
+        CheckSchedule schedule = bean(CheckSchedule.class);
         QueryCountingDataSource dataSource = bean(QueryCountingDataSource.class);
         TestClock clock = bean(TestClock.class);
         List<Check> small = checks.list(smallSpace, CheckFilter.all(), null, 100);
@@ -91,10 +91,10 @@ class CheckQueryCountTest extends PostgresIntegrationTest {
 
         // when
         dataSource.reset();
-        store.dueChecks(due, executors.supportedTypes());
+        store.dueChecks(due, schedule.supportedTypes());
         int smallQueries = dataSource.selectCount();
         dataSource.reset();
-        store.dueChecks(later, executors.supportedTypes());
+        store.dueChecks(later, schedule.supportedTypes());
         int largeQueries = dataSource.selectCount();
 
         // then

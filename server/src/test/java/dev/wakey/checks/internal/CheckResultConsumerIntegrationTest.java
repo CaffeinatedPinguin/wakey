@@ -80,7 +80,7 @@ class CheckResultConsumerIntegrationTest extends PostgresIntegrationTest {
 
         // then
         Check read = checks.get(spaceId, id);
-        CheckResult latest = results.latest(id).orElseThrow();
+        CheckResult latest = checks.latest(id).orElseThrow();
         List<IntervalRow> intervals = intervalRows(id);
         assertThat(read.state()).isEqualTo(CheckState.UP);
         assertThat(latest.state()).isEqualTo(CheckState.UP);
@@ -213,19 +213,18 @@ class CheckResultConsumerIntegrationTest extends PostgresIntegrationTest {
     void everyErrorCategoryIsClassifiedOnce() {
         // given
         Set<ErrorCategory> successful = CheckStatePolicy.successfulCategories();
-        Set<ErrorCategory> unsuccessful = CheckStatePolicy.unsuccessfulCategories();
 
         // when
         for (ErrorCategory category : ErrorCategory.values()) {
-            boolean inSuccessful = successful.contains(category);
-            boolean inUnsuccessful = unsuccessful.contains(category);
+            boolean expectedSuccessful = category == ErrorCategory.TARGET_DOWN;
 
             // then
-            assertThat(inSuccessful ^ inUnsuccessful).as(category.name()).isTrue();
+            assertThat(successful.contains(category)).as(category.name()).isEqualTo(expectedSuccessful);
             assertThat(CheckStatePolicy.isSuccessful(category))
                     .as(category.name())
-                    .isEqualTo(inSuccessful);
+                    .isEqualTo(expectedSuccessful);
         }
+        assertThat(CheckStatePolicy.isSuccessful(null)).isTrue();
     }
 
     private static String readPinnedMessage() throws IOException {
@@ -310,7 +309,7 @@ class CheckResultConsumerIntegrationTest extends PostgresIntegrationTest {
 
         // then
         Check read = checks.get(spaceId, id);
-        CheckResult latest = results.latest(id).orElseThrow();
+        CheckResult latest = checks.latest(id).orElseThrow();
         CheckState evaluatedState =
                 CheckStatePolicy.evaluate(locationError, true).state();
         assertThat(evaluatedState).isEqualTo(CheckState.UNKNOWN);

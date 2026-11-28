@@ -5,7 +5,6 @@ import dev.wakey.checks.internal.CheckResultStore;
 import dev.wakey.messaging.MessageQueue;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -68,15 +67,5 @@ public class CheckResults {
     /** The checks among the given ids that have no successful result yet. */
     public Set<UUID> checksNeedingConfigurationReview(Collection<UUID> checkIds) {
         return store.needsConfigurationReview(checkIds);
-    }
-
-    /** The newest result of the check, if any. */
-    public Optional<CheckResult> latest(UUID checkId) {
-        return store.latest(checkId);
-    }
-
-    /** The newest results of the check, newest first. */
-    public List<CheckResult> recent(UUID checkId, int limit) {
-        return store.recent(checkId, limit);
     }
 }

@@ -3,7 +3,6 @@ package dev.wakey.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.wakey.checks.CheckError;
-import dev.wakey.checks.CheckSettingError;
 import dev.wakey.settings.SettingError;
 import dev.wakey.spaces.SpaceError;
 import dev.wakey.testsupport.ContractFile;
@@ -56,7 +55,6 @@ class ErrorCodeWireFormatTest {
         Collections.addAll(codes, CommonError.values());
         Collections.addAll(codes, SpaceError.values());
         Collections.addAll(codes, CheckError.values());
-        Collections.addAll(codes, CheckSettingError.values());
         Collections.addAll(codes, SettingError.values());
         Collections.addAll(codes, TokenError.values());
 
@@ -98,9 +96,6 @@ class ErrorCodeWireFormatTest {
             expected.add(error.getCode());
         }
         for (SettingError error : SettingError.values()) {
-            expected.add(error.getCode());
-        }
-        for (CheckSettingError error : CheckSettingError.values()) {
             expected.add(error.getCode());
         }
         for (TokenError error : TokenError.values()) {

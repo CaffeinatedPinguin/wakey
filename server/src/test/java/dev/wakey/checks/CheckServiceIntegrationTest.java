@@ -423,6 +423,28 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void reorderedTagsAreNotAuditedAsAChange() {
+        // given
+        List<String> tags = List.of("alpha", "beta");
+        CheckDraft draft = newCheckWithTags("reordered", CheckType.HTTP, "https://reordered.test", tags);
+        Check created = create(draft);
+        CheckDraft sameContent =
+                newCheckWithTags("reordered", CheckType.HTTP, "https://reordered.test", List.of("beta", "alpha"));
+        CheckUpdate update = new CheckUpdate(created.id(), sameContent, created.version());
+
+        // when
+        checks.update(spaceA, update, ACTOR);
+        String objectId = created.id().toString();
+        List<AuditRecord> history = auditLog.history(spaceA, "check", objectId, new AuditPage(null, 20));
+
+        // then
+        assertThat(history)
+                .filteredOn(event -> event.action().equals("check.update"))
+                .extracting(AuditRecord::details)
+                .containsExactly("{\"changed\":[]}");
+    }
+
+    @Test
     void aRolledBackWriteLeavesNoAuditEvent() {
         // given
         CheckDraft draft = newCheck("rolled back", CheckType.HTTP, "https://rolled-back.test");
@@ -489,7 +511,7 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         Check upToDate = checks.get(spaceA, id);
         recordResult(id, third);
         Check afterNewest = checks.get(spaceA, id);
-        Optional<CheckResult> latest = results.latest(id);
+        Optional<CheckResult> latest = checks.latest(id);
 
         // then
         assertThat(upToDate.state()).isEqualTo(CheckState.UP);
@@ -513,7 +535,7 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         // when
         Check listed = checks.list(spaceA, CheckFilter.all(), null, 100).getFirst();
         Check details = checks.get(spaceA, checkId);
-        CheckResult latest = results.latest(checkId).orElseThrow();
+        CheckResult latest = checks.latest(checkId).orElseThrow();
 
         // then
         assertThat(listed.state()).isEqualTo(CheckState.UP);
@@ -627,7 +649,7 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
 
         // when
         recordResult(id, rejectedResult);
-        Optional<CheckResult> afterRejection = results.latest(id);
+        Optional<CheckResult> afterRejection = checks.latest(id);
         recordResult(id, degradedResult);
         recordResult(id, targetDown);
         Check afterTargetDown = checks.get(spaceA, id);
@@ -652,7 +674,7 @@ class CheckServiceIntegrationTest extends PostgresIntegrationTest {
         // when
         checks.delete(spaceA, id, ACTOR);
         Throwable read = catchThrowable(() -> checks.get(spaceA, id));
-        Optional<CheckResult> latest = results.latest(id);
+        Optional<CheckResult> latest = checks.latest(id);
         long tagRows = countTags(id);
         long resultRows = countResults(id);
 
