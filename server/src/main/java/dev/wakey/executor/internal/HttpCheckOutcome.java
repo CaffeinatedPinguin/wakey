@@ -3,6 +3,7 @@ package dev.wakey.executor.internal;
 import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.ErrorCategory;
+import java.time.Clock;
 import java.time.Instant;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
@@ -38,18 +39,15 @@ final class HttpCheckOutcome {
                 phasesJson);
     }
 
-    CheckResult failure(Start start, HttpCheckPhases phases) {
+    Start start(Clock clock) {
+        return new Start(clock.instant(), System.nanoTime());
+    }
+
+    CheckResult failure(Start start, HttpCheckPhases phases, FailureCause cause) {
         String phasesJson = phasesJson(phases);
         int durationMs = durationMs(start.startedNanos());
         return new CheckResult(
-                null,
-                start.checkedAt(),
-                CheckState.DOWN,
-                ErrorCategory.TARGET_DOWN,
-                null,
-                durationMs,
-                null,
-                phasesJson);
+                null, start.checkedAt(), cause.state(), cause.category(), null, durationMs, null, phasesJson);
     }
 
     private int durationMs(long startedNanos) {
@@ -68,4 +66,43 @@ final class HttpCheckOutcome {
 
     /** The moment and start mark of one check, shared by both result paths. */
     record Start(Instant checkedAt, long startedNanos) {}
+
+    /**
+     * Why a check produced no answer. A location failure never proves the target down; only an
+     * answer from the target, or a name that does not exist, does.
+     */
+    enum FailureCause {
+        BLOCKED_EGRESS(CheckState.UNKNOWN, ErrorCategory.LOCATION_NETWORK, false),
+        DNS_FAILURE(CheckState.UNKNOWN, ErrorCategory.LOCATION_NETWORK, false),
+        BUDGET_EXHAUSTED(CheckState.UNKNOWN, ErrorCategory.LOCATION_NETWORK, false),
+        LOCAL_NETWORK_ERROR(CheckState.UNKNOWN, ErrorCategory.LOCATION_NETWORK, false),
+        DNS_NOT_FOUND(CheckState.DOWN, ErrorCategory.TARGET_DOWN, false),
+        TARGET_TLS_ERROR(CheckState.DOWN, ErrorCategory.TARGET_DOWN, false),
+        TARGET_TIMEOUT(CheckState.DOWN, ErrorCategory.TARGET_DOWN, false),
+        TARGET_REFUSED(CheckState.DOWN, ErrorCategory.TARGET_DOWN, true);
+
+        private final CheckState state;
+
+        private final ErrorCategory category;
+
+        private final boolean nextAddress;
+
+        FailureCause(CheckState state, ErrorCategory category, boolean nextAddress) {
+            this.state = state;
+            this.category = category;
+            this.nextAddress = nextAddress;
+        }
+
+        CheckState state() {
+            return state;
+        }
+
+        ErrorCategory category() {
+            return category;
+        }
+
+        boolean tryNextAddress() {
+            return nextAddress;
+        }
+    }
 }

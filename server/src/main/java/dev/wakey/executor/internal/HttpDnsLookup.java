@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The production lookup: a Netty DNS resolver on its own event loop, asking for A and AAAA records
@@ -24,15 +25,17 @@ final class HttpDnsLookup implements AutoCloseable {
 
     private static final int DNS_THREADS = 1;
 
+    private static final long QUERY_TIMEOUT_MARGIN_MILLIS = 1_000L;
+
     private final EventLoopGroup eventLoops = new MultiThreadIoEventLoopGroup(DNS_THREADS, NioIoHandler.newFactory());
 
     List<InetAddress> resolve(String host, Duration timeout) {
-        long timeoutMillis = Math.max(1L, timeout.toMillis());
+        long timeoutMillis = Math.max(0L, timeout.toMillis());
         EventLoop eventLoop = eventLoops.next();
         DnsNameResolver resolver = new DnsNameResolverBuilder(eventLoop)
                 .datagramChannelType(NioDatagramChannel.class)
                 .resolvedAddressTypes(ResolvedAddressTypes.IPV4_PREFERRED)
-                .queryTimeoutMillis(timeoutMillis)
+                .queryTimeoutMillis(timeoutMillis + QUERY_TIMEOUT_MARGIN_MILLIS)
                 .build();
         try {
             Future<List<InetAddress>> future = resolver.resolveAll(host);
@@ -40,11 +43,23 @@ final class HttpDnsLookup implements AutoCloseable {
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("DNS lookup interrupted for " + host, exception);
-        } catch (ExecutionException | TimeoutException exception) {
-            throw new IllegalStateException("DNS lookup failed for " + host, exception);
+        } catch (TimeoutException exception) {
+            throw new IllegalStateException("DNS lookup timed out for " + host, exception);
+        } catch (ExecutionException exception) {
+            throw lookupFailure(host, exception.getCause());
         } finally {
             resolver.close();
         }
+    }
+
+    private static IllegalStateException lookupFailure(String host, @Nullable Throwable error) {
+        IllegalStateException failure;
+        if (error == null) {
+            failure = new IllegalStateException("DNS lookup failed for " + host);
+        } else {
+            failure = new IllegalStateException("DNS lookup failed for " + host, error);
+        }
+        return failure;
     }
 
     @Override

@@ -8,6 +8,8 @@ import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import java.time.Clock;
 import javax.net.ssl.SSLException;
+import javax.net.ssl.TrustManagerFactory;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.ObjectMapper;
@@ -30,16 +32,29 @@ class HttpCheckConfiguration {
 
     @Bean
     HttpCheckEnvironment httpCheckEnvironment(EgressPolicy egressPolicy, HttpDnsLookup dnsLookup) throws SSLException {
-        SslContext sslContext = SslContextBuilder.forClient()
-                .applicationProtocolConfig(ALPN)
-                .endpointIdentificationAlgorithm("HTTPS")
-                .build();
-        return new HttpCheckEnvironment(egressPolicy::allows, dnsLookup::resolve, sslContext);
+        return new HttpCheckEnvironment(egressPolicy::allowsAll, dnsLookup::resolve, clientSslContext());
     }
 
     @Bean
     CheckExecutor httpCheckExecutor(HttpCheckEnvironment environment, Clock clock, ObjectMapper objectMapper) {
         HttpCheckOutcome outcome = new HttpCheckOutcome(objectMapper);
         return new HttpCheckExecutor(environment, clock, outcome);
+    }
+
+    /**
+     * The one TLS client context of a check: ALPN for HTTP/2 and host name verification. Tests pass
+     * their own trust manager; production keeps the JDK defaults.
+     */
+    static SslContext clientSslContext() throws SSLException {
+        return clientSslContext(null);
+    }
+
+    static SslContext clientSslContext(@Nullable TrustManagerFactory trustManager) throws SSLException {
+        SslContextBuilder builder =
+                SslContextBuilder.forClient().applicationProtocolConfig(ALPN).endpointIdentificationAlgorithm("HTTPS");
+        if (trustManager != null) {
+            builder.trustManager(trustManager);
+        }
+        return builder.build();
     }
 }

@@ -35,6 +35,11 @@ final class HttpCheckPhases {
         mark(firstByteNanos);
     }
 
+    /** Tells whether the TCP connection was established before the failure. */
+    boolean isConnected() {
+        return connectNanos.get() != UNSET;
+    }
+
     /** The total wall time of the check so far. */
     long totalMillis() {
         return elapsed(startedNanos, System.nanoTime());

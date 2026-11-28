@@ -66,7 +66,8 @@ wakey:
     session-max-age: 12h
   egress:
     # A self-hosted instance that monitors LAN targets may allow private and CGNAT ranges.
-    # Loopback, unspecified, cloud metadata and multicast stay blocked in every configuration.
+    # Cloud metadata (169.254.169.254, 100.100.100.200, fd00:ec2::254), loopback, unspecified,
+    # link-local, multicast, broadcast and reserved ranges stay blocked in every configuration.
     allow-private-networks: false
 
 logging:

@@ -84,6 +84,24 @@ class HttpCheckExecutorTlsTest {
         }
     }
 
+    @Test
+    void theProductionTlsContextVerifiesTheHostName() throws IOException {
+        // given
+        try (HttpsTestServer server = new HttpsTestServer(200)) {
+            HttpCheckExecutor executor = HttpCheckFixture.executor(address -> true, HttpTestTls.clientContext());
+            int port = server.port();
+
+            // when
+            CheckResult matching = executor.execute(HttpCheckFixture.httpsCheck("check.test", port));
+            CheckResult mismatched = executor.execute(HttpCheckFixture.httpsCheck("other.test", port));
+
+            // then
+            assertThat(matching.state()).isEqualTo(CheckState.UP);
+            assertThat(mismatched.state()).isEqualTo(CheckState.DOWN);
+            assertThat(mismatched.errorCategory()).isEqualTo(ErrorCategory.TARGET_DOWN);
+        }
+    }
+
     private static boolean tlsPhaseRecorded(CheckResult result) {
         String phasesJson = Objects.requireNonNull(result.phases());
         var phases = HttpCheckFixture.mapper().readTree(phasesJson);

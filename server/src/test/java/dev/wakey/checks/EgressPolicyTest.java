@@ -29,6 +29,9 @@ class EgressPolicyTest {
                 "255.255.255.255",
                 "192.0.2.1",
                 "198.51.100.1",
+                "198.18.0.1",
+                "198.19.255.254",
+                "192.0.0.1",
                 "203.0.113.1",
                 "2001:db8::1",
                 "fc00::1",
@@ -111,6 +114,21 @@ class EgressPolicyTest {
         assertThat(metadataAllowed).isFalse();
         assertThat(ipv6MetadataAllowed).isFalse();
         assertThat(multicastAllowed).isFalse();
+    }
+
+    @Test
+    void cloudMetadataStaysBlockedWhenPrivateNetworksAreAllowed() {
+        // given
+        EgressPolicy permissive = new EgressPolicy(new EgressProperties(true));
+        List<String> metadata = List.of("169.254.169.254", "100.100.100.200", "fd00:ec2::254");
+
+        // when
+        List<String> allowed = metadata.stream()
+                .filter(literal -> permissive.allows(address(literal)))
+                .toList();
+
+        // then
+        assertThat(allowed).isEmpty();
     }
 
     private boolean allows(String literal) {

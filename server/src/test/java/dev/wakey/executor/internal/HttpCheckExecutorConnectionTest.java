@@ -3,7 +3,10 @@ package dev.wakey.executor.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.wakey.checks.CheckResult;
+import dev.wakey.checks.CheckState;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.util.List;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
 
@@ -64,6 +67,27 @@ class HttpCheckExecutorConnectionTest {
             assertThat(connectRecorded).isTrue();
             assertThat(firstByteRecorded).isTrue();
             assertThat(totalRecorded).isTrue();
+        }
+    }
+
+    @Test
+    void theNextAddressIsTriedWhenTheFirstDoesNotConnect() throws IOException {
+        // given
+        try (HttpTestServer server = new HttpTestServer(200)) {
+            InetAddress refused = InetAddress.ofLiteral("127.0.0.2");
+            HttpCheckEnvironment environment = HttpCheckFixture.environment(
+                    addresses -> true,
+                    HttpCheckFixture.sslContext(),
+                    (host, timeout) -> List.of(refused, HttpCheckFixture.LOOPBACK));
+
+            // when
+            int port = server.port();
+            HttpCheckExecutor executor = HttpCheckFixture.executor(environment);
+            CheckResult result = executor.execute(HttpCheckFixture.check(port));
+
+            // then
+            assertThat(result.state()).isEqualTo(CheckState.UP);
+            assertThat(server.requests()).isEqualTo(1);
         }
     }
 }

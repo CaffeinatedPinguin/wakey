@@ -12,6 +12,7 @@ import java.security.cert.Certificate;
 import java.security.cert.X509Certificate;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManagerFactory;
 import org.jspecify.annotations.Nullable;
 
 /** Loads the test-only PKCS12 key and certificate and builds the matching client trust context. */
@@ -59,18 +60,27 @@ final class HttpTestTls {
 
     static SslContext clientContext() {
         try {
-            Certificate certificate = keyStore().getCertificate(ALIAS);
-            if (!(certificate instanceof X509Certificate x509)) {
-                throw new IllegalStateException("Missing test certificate " + ALIAS);
-            }
-            return SslContextBuilder.forClient()
-                    .trustManager(x509)
-                    .applicationProtocolConfig(ALPN)
-                    .endpointIdentificationAlgorithm("HTTPS")
-                    .build();
+            return HttpCheckConfiguration.clientSslContext(trustManagerFactory());
         } catch (GeneralSecurityException | IOException exception) {
             throw new IllegalStateException("Cannot build the test TLS client context", exception);
         }
+    }
+
+    private static TrustManagerFactory trustManagerFactory() throws GeneralSecurityException, IOException {
+        KeyStore trustStore = KeyStore.getInstance("PKCS12");
+        trustStore.load(null, null);
+        trustStore.setCertificateEntry(ALIAS, certificate());
+        TrustManagerFactory factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+        factory.init(trustStore);
+        return factory;
+    }
+
+    private static X509Certificate certificate() throws GeneralSecurityException, IOException {
+        Certificate certificate = keyStore().getCertificate(ALIAS);
+        if (!(certificate instanceof X509Certificate x509)) {
+            throw new IllegalStateException("Missing test certificate " + ALIAS);
+        }
+        return x509;
     }
 
     private static KeyStore keyStore() throws GeneralSecurityException, IOException {

@@ -9,9 +9,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * The one egress address policy every check applies before it connects. Public addresses pass,
- * private networks and CGNAT pass only on an instance that explicitly monitors a LAN, and
- * loopback, unspecified, link-local, metadata, multicast, broadcast and reserved addresses never
- * pass.
+ * private networks and CGNAT pass only on an instance that explicitly monitors a LAN. Cloud
+ * metadata addresses are always blocked, whatever the configuration, together with loopback,
+ * unspecified, link-local, multicast, broadcast and reserved ranges (documentation, the 198.18.0.0/15
+ * benchmarking range and 192.0.0.0/24).
  */
 @Component
 @Slf4j
@@ -23,6 +24,13 @@ public final class EgressPolicy {
     private static final int EMBEDDED_IPV4_OFFSET = 12;
 
     private static final int METADATA_LAST_OCTET = 254;
+
+    private static final int ALIBABA_METADATA_LAST_OCTET = 200;
+
+    private static final List<InetAddress> CLOUD_METADATA = List.of(
+            InetAddress.ofLiteral("169.254.169.254"),
+            InetAddress.ofLiteral("100.100.100.200"),
+            InetAddress.ofLiteral("fd00:ec2::254"));
 
     private final EgressProperties properties;
 
@@ -51,6 +59,9 @@ public final class EgressPolicy {
     }
 
     private @Nullable String rejectionReason(InetAddress address) {
+        if (CLOUD_METADATA.contains(address)) {
+            return "cloud-metadata";
+        }
         byte[] bytes = address.getAddress();
         @Nullable String reason;
         if (bytes.length == IPV4_LENGTH) {
@@ -97,12 +108,15 @@ public final class EgressPolicy {
     }
 
     private @Nullable String ipv4Reason(byte[] bytes, int offset) {
+        if (isCloudMetadataIpv4(bytes, offset)) {
+            return "cloud-metadata";
+        }
         @Nullable String reason = specialIpv4Reason(bytes, offset);
         if (reason == null) {
             reason = linkLocalIpv4Reason(bytes, offset);
         }
         if (reason == null) {
-            reason = documentationIpv4Reason(bytes, offset);
+            reason = reservedIpv4Reason(bytes, offset);
         }
         if (reason == null) {
             reason = privateIpv4Reason(bytes, offset);
@@ -126,19 +140,11 @@ public final class EgressPolicy {
     }
 
     private static @Nullable String linkLocalIpv4Reason(byte[] bytes, int offset) {
-        @Nullable String reason = null;
-        if (isLinkLocalIpv4(bytes, offset)) {
-            reason = isMetadataIpv4(bytes, offset) ? "cloud-metadata" : "link-local";
-        }
-        return reason;
+        return isLinkLocalIpv4(bytes, offset) ? "link-local" : null;
     }
 
-    private static @Nullable String documentationIpv4Reason(byte[] bytes, int offset) {
-        @Nullable String reason = null;
-        if (isDocumentationIpv4(bytes, offset)) {
-            reason = "reserved";
-        }
-        return reason;
+    private static @Nullable String reservedIpv4Reason(byte[] bytes, int offset) {
+        return isReservedIpv4(bytes, offset) ? "reserved" : null;
     }
 
     private @Nullable String privateIpv4Reason(byte[] bytes, int offset) {
@@ -173,13 +179,39 @@ public final class EgressPolicy {
         return linkLocal && host;
     }
 
+    private static boolean isCloudMetadataIpv4(byte[] bytes, int offset) {
+        boolean alibaba = octet(bytes, offset) == 100
+                && octet(bytes, offset + 1) == 100
+                && octet(bytes, offset + 2) == 100
+                && octet(bytes, offset + 3) == ALIBABA_METADATA_LAST_OCTET;
+        return isMetadataIpv4(bytes, offset) || alibaba;
+    }
+
+    private static boolean isReservedIpv4(byte[] bytes, int offset) {
+        return isDocumentationIpv4(bytes, offset)
+                || isBenchmarkIpv4(bytes, offset)
+                || isProtocolAssignmentsIpv4(bytes, offset);
+    }
+
     private static boolean isDocumentationIpv4(byte[] bytes, int offset) {
-        boolean testNet = octet(bytes, offset) == 192 && octet(bytes, offset + 1) == 0 && octet(bytes, offset + 2) == 2;
-        boolean benchmark =
-                octet(bytes, offset) == 198 && octet(bytes, offset + 1) == 51 && octet(bytes, offset + 2) == 100;
-        boolean documentation =
-                octet(bytes, offset) == 203 && octet(bytes, offset + 1) == 0 && octet(bytes, offset + 2) == 113;
-        return testNet || benchmark || documentation;
+        int first = octet(bytes, offset);
+        int second = octet(bytes, offset + 1);
+        int third = octet(bytes, offset + 2);
+        boolean testNet = first == 192 && second == 0 && third == 2;
+        boolean testNet2 = first == 198 && second == 51 && third == 100;
+        boolean documentation = first == 203 && second == 0 && third == 113;
+        return testNet || testNet2 || documentation;
+    }
+
+    private static boolean isBenchmarkIpv4(byte[] bytes, int offset) {
+        int second = octet(bytes, offset + 1);
+        return octet(bytes, offset) == 198 && (second == 18 || second == 19);
+    }
+
+    private static boolean isProtocolAssignmentsIpv4(byte[] bytes, int offset) {
+        int first = octet(bytes, offset);
+        int second = octet(bytes, offset + 1);
+        return first == 192 && second == 0 && octet(bytes, offset + 2) == 0;
     }
 
     private static boolean isPrivateIpv4(byte[] bytes, int offset) {
