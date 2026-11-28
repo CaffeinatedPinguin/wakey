@@ -5,9 +5,11 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.testsupport.ContractFile;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -34,19 +36,48 @@ class ZeroLimitValidationTest extends SecurityIntegrationTest {
 
     private static final CurrentUser ADMIN = new CurrentUser(ISSUER, "fixture-admin", true);
 
+    private static final List<String> HTTP_METHODS =
+            List.of("get", "put", "post", "delete", "patch", "head", "options", "trace");
+
     @Test
     void aZeroLimitIsAValidationProblemOnEveryList() throws Exception {
         // given
         String slug = uniqueSlug();
         bean(SpaceService.class).put(ADMIN, slug, "Zero limit", null);
-        List<String> paths =
-                List.of("/api/v1/spaces", "/api/v1/spaces/" + slug + "/members", "/api/v1/spaces/" + slug + "/checks");
+        List<String> paths = pathsWithLimit(slug);
 
         // when
         assertValidationProblem(paths, "0");
         assertValidationProblem(paths, "abc");
 
         // then every list answered a validation problem; the helper asserts each answer
+        assertThat(paths).isNotEmpty();
+    }
+
+    private static List<String> pathsWithLimit(String slug) throws Exception {
+        String contract = Files.readString(ContractFile.path());
+        JsonNode document = MAPPER.readTree(contract);
+        JsonNode paths = document.path("paths");
+        List<String> limited = new ArrayList<>();
+        for (String path : paths.propertyNames()) {
+            for (String method : HTTP_METHODS) {
+                JsonNode operation = paths.path(path).path(method);
+                if (!operation.isMissingNode() && hasLimit(operation.path("parameters"))) {
+                    limited.add(path.replace("{slug}", slug));
+                }
+            }
+        }
+        return limited;
+    }
+
+    private static boolean hasLimit(JsonNode parameters) {
+        for (JsonNode parameter : parameters) {
+            String name = parameter.path("name").asString();
+            if ("limit".equals(name)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void assertValidationProblem(List<String> paths, String limit) throws Exception {

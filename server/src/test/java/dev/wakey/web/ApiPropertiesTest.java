@@ -1,19 +1,39 @@
 package dev.wakey.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.catchThrowable;
 
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validation;
+import jakarta.validation.Validator;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class ApiPropertiesTest {
 
+    private static final Validator VALIDATOR =
+            Validation.buildDefaultValidatorFactory().getValidator();
+
     @Test
-    void aDefaultPageSizeAboveTheMaximumFailsTheConfiguration() {
+    void aDefaultPageSizeAboveTheMaximumFailsValidation() {
         // when
-        Throwable thrown = catchThrowable(() -> new ApiProperties(101, 100));
+        Set<ConstraintViolation<ApiProperties>> violations = VALIDATOR.validate(new ApiProperties(101, 100));
 
         // then
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        assertThat(violations).isNotEmpty();
+        assertThat(violations)
+                .anyMatch(
+                        violation -> violation.getPropertyPath().toString().equals("defaultPageSizeWithinTheMaximum"));
+    }
+
+    @Test
+    void nonPositivePageSizesFailValidation() {
+        // when
+        Set<ConstraintViolation<ApiProperties>> violations = VALIDATOR.validate(new ApiProperties(0, 0));
+
+        // then
+        assertThat(violations)
+                .extracting(violation -> violation.getPropertyPath().toString())
+                .contains("defaultPageSize", "maxPageSize");
     }
 
     @Test

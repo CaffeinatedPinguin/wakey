@@ -7,6 +7,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaConstructor;
+import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaParameter;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -15,6 +16,7 @@ import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -55,6 +57,45 @@ class ServerConventionsTest {
             "org.springframework.beans.factory.annotation.Value");
 
     private static final String SPRING_DATA_REPOSITORY = "org.springframework.data.repository.Repository";
+
+    private static final String PAGE_QUERY = "dev.wakey.web.PageQuery";
+
+    private static final String VALID = "jakarta.validation.Valid";
+
+    private static final String DEFAULT_VALUE = "org.springframework.boot.context.properties.bind.DefaultValue";
+
+    private static final ArchCondition<JavaMethod> VALIDATE_PAGE_QUERY_PARAMETERS =
+            new ArchCondition<>("mark a PageQuery parameter with @Valid") {
+                @Override
+                public void check(JavaMethod method, ConditionEvents events) {
+                    for (JavaParameter parameter : method.getParameters()) {
+                        String type = parameter.getRawType().getName();
+                        boolean pageQuery = PAGE_QUERY.equals(type);
+                        boolean validated = parameter.isAnnotatedWith(VALID);
+                        if (pageQuery && !validated) {
+                            String message = method.getFullName() + " takes a PageQuery without @Valid.";
+                            events.add(SimpleConditionEvent.violated(parameter, message));
+                        }
+                    }
+                }
+            };
+
+    private static final ArchCondition<JavaClass> NOT_USE_DEFAULT_VALUE = new ArchCondition<>("not use @DefaultValue") {
+        @Override
+        public void check(JavaClass javaClass, ConditionEvents events) {
+            for (JavaConstructor constructor : javaClass.getConstructors()) {
+                checkDefaultValue(constructor.getParameters(), javaClass, events);
+            }
+            for (JavaMethod method : javaClass.getMethods()) {
+                checkDefaultValue(method.getParameters(), javaClass, events);
+            }
+            for (JavaField field : javaClass.getFields()) {
+                if (field.isAnnotatedWith(DEFAULT_VALUE)) {
+                    addDefaultValueEvent(javaClass, events);
+                }
+            }
+        }
+    };
 
     private static final ArchCondition<JavaMethod> NOT_TAKE_HEADERS =
             new ArchCondition<>("not take request headers as parameters") {
@@ -182,6 +223,20 @@ class ServerConventionsTest {
             .resideInAPackage("io.swagger.v3.oas.annotations..")
             .because("API DTOs are separate records in the web layer (ADR 0006)");
 
+    private static final ArchRule PAGE_QUERY_PARAMETERS_ARE_VALIDATED = methods()
+            .that()
+            .areDeclaredInClassesThat()
+            .areAnnotatedWith(REST_CONTROLLER)
+            .should(VALIDATE_PAGE_QUERY_PARAMETERS)
+            .allowEmptyShould(true);
+
+    private static final ArchRule NO_DEFAULT_VALUE_IN_PROPERTY_CLASSES = classes()
+            .that()
+            .resideInAPackage("dev.wakey..")
+            .should(NOT_USE_DEFAULT_VALUE)
+            .because("defaults live only in application.yml")
+            .allowEmptyShould(true);
+
     private static boolean hasQualifiedParameter(JavaConstructor constructor) {
         for (JavaParameter parameter : constructor.getParameters()) {
             for (String qualifier : INJECTION_QUALIFIERS) {
@@ -191,6 +246,19 @@ class ServerConventionsTest {
             }
         }
         return false;
+    }
+
+    private static void checkDefaultValue(List<JavaParameter> parameters, JavaClass javaClass, ConditionEvents events) {
+        for (JavaParameter parameter : parameters) {
+            if (parameter.isAnnotatedWith(DEFAULT_VALUE)) {
+                addDefaultValueEvent(javaClass, events);
+            }
+        }
+    }
+
+    private static void addDefaultValueEvent(JavaClass javaClass, ConditionEvents events) {
+        String message = javaClass.getName() + " uses @DefaultValue; put the default in application.yml.";
+        events.add(SimpleConditionEvent.violated(javaClass, message));
     }
 
     @Test
@@ -236,5 +304,15 @@ class ServerConventionsTest {
     @Test
     void apiSchemasOnlyOnWebDtos() {
         API_SCHEMAS_ONLY_ON_WEB_DTOS.check(CLASSES);
+    }
+
+    @Test
+    void everyPageQueryParameterIsValidated() {
+        PAGE_QUERY_PARAMETERS_ARE_VALIDATED.check(CLASSES);
+    }
+
+    @Test
+    void noDefaultValueInPropertyClasses() {
+        NO_DEFAULT_VALUE_IN_PROPERTY_CLASSES.check(CLASSES);
     }
 }

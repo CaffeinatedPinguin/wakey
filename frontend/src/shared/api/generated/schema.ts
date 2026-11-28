@@ -1003,15 +1003,15 @@ export interface operations {
                 /** @description The opaque cursor of the next page */
                 cursor?: string;
                 /** @description Text matched against the name and the target */
-                q?: string | null;
+                q?: string;
                 /** @description The current state, derived from the newest result */
                 state?: components["schemas"]["CheckState"];
                 /** @description The protocol to measure */
                 type?: components["schemas"]["CheckType"];
                 /** @description A tag the check must carry */
-                tag?: string | null;
+                tag?: string;
                 /** @description The group name */
-                group?: string | null;
+                group?: string;
                 /** @description Why monitoring is paused */
                 pausedReason?: components["schemas"]["PausedReason"];
             };
@@ -1032,7 +1032,7 @@ export interface operations {
                     "application/json": components["schemas"]["CursorPageCheckResponse"];
                 };
             };
-            /** @description The cursor is invalid. */
+            /** @description The limit or the cursor is invalid. */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1198,15 +1198,15 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Text matched against the name and the target */
-                q?: string | null;
+                q?: string;
                 /** @description The current state, derived from the newest result */
                 state?: components["schemas"]["CheckState"];
                 /** @description The protocol to measure */
                 type?: components["schemas"]["CheckType"];
                 /** @description A tag the check must carry */
-                tag?: string | null;
+                tag?: string;
                 /** @description The group name */
-                group?: string | null;
+                group?: string;
                 /** @description Why monitoring is paused */
                 pausedReason?: components["schemas"]["PausedReason"];
             };
