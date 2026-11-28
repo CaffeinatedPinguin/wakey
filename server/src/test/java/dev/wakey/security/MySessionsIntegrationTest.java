@@ -6,6 +6,12 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import dev.wakey.audit.AuditActor;
+import dev.wakey.audit.AuditLog;
+import dev.wakey.audit.AuditOutcome;
+import dev.wakey.audit.AuditPage;
+import dev.wakey.audit.AuditRecord;
+import dev.wakey.audit.AuditSource;
 import dev.wakey.spaces.Space;
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;
@@ -57,6 +63,8 @@ class MySessionsIntegrationTest extends SecurityIntegrationTest {
     private static final String SESSION_COOKIE_PREFIX = SESSION_COOKIE_NAME + "=";
 
     private static final String ERROR_MEDIA_TYPE = "application/problem+json";
+
+    private static final String SESSION_OBJECT_TYPE = "session";
 
     private static final CurrentUser ADMIN = new CurrentUser(ISSUER, "fixture-admin", true);
 
@@ -137,6 +145,75 @@ class MySessionsIntegrationTest extends SecurityIntegrationTest {
         assertThat(contentTypeOf(result)).isEqualTo(ERROR_MEDIA_TYPE);
         assertThat(code).isEqualTo(CommonError.NOT_FOUND.getCode());
         assertThat(sessionCount(bob)).isEqualTo(1);
+    }
+
+    @Test
+    void revokingASessionIsAudited() throws Exception {
+        // given
+        String subject = uniqueSubject("audit-revoke");
+        Cookie currentCookie = login(subject);
+        login(subject);
+        String otherId = otherIdOf(currentCookie);
+
+        // when
+        MvcResult result = revokeSession(currentCookie, otherId);
+        AuditRecord entry = singleRevocation(subject, SecurityAuditAction.SESSION_REVOKED);
+
+        // then
+        JsonNode details = detailsOf(entry);
+        String issuer = details.path("issuer").asString();
+        int ended = details.path("ended").asInt();
+        assertThat(statusOf(result)).isEqualTo(204);
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.SESSION_REVOKED.getCode());
+        assertThat(entry.objectType()).isEqualTo(SESSION_OBJECT_TYPE);
+        assertThat(entry.objectId()).isEqualTo(subject);
+        assertThat(entry.actor()).isEqualTo(AuditActor.of(subject, false));
+        assertThat(entry.outcome()).isEqualTo(AuditOutcome.SUCCESS);
+        assertThat(entry.source()).isEqualTo(AuditSource.UI);
+        assertThat(issuer).isEqualTo(ISSUER);
+        assertThat(ended).isEqualTo(1);
+    }
+
+    @Test
+    void revokingAnUnknownSessionIsNotAudited() throws Exception {
+        // given
+        String subject = uniqueSubject("audit-unknown");
+        Cookie currentCookie = login(subject);
+        String unknownId = "unknown-" + UUID.randomUUID();
+
+        // when
+        MvcResult result = revokeSession(currentCookie, unknownId);
+        List<AuditRecord> entries = revocationsOf(subject, SecurityAuditAction.SESSION_REVOKED);
+
+        // then
+        assertThat(statusOf(result)).isEqualTo(404);
+        assertThat(entries).isEmpty();
+    }
+
+    @Test
+    void logoutEverywhereIsAudited() throws Exception {
+        // given
+        String subject = uniqueSubject("audit-everywhere");
+        Cookie currentCookie = login(subject);
+        login(subject);
+        login(subject);
+
+        // when
+        MvcResult result = revokeAllSessions(currentCookie);
+        AuditRecord entry = singleRevocation(subject, SecurityAuditAction.OTHER_SESSIONS_REVOKED);
+
+        // then
+        JsonNode details = detailsOf(entry);
+        String issuer = details.path("issuer").asString();
+        int ended = details.path("ended").asInt();
+        assertThat(statusOf(result)).isEqualTo(204);
+        assertThat(entry.action()).isEqualTo(SecurityAuditAction.OTHER_SESSIONS_REVOKED.getCode());
+        assertThat(entry.objectType()).isEqualTo(SESSION_OBJECT_TYPE);
+        assertThat(entry.objectId()).isEqualTo(subject);
+        assertThat(entry.actor()).isEqualTo(AuditActor.of(subject, false));
+        assertThat(entry.outcome()).isEqualTo(AuditOutcome.SUCCESS);
+        assertThat(issuer).isEqualTo(ISSUER);
+        assertThat(ended).isEqualTo(2);
     }
 
     @Test
@@ -367,6 +444,24 @@ class MySessionsIntegrationTest extends SecurityIntegrationTest {
     private static JsonNode jsonOf(MvcResult result) throws Exception {
         String content = result.getResponse().getContentAsString();
         return MAPPER.readTree(content);
+    }
+
+    private static JsonNode detailsOf(AuditRecord entry) {
+        return MAPPER.readTree(entry.details());
+    }
+
+    private AuditRecord singleRevocation(String subject, SecurityAuditAction action) {
+        List<AuditRecord> entries = revocationsOf(subject, action);
+        assertThat(entries).hasSize(1);
+        return entries.getFirst();
+    }
+
+    private List<AuditRecord> revocationsOf(String subject, SecurityAuditAction action) {
+        AuditPage page = new AuditPage(null, 20);
+        List<AuditRecord> history = bean(AuditLog.class).history(null, SESSION_OBJECT_TYPE, subject, page);
+        return history.stream()
+                .filter(record -> record.action().equals(action.getCode()))
+                .toList();
     }
 
     private static String uniqueSubject(String prefix) {
