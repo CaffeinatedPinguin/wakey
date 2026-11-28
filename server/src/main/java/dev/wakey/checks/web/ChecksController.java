@@ -3,7 +3,6 @@ package dev.wakey.checks.web;
 import dev.wakey.checks.CheckService;
 import dev.wakey.spaces.web.SpaceReader;
 import dev.wakey.spaces.web.SpaceWriter;
-import dev.wakey.web.ApiPaths;
 import dev.wakey.web.ApiProperties;
 import dev.wakey.web.CursorPage;
 import dev.wakey.web.PageQuery;
@@ -14,7 +13,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -24,7 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
  * and the DTO factories, while all rules live in {@link CheckService}.
  */
 @RestController
-@RequestMapping(ApiPaths.API_V1 + "/spaces/{slug}/checks")
 @Tag(name = "checks")
 @RequiredArgsConstructor
 final class ChecksController {

@@ -14,9 +14,9 @@ import org.springframework.web.util.UriComponentsBuilder;
 /** The cursor and link helpers of the spaces HTTP surface. */
 final class SpacesHttp {
 
-    static final String PATH = ApiPaths.API_V1 + "/spaces";
+    static final String PATH = ApiPaths.SPACES;
 
-    static final String MEMBERS_PATH = PATH + "/{slug}/members";
+    static final String MEMBERS_PATH = ApiPaths.SPACE + "/members";
 
     private static final String MEMBER_SEPARATOR = ":";
 

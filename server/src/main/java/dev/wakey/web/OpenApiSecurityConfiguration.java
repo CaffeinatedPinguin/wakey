@@ -1,35 +1,37 @@
-package dev.wakey.tokens.web;
+package dev.wakey.web;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 import org.springdoc.core.customizers.GlobalOpenApiCustomizer;
+import org.springframework.boot.web.server.autoconfigure.ServerProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /** Documents the two ways into the public API: a bearer token and the browser session cookie. */
 @Configuration(proxyBeanMethods = false)
-class TokenOpenApiConfiguration {
+public class OpenApiSecurityConfiguration {
 
-    static final String BEARER_AUTH = "bearerAuth";
+    private static final String BEARER_AUTH = "bearerAuth";
 
-    static final String SESSION_AUTH = "sessionAuth";
+    public static final String SESSION_AUTH = "sessionAuth";
 
     private static final String BEARER_FORMAT = "wakey API token";
 
-    private static final String SESSION_COOKIE = "SESSION";
+    private static final String CSRF_HEADER = "X-XSRF-TOKEN";
 
     @Bean
-    GlobalOpenApiCustomizer securitySchemes() {
-        return TokenOpenApiConfiguration::documentSchemes;
+    GlobalOpenApiCustomizer securitySchemes(ServerProperties serverProperties) {
+        return openApi -> documentSchemes(openApi, sessionCookieName(serverProperties));
     }
 
-    private static void documentSchemes(OpenAPI openApi) {
+    private static void documentSchemes(OpenAPI openApi, String sessionCookie) {
         Components components = Objects.requireNonNullElseGet(openApi.getComponents(), Components::new);
         components.addSecuritySchemes(BEARER_AUTH, bearerScheme());
-        components.addSecuritySchemes(SESSION_AUTH, sessionScheme());
+        components.addSecuritySchemes(SESSION_AUTH, sessionScheme(sessionCookie));
         openApi.setComponents(components);
         openApi.addSecurityItem(new SecurityRequirement().addList(BEARER_AUTH));
         openApi.addSecurityItem(new SecurityRequirement().addList(SESSION_AUTH));
@@ -44,13 +46,21 @@ class TokenOpenApiConfiguration {
         return scheme;
     }
 
-    private static SecurityScheme sessionScheme() {
+    private static SecurityScheme sessionScheme(String cookieName) {
         SecurityScheme scheme = new SecurityScheme();
         scheme.setType(SecurityScheme.Type.APIKEY);
         scheme.setIn(SecurityScheme.In.COOKIE);
-        scheme.setName(SESSION_COOKIE);
-        scheme.setDescription(
-                "The browser session cookie; state-changing requests also send the X-XSRF-TOKEN CSRF header");
+        scheme.setName(cookieName);
+        String description =
+                "The browser session cookie; state-changing requests also send the " + CSRF_HEADER + " CSRF header";
+        scheme.setDescription(description);
         return scheme;
+    }
+
+    private static String sessionCookieName(ServerProperties serverProperties) {
+        @Nullable
+        String cookieName =
+                serverProperties.getServlet().getSession().getCookie().getName();
+        return Objects.requireNonNull(cookieName, "server.servlet.session.cookie.name");
     }
 }

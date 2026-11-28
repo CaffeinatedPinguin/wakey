@@ -1,5 +1,8 @@
 package dev.wakey.checks.web;
 
+import dev.wakey.checks.CheckState;
+import dev.wakey.checks.CheckType;
+import dev.wakey.checks.PausedReason;
 import io.swagger.v3.core.util.RefUtils;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.media.Schema;
@@ -10,12 +13,18 @@ import org.springdoc.core.customizers.GlobalOperationCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** References the named enum schemas from the checks query parameters, which springdoc keeps inline. */
+/**
+ * References the named enum schemas from the checks query parameters, which springdoc keeps inline.
+ * The mapper cannot be derived from the record components without reflection, which the static
+ * checks forbid, so the parameter names are declared next to the operation here.
+ */
 @Configuration(proxyBeanMethods = false)
 class ChecksWebConfiguration {
 
-    private static final Map<String, String> ENUM_SCHEMAS =
-            Map.of("state", "CheckState", "type", "CheckType", "pausedReason", "PausedReason");
+    private static final Map<String, Class<? extends Enum<?>>> ENUM_SCHEMAS = Map.of(
+            "state", CheckState.class,
+            "type", CheckType.class,
+            "pausedReason", PausedReason.class);
 
     @Bean
     GlobalOperationCustomizer enumParameterSchemas() {
@@ -37,9 +46,10 @@ class ChecksWebConfiguration {
     }
 
     private static void referenceEnumSchema(Parameter parameter) {
-        String schemaName = ENUM_SCHEMAS.get(parameter.getName());
+        Class<? extends Enum<?>> enumType = ENUM_SCHEMAS.get(parameter.getName());
         Schema<?> schema = parameter.getSchema();
-        if (schemaName != null && schema != null) {
+        if (enumType != null && schema != null) {
+            String schemaName = enumType.getSimpleName();
             schema.setEnum(null);
             schema.set$ref(RefUtils.constructRef(schemaName));
         }

@@ -7,6 +7,7 @@ import io.swagger.v3.oas.models.info.Info;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.springdoc.core.customizers.GlobalOperationCustomizer;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -35,9 +36,12 @@ public class ApiConfiguration {
                 .group(GROUP)
                 .pathsToMatch(ApiPaths.API_V1_ALL)
                 .addOpenApiCustomizer(openApi -> documentPublicApi(openApi, apiProperties, codes))
-                .addOperationCustomizer(OpenApiUnauthenticatedResponse.customizer(ERROR_SCHEMA_REF))
-                .addOperationCustomizer(OpenApiSlugNotFoundResponse.customizer(ERROR_SCHEMA_REF))
                 .build();
+    }
+
+    @Bean
+    GlobalOperationCustomizer errorResponses() {
+        return new OpenApiErrorResponses(ERROR_SCHEMA_REF);
     }
 
     private static void documentPublicApi(OpenAPI openApi, ApiProperties apiProperties, List<String> codes) {

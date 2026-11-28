@@ -2,6 +2,7 @@ package dev.wakey.spaces.web;
 
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.web.ApiException;
+import dev.wakey.web.ApiPaths;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
 import dev.wakey.web.TokenSpaces;
@@ -30,8 +31,6 @@ import org.springframework.web.servlet.HandlerMapping;
 @Component
 @RequiredArgsConstructor
 final class SpaceActors implements HandlerMethodArgumentResolver {
-
-    private static final String SLUG_VARIABLE = "slug";
 
     private final Map<Class<?>, Function<NativeWebRequest, Object>> resolvers = Map.of(
             CurrentUser.class, SpaceActors::currentUser,
@@ -120,7 +119,7 @@ final class SpaceActors implements HandlerMethodArgumentResolver {
                 request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
         String slug = "";
         if (variables instanceof Map<?, ?> map) {
-            Object value = map.get(SLUG_VARIABLE);
+            Object value = map.get(ApiPaths.SLUG_VARIABLE);
             if (value instanceof String found) {
                 slug = found;
             }

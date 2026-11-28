@@ -17,5 +17,5 @@ import org.springframework.web.bind.annotation.RequestMethod;
 @Documented
 @Operation(summary = "Read one check of a space with its newest result")
 @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
-@RequestMapping(path = "/{id}", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(path = CheckPaths.ITEM, method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
 @interface GetCheckOperation {}

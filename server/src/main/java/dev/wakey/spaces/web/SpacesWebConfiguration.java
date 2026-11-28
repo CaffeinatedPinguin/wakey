@@ -3,6 +3,7 @@ package dev.wakey.spaces.web;
 import dev.wakey.spaces.SpaceError;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceSlug;
+import dev.wakey.web.ApiPaths;
 import dev.wakey.web.ErrorCodeSet;
 import io.swagger.v3.core.util.RefUtils;
 import io.swagger.v3.oas.models.Components;
@@ -29,8 +30,6 @@ class SpacesWebConfiguration {
     private static final String SPACE_ROLE_REF = RefUtils.constructRef(SPACE_ROLE_SCHEMA);
 
     private static final String ROLE_PROPERTY = "role";
-
-    private static final String SLUG_PARAMETER = "slug";
 
     private static final String PATH_LOCATION = "path";
 
@@ -70,7 +69,7 @@ class SpacesWebConfiguration {
     }
 
     private static boolean isSlugPath(Parameter parameter) {
-        return SLUG_PARAMETER.equals(parameter.getName()) && PATH_LOCATION.equals(parameter.getIn());
+        return ApiPaths.SLUG_VARIABLE.equals(parameter.getName()) && PATH_LOCATION.equals(parameter.getIn());
     }
 
     private static void makeSpaceResponseRoleNullable(OpenAPI openApi) {

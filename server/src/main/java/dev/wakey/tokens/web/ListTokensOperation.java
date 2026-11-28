@@ -1,5 +1,6 @@
 package dev.wakey.tokens.web;
 
+import dev.wakey.web.OpenApiSecurityConfiguration;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -18,6 +19,6 @@ import org.springframework.web.bind.annotation.RequestMethod;
 @Documented
 @Operation(operationId = "listTokens", summary = "List the caller's API tokens in a space")
 @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
-@SecurityRequirement(name = TokenOpenApiConfiguration.SESSION_AUTH)
+@SecurityRequirement(name = OpenApiSecurityConfiguration.SESSION_AUTH)
 @RequestMapping(path = TokenPaths.COLLECTION, method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
 @interface ListTokensOperation {}

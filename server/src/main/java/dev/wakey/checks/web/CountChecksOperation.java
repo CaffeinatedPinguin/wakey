@@ -17,5 +17,5 @@ import org.springframework.web.bind.annotation.RequestMethod;
 @Documented
 @Operation(summary = "Count the checks of a space by state")
 @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
-@RequestMapping(path = "/counts", method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
+@RequestMapping(path = CheckPaths.COUNTS, method = RequestMethod.GET, produces = MediaType.APPLICATION_JSON_VALUE)
 @interface CountChecksOperation {}
