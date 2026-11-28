@@ -8,6 +8,7 @@
             "description" : "The OIDC issuer of the member",
             "example" : "https://issuer.example.com",
             "maxLength" : 255,
+            "minLength" : 0,
             "type" : "string"
           },
           "role" : {
@@ -18,6 +19,7 @@
             "description" : "The OIDC subject of the member",
             "example" : "user-42",
             "maxLength" : 255,
+            "minLength" : 0,
             "type" : "string"
           }
         },
@@ -1939,6 +1941,7 @@
           "schema" : {
             "description" : "The OIDC issuer of the member",
             "maxLength" : 255,
+            "minLength" : 0,
             "type" : "string"
           }
         }, {
@@ -1949,6 +1952,7 @@
           "schema" : {
             "description" : "The OIDC subject of the member",
             "maxLength" : 255,
+            "minLength" : 0,
             "type" : "string"
           }
         } ],
@@ -2160,6 +2164,7 @@
           "schema" : {
             "description" : "The OIDC issuer of the member",
             "maxLength" : 255,
+            "minLength" : 0,
             "type" : "string"
           }
         }, {
@@ -2170,6 +2175,7 @@
           "schema" : {
             "description" : "The OIDC subject of the member",
             "maxLength" : 255,
+            "minLength" : 0,
             "type" : "string"
           }
         } ],

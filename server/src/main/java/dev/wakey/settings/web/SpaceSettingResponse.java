@@ -3,7 +3,6 @@ package dev.wakey.settings.web;
 import dev.wakey.settings.EffectiveSetting;
 import dev.wakey.settings.EffectiveSettingEntry;
 import dev.wakey.settings.EffectiveSettings;
-import dev.wakey.settings.Language;
 import dev.wakey.settings.SettingDefinition;
 import dev.wakey.settings.SettingGroup;
 import dev.wakey.settings.SettingSource;
@@ -58,7 +57,7 @@ public record SpaceSettingResponse(
                 requiredMode = Schema.RequiredMode.NOT_REQUIRED,
                 nullable = true)
         @Nullable
-        List<Language> options,
+        List<String> options,
 
         @Schema(
                 description = "The effective lower bound, or null",

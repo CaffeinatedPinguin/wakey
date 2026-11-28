@@ -3,6 +3,7 @@ package dev.wakey.web;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
+import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,13 +49,15 @@ final class ApiFieldErrors {
     }
 
     private static ApiFieldError fieldError(ConstraintViolation<?> violation) {
-        String annotation = violation
-                .getConstraintDescriptor()
-                .getAnnotation()
-                .annotationType()
-                .getSimpleName();
+        Class<? extends Annotation> annotationType =
+                violation.getConstraintDescriptor().getAnnotation().annotationType();
         String pointer = pointerOf(violation.getPropertyPath());
-        return new ApiFieldError(pointer, snakeCase(annotation), paramsOf(violation));
+        return new ApiFieldError(pointer, codeOf(annotationType), paramsOf(violation));
+    }
+
+    /** The wire code of one constraint annotation; the single place the naming convention lives. */
+    static String codeOf(Class<? extends Annotation> annotationType) {
+        return snakeCase(annotationType.getSimpleName());
     }
 
     private static Map<String, Object> paramsOf(FieldError error) {

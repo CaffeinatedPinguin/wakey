@@ -1,6 +1,7 @@
 package dev.wakey.settings;
 
 import com.fasterxml.jackson.annotation.JsonValue;
+import java.util.Arrays;
 import lombok.RequiredArgsConstructor;
 
 /** The supported languages; the code is the stored and reported setting value. */
@@ -19,11 +20,6 @@ public enum Language {
 
     /** Whether the given stored value names a supported language. */
     public static boolean isSupported(String value) {
-        for (Language language : values()) {
-            if (language.code.equals(value)) {
-                return true;
-            }
-        }
-        return false;
+        return Arrays.stream(values()).anyMatch(language -> language.code.equals(value));
     }
 }
