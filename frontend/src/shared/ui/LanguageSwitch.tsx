@@ -1,7 +1,7 @@
 import { SegmentedControl } from '@mantine/core'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
-import { commonResources } from '../../shared/i18n/resources'
+import { commonResources } from '../i18n/resources'
 
 // The interface languages are the keys of the translation resources, so a
 // language added there reaches the switcher without a second list to edit.

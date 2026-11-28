@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { LIST_CHECKS_QUERY_Q_MAX_LENGTH } from '../../../shared/api/generated/limits'
-import type { CheckState, CheckType, PausedReason } from '../../../shared/api/generated/enums'
+import type { CheckState, CheckType } from '../../../shared/api/generated/enums'
 import type { ListFilters } from '../list/types'
 import type { CheckApiFilters } from './checks.api'
 import { checkStateSchema, checkTypeSchema, pausedReasonSchema } from './checks.schemas'
@@ -38,20 +38,21 @@ function first<Value extends string>(values: readonly Value[] | undefined): Valu
   return values?.[0]
 }
 
-export interface ChecksSearch {
-  q?: string | undefined
-  state?: CheckState[] | undefined
-  type?: CheckType[] | undefined
-  tag?: string[] | undefined
-  group?: string[] | undefined
-  pausedReason?: PausedReason[] | undefined
-}
+export const checksSearchSchema = z.object({
+  q: z.preprocess(queryText, z.string().optional().catch(undefined)),
+  state: z.preprocess(singleParam, z.array(checkStateSchema).optional().catch(undefined)),
+  type: z.preprocess(singleParam, z.array(checkTypeSchema).optional().catch(undefined)),
+  tag: z.preprocess(singleParam, z.array(z.string()).optional().catch(undefined)),
+  group: z.preprocess(singleParam, z.array(z.string()).optional().catch(undefined)),
+  pausedReason: z.preprocess(singleParam, z.array(pausedReasonSchema).optional().catch(undefined)),
+})
 
-// One row per filter: the URL schema and the projections into the URL, the
-// list and the API query. Adding a filter touches this table only.
+export type ChecksSearch = z.infer<typeof checksSearchSchema>
+
+// One row per filter: the projections into the URL, the list and the API query.
+// Adding a filter is one row here plus one line in each function below.
 const FILTERS = {
   q: {
-    url: z.preprocess(queryText, z.string().optional().catch(undefined)),
     list: (search: ChecksSearch): string => search.q ?? '',
     active: (search: ChecksSearch): boolean => search.q !== undefined,
     keep: (search: ChecksSearch): Partial<ChecksSearch> =>
@@ -62,7 +63,6 @@ const FILTERS = {
       search.q === undefined ? {} : { q: search.q },
   },
   state: {
-    url: z.preprocess(singleParam, z.array(checkStateSchema).optional().catch(undefined)),
     list: (search: ChecksSearch): CheckState[] => search.state ?? [],
     active: (search: ChecksSearch): boolean => (search.state?.length ?? 0) > 0,
     keep: (search: ChecksSearch): Partial<ChecksSearch> =>
@@ -75,7 +75,6 @@ const FILTERS = {
     },
   },
   type: {
-    url: z.preprocess(singleParam, z.array(checkTypeSchema).optional().catch(undefined)),
     list: (search: ChecksSearch): CheckType[] => search.type ?? [],
     active: (search: ChecksSearch): boolean => (search.type?.length ?? 0) > 0,
     keep: (search: ChecksSearch): Partial<ChecksSearch> =>
@@ -88,7 +87,6 @@ const FILTERS = {
     },
   },
   tag: {
-    url: z.preprocess(singleParam, z.array(z.string()).optional().catch(undefined)),
     list: (search: ChecksSearch): string[] => search.tag ?? [],
     active: (search: ChecksSearch): boolean => (search.tag?.length ?? 0) > 0,
     keep: (search: ChecksSearch): Partial<ChecksSearch> =>
@@ -101,7 +99,6 @@ const FILTERS = {
     },
   },
   group: {
-    url: z.preprocess(singleParam, z.array(z.string()).optional().catch(undefined)),
     list: (search: ChecksSearch): string[] => search.group ?? [],
     active: (search: ChecksSearch): boolean => (search.group?.length ?? 0) > 0,
     keep: (search: ChecksSearch): Partial<ChecksSearch> =>
@@ -114,7 +111,6 @@ const FILTERS = {
     },
   },
   pausedReason: {
-    url: z.preprocess(singleParam, z.array(pausedReasonSchema).optional().catch(undefined)),
     active: (search: ChecksSearch): boolean => (search.pausedReason?.length ?? 0) > 0,
     keep: (search: ChecksSearch): Partial<ChecksSearch> =>
       search.pausedReason === undefined ? {} : { pausedReason: search.pausedReason },
@@ -124,15 +120,6 @@ const FILTERS = {
     },
   },
 }
-
-export const checksSearchSchema = z.object({
-  q: FILTERS.q.url,
-  state: FILTERS.state.url,
-  type: FILTERS.type.url,
-  tag: FILTERS.tag.url,
-  group: FILTERS.group.url,
-  pausedReason: FILTERS.pausedReason.url,
-})
 
 function compact(search: ChecksSearch): ChecksSearch {
   return {

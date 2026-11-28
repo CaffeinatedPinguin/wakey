@@ -9,6 +9,7 @@ export interface SpaceSummary {
 // administrator comes from the `me` query, not from the space.
 export interface SpaceDetail extends SpaceSummary {
   role: SpaceRole | null
+  version: number
 }
 
 export const SpacesStatus = {
