@@ -25,6 +25,10 @@ public final class ApiTokenAuthentication extends TokenScopedAuthentication {
         this.identity = identity;
     }
 
+    TokenIdentity identity() {
+        return identity;
+    }
+
     @Override
     public Object getPrincipal() {
         return identity.ownerSubject();

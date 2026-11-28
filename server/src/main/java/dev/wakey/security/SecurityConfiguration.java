@@ -1,5 +1,8 @@
 package dev.wakey.security;
 
+import dev.wakey.ratelimit.RateLimitProperties;
+import dev.wakey.ratelimit.RateLimiter;
+import dev.wakey.settings.SpaceSettings;
 import dev.wakey.tokens.ApiTokens;
 import dev.wakey.web.ApiPaths;
 import java.time.Clock;
@@ -38,6 +41,14 @@ class SecurityConfiguration {
     private final ForbiddenRequestLog forbidden;
 
     private final ApiTokens apiTokens;
+
+    private final RateLimiter rateLimiter;
+
+    private final RateLimitProperties rateLimitProperties;
+
+    private final SpaceSettings spaceSettings;
+
+    private final RejectionResponder rejectionResponder;
 
     @Bean
     @Order(1)
@@ -82,8 +93,14 @@ class SecurityConfiguration {
                 .headers(SecurityConfiguration::applyHeaders);
         SessionMaxAgeFilter maxAgeFilter = new SessionMaxAgeFilter(clock, properties.sessionMaxAge());
         http.addFilterBefore(maxAgeFilter, SecurityContextHolderFilter.class);
+        LoginRateLimitFilter loginLimit =
+                new LoginRateLimitFilter(rateLimiter, rateLimitProperties.login(), rejectionResponder);
+        http.addFilterBefore(loginLimit, SecurityContextHolderFilter.class);
         var tokenFilter = ApiTokenSecurity.authenticationFilter(apiTokens, unauthorized);
         http.addFilterBefore(tokenFilter, CsrfFilter.class);
+        ApiTokenRateLimitFilter tokenLimit =
+                new ApiTokenRateLimitFilter(rateLimiter, spaceSettings, rejectionResponder);
+        http.addFilterAfter(tokenLimit, CsrfFilter.class);
         if (registrations.getIfAvailable() != null) {
             configureLogin(http, properties.frontendUrl());
         }

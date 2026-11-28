@@ -5,7 +5,6 @@ import dev.wakey.tokens.internal.SpaceAccess;
 import dev.wakey.tokens.internal.TokenAudit;
 import dev.wakey.tokens.internal.TokenEntity;
 import dev.wakey.tokens.internal.TokenProperties;
-import dev.wakey.tokens.internal.TokenSecrets;
 import dev.wakey.tokens.internal.TokenStore;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.CommonError;

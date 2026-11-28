@@ -1,6 +1,5 @@
 package dev.wakey.security.web;
 
-import dev.wakey.web.ApiPaths;
 import dev.wakey.web.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -13,10 +12,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 final class MeController {
 
-    private static final String ME_PATH = ApiPaths.API_V1 + "/me";
-
     @Operation(operationId = "getMe", summary = "Return the authenticated user")
-    @GetMapping(path = ME_PATH, produces = MediaType.APPLICATION_JSON_VALUE)
+    @GetMapping(path = MePaths.ME, produces = MediaType.APPLICATION_JSON_VALUE)
     MeResponse me(CurrentUser user) {
         return new MeResponse(user.issuer(), user.subject(), user.admin());
     }

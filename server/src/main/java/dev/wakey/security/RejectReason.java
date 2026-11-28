@@ -12,7 +12,9 @@ enum RejectReason {
     CSRF_TOKEN_INVALID("csrf-token-invalid"),
     MISSING_AUTHENTICATION("missing-authentication"),
     INVALID_TOKEN("invalid-token"),
-    INSUFFICIENT_SCOPE("insufficient-scope");
+    INSUFFICIENT_SCOPE("insufficient-scope"),
+    RATE_LIMITED_PLAN("plan-limit"),
+    RATE_LIMITED_LOGIN("too-many-attempts");
 
     private final String wireName;
 }

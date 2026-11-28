@@ -6,6 +6,7 @@ import { commonResources } from '../i18n/resources'
 import { ApiException, ClientErrorCode } from './apiException'
 import { apiErrorMessage, applyApiException } from './formErrors'
 import { ErrorCode } from './generated/enums'
+import { HttpStatus } from './httpStatus'
 
 interface TestFormValues {
   name: string
@@ -42,6 +43,22 @@ describe('server error translations', () => {
       expect(commonResources.pl.errors[code]).toBeDefined()
       expect(commonResources.en.errors[code]).toBeDefined()
     }
+  })
+
+  it('a 429 error message shows the retry seconds', () => {
+    // given
+    const error = new ApiException({
+      status: HttpStatus.TOO_MANY_REQUESTS,
+      code: ErrorCode.TOO_MANY_REQUESTS,
+      retryAfter: 7,
+    })
+
+    // when
+    const message = apiErrorMessage(pl, error)
+
+    // then
+    expect(message).toContain('7')
+    expect(message).not.toContain('{{seconds}}')
   })
 })
 

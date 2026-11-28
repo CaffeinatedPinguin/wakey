@@ -23,6 +23,8 @@ class RejectReasonTest {
                         "csrf-token-invalid",
                         "missing-authentication",
                         "invalid-token",
-                        "insufficient-scope");
+                        "insufficient-scope",
+                        "plan-limit",
+                        "too-many-attempts");
     }
 }

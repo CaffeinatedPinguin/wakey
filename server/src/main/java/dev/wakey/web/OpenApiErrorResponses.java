@@ -1,29 +1,43 @@
 package dev.wakey.web;
 
 import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.responses.ApiResponses;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.springdoc.core.customizers.GlobalOperationCustomizer;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.method.HandlerMethod;
 
 /**
  * Documents every error answer of the public contract as one RFC 9457 body: the shared {@code
- * 401}, the {@code 404} of every operation that reads a {@code {slug}}, and every other {@code
- * 4xx}/{@code 5xx} answer declared by an operation annotation.
+ * 401}, the {@code 404} of every operation that reads a {@code {slug}}, the token {@code 429} with
+ * its {@code Retry-After}, and every other {@code 4xx}/{@code 5xx} answer declared by an operation
+ * annotation. The {@code 429} is skipped for an operation whose only security requirement is the
+ * browser session, because an API token can never reach such an operation.
  */
 final class OpenApiErrorResponses implements GlobalOperationCustomizer {
 
     private static final String UNAUTHORIZED = statusCode(CommonError.UNAUTHENTICATED);
 
     private static final String NOT_FOUND = statusCode(CommonError.NOT_FOUND);
+
+    private static final String TOO_MANY_REQUESTS = statusCode(CommonError.TOO_MANY_REQUESTS);
+
+    private static final String RETRY_AFTER_DESCRIPTION = "Seconds to wait before retrying.";
+
+    private static final Set<String> SESSION_SECURITY = Set.of(OpenApiSecurityConfiguration.SESSION_AUTH);
 
     private static final int STATUS_CODE_LENGTH = 3;
 
@@ -39,6 +53,9 @@ final class OpenApiErrorResponses implements GlobalOperationCustomizer {
         addMissingError(responses, UNAUTHORIZED, CommonError.UNAUTHENTICATED.getDetail());
         if (readsSlug(handlerMethod)) {
             addMissingError(responses, NOT_FOUND, CommonError.NOT_FOUND.getDetail());
+        }
+        if (!isSessionOnly(operation)) {
+            ensureTooManyRequests(responses);
         }
         for (Map.Entry<String, ApiResponse> response : responses.entrySet()) {
             documentError(response.getKey(), response.getValue());
@@ -59,6 +76,19 @@ final class OpenApiErrorResponses implements GlobalOperationCustomizer {
         if (!responses.containsKey(code)) {
             responses.addApiResponse(code, errorResponse(description));
         }
+    }
+
+    private void ensureTooManyRequests(ApiResponses responses) {
+        ApiResponse response = responses.get(TOO_MANY_REQUESTS);
+        if (response == null) {
+            response = errorResponse(CommonError.TOO_MANY_REQUESTS.getDetail());
+            responses.addApiResponse(TOO_MANY_REQUESTS, response);
+        }
+        response.addHeaderObject(HttpHeaders.RETRY_AFTER, retryAfterHeader());
+    }
+
+    private static Header retryAfterHeader() {
+        return new Header().description(RETRY_AFTER_DESCRIPTION).schema(new StringSchema());
     }
 
     private void documentError(String code, ApiResponse response) {
@@ -94,6 +124,18 @@ final class OpenApiErrorResponses implements GlobalOperationCustomizer {
         Content content = new Content();
         content.addMediaType(org.springframework.http.MediaType.APPLICATION_PROBLEM_JSON_VALUE, mediaType);
         return content;
+    }
+
+    private static boolean isSessionOnly(Operation operation) {
+        List<SecurityRequirement> security = operation.getSecurity();
+        if (security == null || security.isEmpty()) {
+            return false;
+        }
+        boolean sessionOnly = true;
+        for (SecurityRequirement requirement : security) {
+            sessionOnly = sessionOnly && requirement.keySet().equals(SESSION_SECURITY);
+        }
+        return sessionOnly;
     }
 
     private static boolean readsSlug(HandlerMethod handlerMethod) {

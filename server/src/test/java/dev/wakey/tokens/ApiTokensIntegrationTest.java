@@ -23,16 +23,12 @@ import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -81,7 +77,7 @@ class ApiTokensIntegrationTest extends PostgresIntegrationTest {
 
         // then
         assertThat(secret).startsWith("wk_").hasSize(46);
-        assertThat(tokenHash).hasSize(64).matches("[0-9a-f]{64}").isEqualTo(sha256Hex(secret));
+        assertThat(tokenHash).hasSize(64).matches("[0-9a-f]{64}").isEqualTo(TokenSecrets.hash(secret));
         assertThat(storedRow).doesNotContain(secret);
         assertThat(created.toString()).doesNotContain(secret);
     }
@@ -623,16 +619,5 @@ class ApiTokensIntegrationTest extends PostgresIntegrationTest {
 
     private static String uniqueSubject(String prefix) {
         return prefix + "-" + UUID.randomUUID();
-    }
-
-    private static String sha256Hex(String value) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
-            byte[] hashed = digest.digest(bytes);
-            return HexFormat.of().formatHex(hashed);
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(exception);
-        }
     }
 }
