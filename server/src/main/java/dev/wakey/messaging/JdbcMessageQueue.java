@@ -1,6 +1,13 @@
 package dev.wakey.messaging;
 
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.RowMapper;
@@ -12,6 +19,18 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 final class JdbcMessageQueue implements MessageQueue {
 
     private static final long FIRST_CURSOR = 0L;
+
+    private static final String PUBLISH_WAIT_TIMER = "wakey.queue.publish.wait";
+
+    private static final String CONSUMER_LAG_GAUGE = "wakey.queue.consumer.lag";
+
+    private static final String TOPIC_TAG = "topic";
+
+    private static final String CONSUMER_TAG = "consumer";
+
+    private static final double P99_PERCENTILE = 0.99;
+
+    private static final Duration SLOW_PUBLISH_WAIT = Duration.ofMillis(500);
 
     private static final RowMapper<QueuedMessage> MESSAGE_MAPPER = (rs, unusedRowNum) -> new QueuedMessage(
             rs.getLong("message_cursor"), rs.getString("topic"), rs.getString("message_key"), rs.getString("payload"));
@@ -47,6 +66,12 @@ final class JdbcMessageQueue implements MessageQueue {
             LIMIT :messageLimit
             """;
 
+    private static final String SELECT_CONSUMER_LAG_SQL = """
+            SELECT COUNT(*)
+            FROM queue_message
+            WHERE topic = :topic AND message_cursor > :cursor
+            """;
+
     private static final String ACK_CONSUMER_CURSOR_SQL = """
             MERGE INTO queue_consumer_cursor AS target
             USING (VALUES (
@@ -61,12 +86,18 @@ final class JdbcMessageQueue implements MessageQueue {
 
     private final JdbcClient jdbc;
 
+    private final MeterRegistry meterRegistry;
+
+    private final Map<String, Timer> publishWaitTimers = new ConcurrentHashMap<>();
+
+    private final Set<ConsumerTopic> registeredLagGauges = ConcurrentHashMap.newKeySet();
+
     @Override
     public void publish(String topic, String key, String payload) {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
             throw new IllegalStateException("Messages can only be published inside an active transaction");
         }
-        advanceSequence();
+        Duration wait = recordPublishWait(topic);
         long cursor = currentCursor();
         jdbc.sql(INSERT_MESSAGE_SQL)
                 .param("cursor", cursor)
@@ -74,11 +105,15 @@ final class JdbcMessageQueue implements MessageQueue {
                 .param("messageKey", key)
                 .param("payload", payload)
                 .update();
+        if (wait.compareTo(SLOW_PUBLISH_WAIT) > 0) {
+            log.warn("Publishing to topic {} waited {} ms for the sequence row", topic, wait.toMillis());
+        }
         log.debug("Published message to topic {} with key {} at cursor {}", topic, key, cursor);
     }
 
     @Override
     public List<QueuedMessage> poll(String consumer, String topic, int limit) {
+        registerConsumerLagGauge(consumer, topic);
         if (limit <= 0) {
             log.debug("Polled 0 messages for consumer {} on topic {}", consumer, topic);
             return List.of();
@@ -104,6 +139,44 @@ final class JdbcMessageQueue implements MessageQueue {
         log.debug("Acknowledged cursor {} for consumer {} on topic {}", cursor, consumer, topic);
     }
 
+    private Duration recordPublishWait(String topic) {
+        Timer.Sample sample = Timer.start(meterRegistry);
+        advanceSequence();
+        long waitNanos = sample.stop(publishWaitTimer(topic));
+        return Duration.ofNanos(waitNanos);
+    }
+
+    private Timer publishWaitTimer(String topic) {
+        return publishWaitTimers.computeIfAbsent(topic, this::createPublishWaitTimer);
+    }
+
+    private Timer createPublishWaitTimer(String topic) {
+        return Timer.builder(PUBLISH_WAIT_TIMER)
+                .tag(TOPIC_TAG, topic)
+                .publishPercentiles(P99_PERCENTILE)
+                .register(meterRegistry);
+    }
+
+    private void registerConsumerLagGauge(String consumer, String topic) {
+        ConsumerTopic pair = new ConsumerTopic(consumer, topic);
+        if (!registeredLagGauges.add(pair)) {
+            return;
+        }
+        Gauge.builder(CONSUMER_LAG_GAUGE, pair, this::lag)
+                .tag(CONSUMER_TAG, consumer)
+                .tag(TOPIC_TAG, topic)
+                .register(meterRegistry);
+    }
+
+    private double lag(ConsumerTopic pair) {
+        long consumerCursor = consumerCursor(pair.consumer(), pair.topic());
+        return jdbc.sql(SELECT_CONSUMER_LAG_SQL)
+                .param("topic", pair.topic())
+                .param("cursor", consumerCursor)
+                .query(Long.class)
+                .single();
+    }
+
     private void advanceSequence() {
         int updated = jdbc.sql(ADVANCE_SEQUENCE_SQL).update();
         if (updated != 1) {
@@ -123,4 +196,6 @@ final class JdbcMessageQueue implements MessageQueue {
                 .optional()
                 .orElse(FIRST_CURSOR);
     }
+
+    private record ConsumerTopic(String consumer, String topic) {}
 }
