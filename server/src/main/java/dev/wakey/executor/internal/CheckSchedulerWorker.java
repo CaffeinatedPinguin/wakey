@@ -1,4 +1,4 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

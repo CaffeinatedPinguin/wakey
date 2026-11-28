@@ -58,7 +58,7 @@ class ArchitectureTest {
             dependencyEntry("tokens", "spaces", "web"),
             dependencyEntry("web"),
             dependencyEntry("security", "web", "tokens", "spaces"),
-            dependencyEntry("executor", "leadership", "messaging"),
+            dependencyEntry("executor", "checks", "leadership", "messaging"),
             dependencyEntry("alerts", "leadership", "messaging"));
 
     /** Every module belongs to a role; modules of one role may depend only on that role and shared modules. */
@@ -207,6 +207,15 @@ class ArchitectureTest {
             .dependOnClassesThat()
             .resideInAPackage("java.net.http..");
 
+    private static final ArchRule REACTOR_AND_NETTY_ONLY_IN_THE_EXECUTOR = noClasses()
+            .that()
+            .resideInAPackage("dev.wakey..")
+            .and()
+            .resideOutsideOfPackages("dev.wakey.executor", "dev.wakey.executor..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("reactor..", "io.netty..");
+
     private static final ArchRule NO_WALL_CLOCK_OUTSIDE_CLOCK_CONFIGURATION = noClasses()
             .that()
             .resideInAPackage("dev.wakey..")
@@ -328,6 +337,11 @@ class ArchitectureTest {
     @Test
     void doesNotUseJavaNetHttp() {
         NO_JAVA_NET_HTTP.check(CLASSES);
+    }
+
+    @Test
+    void reactorAndNettyStayInTheExecutor() {
+        REACTOR_AND_NETTY_ONLY_IN_THE_EXECUTOR.check(CLASSES);
     }
 
     @Test

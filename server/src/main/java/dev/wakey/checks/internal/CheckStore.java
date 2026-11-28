@@ -73,9 +73,24 @@ public class CheckStore {
         return due;
     }
 
+    /** The due checks as public snapshots, so the executor role sees only the module's main package. */
+    public List<Check> dueChecks(Instant now) {
+        List<CheckEntity> entities = due(now);
+        List<Check> checks = new ArrayList<>(entities.size());
+        for (CheckEntity entity : entities) {
+            checks.add(CheckMapper.toCheck(entity));
+        }
+        return checks;
+    }
+
     /** The stored check when it still exists and is not paused; the scheduler publishes only then. */
     public Optional<CheckEntity> active(UUID id) {
         return checks.findById(id).filter(entity -> !entity.paused());
+    }
+
+    /** Tells whether the check still exists and is not paused. */
+    public boolean isActive(UUID id) {
+        return active(id).isPresent();
     }
 
     public List<CheckEntity> targets(UUID spaceId, @Nullable List<UUID> ids, @Nullable CheckFilter filter) {

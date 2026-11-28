@@ -1,9 +1,10 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import dev.wakey.checks.Check;
 import dev.wakey.checks.CheckExecutors;
 import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckResults;
+import dev.wakey.checks.CheckSchedule;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,7 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 class CheckScheduler {
 
-    private final CheckStore store;
+    private final CheckSchedule schedule;
 
     private final CheckExecutors executors;
 
@@ -38,11 +39,10 @@ class CheckScheduler {
 
     void runCycle() {
         Instant now = clock.instant();
-        List<CheckEntity> due = store.due(now);
+        List<Check> due = schedule.due(now);
         log.debug("Scheduler cycle selected {} due checks", due.size());
         List<Runnable> work = new ArrayList<>(due.size());
-        for (CheckEntity entity : due) {
-            Check check = CheckMapper.toCheck(entity);
+        for (Check check : due) {
             work.add(() -> execute(check));
         }
         tasks.runAll(work);
@@ -64,7 +64,7 @@ class CheckScheduler {
     private void publish(Check check, CheckResult result) {
         TransactionTemplate template = new TransactionTemplate(transactions);
         template.executeWithoutResult(status -> {
-            boolean active = store.active(check.id()).isPresent();
+            boolean active = schedule.active(check.id());
             if (active) {
                 results.publish(check.id(), check.spaceId(), result);
             } else {

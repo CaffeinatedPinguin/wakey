@@ -1,4 +1,4 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsParameters;

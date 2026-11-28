@@ -1,4 +1,4 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import io.netty.channel.EventLoop;
 import io.netty.channel.EventLoopGroup;

@@ -1,4 +1,4 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import io.netty.resolver.AbstractAddressResolver;
 import io.netty.resolver.AddressResolver;

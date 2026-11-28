@@ -1,4 +1,4 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import jakarta.validation.constraints.Positive;
 import org.springframework.boot.context.properties.ConfigurationProperties;

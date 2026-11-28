@@ -1,4 +1,4 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

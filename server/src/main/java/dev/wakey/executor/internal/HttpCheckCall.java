@@ -1,4 +1,4 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslHandler;

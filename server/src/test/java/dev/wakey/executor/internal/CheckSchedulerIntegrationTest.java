@@ -1,4 +1,4 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -14,10 +14,17 @@ import dev.wakey.checks.CheckExecutorsFixture;
 import dev.wakey.checks.CheckFormDescriptor;
 import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckResults;
+import dev.wakey.checks.CheckSchedule;
 import dev.wakey.checks.CheckService;
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.PausedReason;
+import dev.wakey.checks.internal.CheckEntity;
+import dev.wakey.checks.internal.CheckQueries;
+import dev.wakey.checks.internal.CheckRepository;
+import dev.wakey.checks.internal.CheckResultConsumerFixture;
+import dev.wakey.checks.internal.CheckResultStore;
+import dev.wakey.checks.internal.CheckStore;
 import dev.wakey.leadership.LeaderLease;
 import dev.wakey.leadership.LeaseGrant;
 import dev.wakey.spaces.Space;
@@ -68,7 +75,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
 
     private CheckResults results;
 
-    private CheckResultConsumer consumer;
+    private CheckResultConsumerFixture consumer;
 
     private CheckStore store;
 
@@ -88,7 +95,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
         clock.clearPin();
         checks = bean(CheckService.class);
         results = bean(CheckResults.class);
-        consumer = bean(CheckResultConsumer.class);
+        consumer = CheckResultConsumerFixture.of(applicationContext());
         transactions = bean(PlatformTransactionManager.class);
         tasks = new CheckSchedulerTasks(PARALLELISM);
         SpaceService spaces = bean(SpaceService.class);
@@ -293,7 +300,7 @@ class CheckSchedulerIntegrationTest extends SecurityIntegrationTest {
 
     private CheckScheduler scheduler(CheckExecutor... executors) {
         var registry = CheckExecutorsFixture.of(List.of(executors));
-        return new CheckScheduler(store, registry, results, transactions, tasks, clock);
+        return new CheckScheduler(new CheckSchedule(store), registry, results, transactions, tasks, clock);
     }
 
     private Check createCheck(String name, int intervalSeconds) {

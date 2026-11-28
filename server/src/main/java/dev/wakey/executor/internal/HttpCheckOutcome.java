@@ -1,4 +1,4 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckState;

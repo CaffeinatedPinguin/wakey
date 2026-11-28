@@ -1,4 +1,4 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import dev.wakey.leadership.LeaderLease;
 import java.time.Clock;

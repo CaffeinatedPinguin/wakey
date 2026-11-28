@@ -1,4 +1,4 @@
-package dev.wakey.checks.internal;
+package dev.wakey.executor.internal;
 
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
