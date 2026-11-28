@@ -9,6 +9,8 @@ import lombok.RequiredArgsConstructor;
 public enum SecurityAuditAction {
     LOGIN("login"),
     LOGOUT("logout"),
+    SESSION_REVOKED("session.revoked"),
+    OTHER_SESSIONS_REVOKED("session.revoked.others"),
     ACCESS_DENIED("access.denied");
 
     private final String code;
