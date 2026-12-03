@@ -10,7 +10,7 @@ import { loggedOutRoute } from '../routes/loggedOut'
 import { loginRoute } from '../routes/login'
 import { panelRoute } from '../routes/panel'
 import { publicRoute } from '../routes/public'
-import { settingsRoute } from '../routes/settings'
+import { settingsRoutes } from '../routes/settings'
 import { statusPagesRoute } from '../routes/statusPages'
 
 const routeTree = rootRoute.addChildren([
@@ -20,7 +20,7 @@ const routeTree = rootRoute.addChildren([
     checkDetailsRoute,
     incidentsRoute,
     statusPagesRoute,
-    settingsRoute,
+    settingsRoutes,
   ]),
   publicRoute.addChildren([loginRoute, loggedOutRoute]),
 ])
