@@ -1,6 +1,6 @@
 package dev.wakey.settings.web;
 
-import dev.wakey.spaces.AdminOnly;
+import dev.wakey.spaces.access.AdminOnly;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;

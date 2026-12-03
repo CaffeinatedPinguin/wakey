@@ -1,9 +1,9 @@
 package dev.wakey.checks.domain;
 
-import dev.wakey.checks.CheckOutcome;
-import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckState;
-import dev.wakey.checks.ErrorCategory;
+import dev.wakey.checks.execution.CheckOutcome;
+import dev.wakey.checks.execution.CheckResult;
+import dev.wakey.checks.execution.ErrorCategory;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 

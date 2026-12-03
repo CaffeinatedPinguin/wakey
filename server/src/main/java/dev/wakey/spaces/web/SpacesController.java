@@ -1,8 +1,15 @@
 package dev.wakey.spaces.web;
 
-import dev.wakey.spaces.SpaceCaller;
-import dev.wakey.spaces.SpaceReader;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.spaces.access.SpaceCaller;
+import dev.wakey.spaces.access.SpaceReader;
+import dev.wakey.spaces.web.model.CreateSpaceRequest;
+import dev.wakey.spaces.web.model.PutSpaceRequest;
+import dev.wakey.spaces.web.model.SpaceResponse;
+import dev.wakey.spaces.web.operation.CreateSpaceOperation;
+import dev.wakey.spaces.web.operation.GetSpaceOperation;
+import dev.wakey.spaces.web.operation.ListSpacesOperation;
+import dev.wakey.spaces.web.operation.PutSpaceOperation;
 import dev.wakey.web.ApiProperties;
 import dev.wakey.web.paging.CursorPage;
 import dev.wakey.web.paging.PageQuery;

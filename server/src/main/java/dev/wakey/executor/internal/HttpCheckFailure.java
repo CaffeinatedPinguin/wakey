@@ -1,7 +1,7 @@
 package dev.wakey.executor.internal;
 
 import dev.wakey.checks.CheckState;
-import dev.wakey.checks.ErrorCategory;
+import dev.wakey.checks.execution.ErrorCategory;
 import io.netty.channel.ConnectTimeoutException;
 import io.netty.handler.timeout.ReadTimeoutException;
 import io.netty.resolver.dns.DnsNameResolverTimeoutException;

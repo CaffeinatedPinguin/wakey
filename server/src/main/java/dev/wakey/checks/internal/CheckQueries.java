@@ -1,12 +1,15 @@
 package dev.wakey.checks.internal;
 
 import dev.wakey.checks.Check;
-import dev.wakey.checks.CheckFilter;
-import dev.wakey.checks.CheckPosition;
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.PausedReason;
-import dev.wakey.checks.StateCounts;
+import dev.wakey.checks.internal.tag.CheckTagKey;
+import dev.wakey.checks.internal.tag.CheckTagRepository;
+import dev.wakey.checks.internal.tag.CheckTagRow;
+import dev.wakey.checks.listing.CheckFilter;
+import dev.wakey.checks.listing.CheckPosition;
+import dev.wakey.checks.listing.StateCounts;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;

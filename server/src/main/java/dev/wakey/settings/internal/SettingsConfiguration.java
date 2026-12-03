@@ -1,8 +1,8 @@
 package dev.wakey.settings.internal;
 
-import dev.wakey.settings.SettingCatalog;
-import dev.wakey.settings.SettingDefinitionProvider;
-import dev.wakey.settings.SettingError;
+import dev.wakey.settings.definition.SettingCatalog;
+import dev.wakey.settings.definition.SettingDefinitionProvider;
+import dev.wakey.settings.definition.SettingError;
 import dev.wakey.web.error.ErrorCodeSet;
 import java.util.List;
 import org.springframework.context.annotation.Bean;

@@ -30,7 +30,7 @@ class ServerConventionsTest {
     private static final Set<String> PORTS = Set.of(
             "dev.wakey.leadership.LeaderLease",
             "dev.wakey.messaging.MessageQueue",
-            "dev.wakey.checks.CheckExecutor",
+            "dev.wakey.checks.execution.CheckExecutor",
             "dev.wakey.ratelimit.RateLimiter");
 
     /** The modules that may use JdbcClient: hand-written SQL with locks and measurement results (ADR 0005). */

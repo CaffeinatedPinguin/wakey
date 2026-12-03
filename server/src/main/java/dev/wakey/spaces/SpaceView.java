@@ -1,5 +1,6 @@
 package dev.wakey.spaces;
 
+import dev.wakey.spaces.member.SpaceRole;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 

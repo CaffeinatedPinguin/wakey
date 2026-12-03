@@ -1,6 +1,9 @@
 package dev.wakey.checks.internal;
 
 import dev.wakey.checks.Check;
+import dev.wakey.checks.internal.tag.CheckTag;
+import dev.wakey.checks.internal.tag.CheckTagKey;
+import dev.wakey.checks.internal.tag.CheckTagRow;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;

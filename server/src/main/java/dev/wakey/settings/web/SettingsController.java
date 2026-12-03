@@ -1,10 +1,10 @@
 package dev.wakey.settings.web;
 
-import dev.wakey.settings.PlanAssignment;
 import dev.wakey.settings.SettingValue;
 import dev.wakey.settings.SpaceSettings;
-import dev.wakey.spaces.SpaceReader;
-import dev.wakey.spaces.SpaceWriter;
+import dev.wakey.settings.plan.PlanAssignment;
+import dev.wakey.spaces.access.SpaceReader;
+import dev.wakey.spaces.access.SpaceWriter;
 import dev.wakey.web.paging.CursorPage;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;

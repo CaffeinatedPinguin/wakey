@@ -1,7 +1,7 @@
 package dev.wakey.testsupport;
 
-import dev.wakey.checks.EgressPolicy;
-import dev.wakey.checks.EgressProperties;
+import dev.wakey.checks.egress.EgressPolicy;
+import dev.wakey.checks.egress.EgressProperties;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;

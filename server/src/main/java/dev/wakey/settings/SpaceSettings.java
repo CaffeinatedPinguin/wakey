@@ -1,8 +1,12 @@
 package dev.wakey.settings;
 
 import dev.wakey.audit.AuditActor;
+import dev.wakey.settings.definition.SettingCatalog;
+import dev.wakey.settings.definition.SettingDefinition;
+import dev.wakey.settings.definition.SettingKey;
 import dev.wakey.settings.internal.PlanCatalog;
 import dev.wakey.settings.internal.SettingStore;
+import dev.wakey.settings.plan.SpacePlan;
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.spaces.SpaceView;
 import java.util.LinkedHashMap;

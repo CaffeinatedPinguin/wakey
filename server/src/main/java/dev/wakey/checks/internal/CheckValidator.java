@@ -2,10 +2,10 @@ package dev.wakey.checks.internal;
 
 import dev.wakey.checks.CheckDraft;
 import dev.wakey.checks.CheckError;
-import dev.wakey.checks.CheckFieldLimits;
-import dev.wakey.checks.CheckLimits;
 import dev.wakey.checks.CheckType;
-import dev.wakey.checks.EgressPolicy;
+import dev.wakey.checks.egress.EgressPolicy;
+import dev.wakey.checks.limits.CheckFieldLimits;
+import dev.wakey.checks.limits.CheckLimits;
 import dev.wakey.spaces.SpaceError;
 import dev.wakey.web.DisplayText;
 import dev.wakey.web.error.ApiException;

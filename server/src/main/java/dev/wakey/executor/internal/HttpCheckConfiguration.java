@@ -1,8 +1,8 @@
 package dev.wakey.executor.internal;
 
-import dev.wakey.checks.CheckExecutor;
-import dev.wakey.checks.EgressPolicy;
-import dev.wakey.checks.EgressProperties;
+import dev.wakey.checks.egress.EgressPolicy;
+import dev.wakey.checks.egress.EgressProperties;
+import dev.wakey.checks.execution.CheckExecutor;
 import io.netty.handler.ssl.ApplicationProtocolConfig;
 import io.netty.handler.ssl.ApplicationProtocolNames;
 import io.netty.handler.ssl.SslContext;

@@ -3,6 +3,7 @@ package dev.wakey.checks.internal;
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.PausedReason;
+import dev.wakey.checks.internal.tag.CheckTag;
 import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;

@@ -23,4 +23,4 @@ import org.springframework.http.HttpHeaders;
                         description = "The URL of the created space.",
                         schema = @Schema(type = "string")),
         useReturnTypeSchema = true)
-@interface CreatedWithLocation {}
+public @interface CreatedWithLocation {}

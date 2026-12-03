@@ -1,5 +1,8 @@
 package dev.wakey.spaces;
 
+import dev.wakey.spaces.member.SpaceMember;
+import dev.wakey.spaces.validation.SpaceName;
+import dev.wakey.spaces.validation.SpaceSlug;
 import dev.wakey.web.error.ErrorCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

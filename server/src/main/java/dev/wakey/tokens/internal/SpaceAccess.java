@@ -1,7 +1,7 @@
 package dev.wakey.tokens.internal;
 
-import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.spaces.member.SpaceRole;
 import dev.wakey.tokens.TokenScope;
 import java.util.Optional;
 import java.util.UUID;

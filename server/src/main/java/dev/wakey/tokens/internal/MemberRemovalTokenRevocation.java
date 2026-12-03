@@ -1,6 +1,6 @@
 package dev.wakey.tokens.internal;
 
-import dev.wakey.spaces.SpaceMemberRemoved;
+import dev.wakey.spaces.member.SpaceMemberRemoved;
 import dev.wakey.tokens.ApiTokens;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;

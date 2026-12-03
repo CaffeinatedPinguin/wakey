@@ -9,9 +9,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
-import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckState;
-import dev.wakey.checks.ErrorCategory;
+import dev.wakey.checks.execution.CheckResult;
+import dev.wakey.checks.execution.ErrorCategory;
 import dev.wakey.executor.internal.HttpCheckFailure.FailureCause;
 import java.net.InetAddress;
 import java.time.Duration;

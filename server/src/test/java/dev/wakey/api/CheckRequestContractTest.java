@@ -2,8 +2,8 @@ package dev.wakey.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.wakey.checks.CheckFieldLimits;
-import dev.wakey.checks.CheckLimits;
+import dev.wakey.checks.limits.CheckFieldLimits;
+import dev.wakey.checks.limits.CheckLimits;
 import dev.wakey.testsupport.ContractFile;
 import java.nio.file.Files;
 import java.nio.file.Path;

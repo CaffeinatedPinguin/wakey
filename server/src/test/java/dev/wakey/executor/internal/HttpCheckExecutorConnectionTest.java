@@ -2,8 +2,8 @@ package dev.wakey.executor.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckState;
+import dev.wakey.checks.execution.CheckResult;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.util.List;

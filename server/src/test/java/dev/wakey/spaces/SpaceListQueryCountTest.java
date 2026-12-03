@@ -2,6 +2,9 @@ package dev.wakey.spaces;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.wakey.spaces.member.SpaceMember;
+import dev.wakey.spaces.member.SpaceMembers;
+import dev.wakey.spaces.member.SpaceRole;
 import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.testsupport.QueryCountingConfiguration;

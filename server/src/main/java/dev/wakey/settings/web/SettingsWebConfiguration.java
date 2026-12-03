@@ -1,6 +1,6 @@
 package dev.wakey.settings.web;
 
-import dev.wakey.settings.Language;
+import dev.wakey.settings.definition.Language;
 import io.swagger.v3.core.util.RefUtils;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;

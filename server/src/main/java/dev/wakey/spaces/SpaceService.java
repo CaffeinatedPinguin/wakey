@@ -3,6 +3,10 @@ package dev.wakey.spaces;
 import dev.wakey.audit.AuditActor;
 import dev.wakey.spaces.internal.SpaceAudit;
 import dev.wakey.spaces.internal.SpaceStore;
+import dev.wakey.spaces.member.SpaceMember;
+import dev.wakey.spaces.member.SpaceMemberId;
+import dev.wakey.spaces.validation.InvalidName;
+import dev.wakey.spaces.validation.InvalidSlug;
 import dev.wakey.web.DisplayText;
 import dev.wakey.web.actor.CurrentUser;
 import dev.wakey.web.error.ApiException;
@@ -238,7 +242,7 @@ public class SpaceService {
         return ApiException.withField(SpaceError.SLUG_TAKEN, "/slug");
     }
 
-    static ApiException notFound() {
+    public static ApiException notFound() {
         return new ApiException(CommonError.NOT_FOUND);
     }
 }

@@ -2,10 +2,10 @@ package dev.wakey.executor.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckState;
-import dev.wakey.checks.EgressPolicy;
-import dev.wakey.checks.ErrorCategory;
+import dev.wakey.checks.egress.EgressPolicy;
+import dev.wakey.checks.execution.CheckResult;
+import dev.wakey.checks.execution.ErrorCategory;
 import dev.wakey.testsupport.EgressTestPolicies;
 import java.io.IOException;
 import java.net.InetAddress;

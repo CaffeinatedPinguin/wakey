@@ -1,11 +1,11 @@
 package dev.wakey.spaces.internal;
 
-import dev.wakey.spaces.AddMemberResult;
 import dev.wakey.spaces.Space;
-import dev.wakey.spaces.SpaceMember;
-import dev.wakey.spaces.SpaceMemberId;
-import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceView;
+import dev.wakey.spaces.member.AddMemberResult;
+import dev.wakey.spaces.member.SpaceMember;
+import dev.wakey.spaces.member.SpaceMemberId;
+import dev.wakey.spaces.member.SpaceRole;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;

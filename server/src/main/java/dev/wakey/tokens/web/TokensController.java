@@ -1,6 +1,6 @@
 package dev.wakey.tokens.web;
 
-import dev.wakey.spaces.SpaceReader;
+import dev.wakey.spaces.access.SpaceReader;
 import dev.wakey.tokens.ApiTokens;
 import dev.wakey.tokens.CreatedToken;
 import dev.wakey.tokens.TokenOptions;

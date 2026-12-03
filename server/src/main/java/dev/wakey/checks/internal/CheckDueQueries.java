@@ -1,6 +1,7 @@
 package dev.wakey.checks.internal;
 
 import dev.wakey.checks.CheckType;
+import dev.wakey.checks.internal.tag.CheckTag;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
