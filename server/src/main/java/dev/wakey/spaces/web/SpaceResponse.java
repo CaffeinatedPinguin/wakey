@@ -6,7 +6,7 @@ import dev.wakey.spaces.SpaceView;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.ApiPaths;
 import dev.wakey.web.CommonError;
-import dev.wakey.web.CursorCodec;
+import dev.wakey.web.paging.CursorCodec;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.net.URI;
 import org.jspecify.annotations.Nullable;

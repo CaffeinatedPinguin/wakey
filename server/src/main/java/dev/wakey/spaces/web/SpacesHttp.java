@@ -5,7 +5,7 @@ import dev.wakey.spaces.SpaceMemberId;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.ApiPaths;
 import dev.wakey.web.CommonError;
-import dev.wakey.web.CursorCodec;
+import dev.wakey.web.paging.CursorCodec;
 import org.jspecify.annotations.Nullable;
 
 /** The cursor and link helpers of the spaces HTTP surface. */

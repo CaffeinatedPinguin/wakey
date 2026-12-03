@@ -5,7 +5,7 @@ import dev.wakey.settings.SettingValue;
 import dev.wakey.settings.SpaceSettings;
 import dev.wakey.spaces.SpaceReader;
 import dev.wakey.spaces.SpaceWriter;
-import dev.wakey.web.CursorPage;
+import dev.wakey.web.paging.CursorPage;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

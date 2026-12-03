@@ -19,7 +19,7 @@ import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
-import dev.wakey.web.CursorCodec;
+import dev.wakey.web.paging.CursorCodec;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

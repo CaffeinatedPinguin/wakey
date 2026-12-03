@@ -1,4 +1,4 @@
-package dev.wakey.web;
+package dev.wakey.web.paging;
 
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
@@ -11,13 +11,13 @@ import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 
 /** Documents the instance page-size bounds on the {@code limit} parameter of every operation. */
-final class OpenApiPageLimit {
+public final class OpenApiPageLimit {
 
     private static final String LIMIT_PARAMETER = "limit";
 
     private OpenApiPageLimit() {}
 
-    static void document(@Nullable Paths paths, int maxPageSize) {
+    public static void document(@Nullable Paths paths, int maxPageSize) {
         if (paths != null) {
             for (PathItem pathItem : paths.values()) {
                 documentBounds(pathItem.readOperations(), maxPageSize);

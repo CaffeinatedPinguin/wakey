@@ -1,4 +1,4 @@
-package dev.wakey.web;
+package dev.wakey.web.paging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

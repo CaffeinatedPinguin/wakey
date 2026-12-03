@@ -5,7 +5,7 @@ import dev.wakey.checks.CheckFieldLimits;
 import dev.wakey.checks.CheckPosition;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.CommonError;
-import dev.wakey.web.CursorCodec;
+import dev.wakey.web.paging.CursorCodec;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 

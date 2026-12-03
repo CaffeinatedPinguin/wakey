@@ -14,13 +14,13 @@ Jak robią inni: Uptime Kuma i Checkmate dzielą kod na warstwy techniczne; Heal
 
 ### Moduły
 - Kod dzielimy według funkcji (package-by-feature): `<root>.checks`, `<root>.results`, `<root>.alerts`, `<root>.incidents`, `<root>.statuspages`, `<root>.agents`, `<root>.verification`, `<root>.users`, `<root>.configfile`, `<root>.audit` itd. Bez globalnych `controller/`, `service/`, `repository/` i bez worków `common`/`shared`/`util`.
-- **Publiczny jest tylko pakiet główny modułu; każdy podpakiet jest prywatny** (konwencja zgodna ze Spring Modulith, więc ewentualne przejście nic nie kosztuje).
+- **Publiczny jest pakiet główny modułu i jego jawnie zadeklarowane podpakiety publiczne; każdy inny podpakiet jest prywatny** (2026-12-03). Podpakiet publiczny grupuje klasy jednego tematu, których używają inne moduły (np. `web.paging`), gdy w pakiecie głównym przestaje być widać, co do czego należy. Listę trzyma `PUBLIC_MODULE_CLASSES` w `ArchitectureTest`, więc nowy publiczny podpakiet jest widoczny w diffie testu. Zastępuje to wcześniejszą regułę „tylko pakiet główny”; przy ewentualnym przejściu na Spring Modulith te podpakiety trzeba oznaczyć jako nazwane interfejsy.
 - Warstwy `domain`/`application`/`adapters` dokładamy tylko w module z realną logiką. CRUD zostaje płaski.
 
 ### Pilnowanie granic
 - **ArchUnit** (test JUnit, bez Spring Modulith) pilnuje:
   - braku cykli między modułami;
-  - dostępu do innego modułu tylko przez jego pakiet główny;
+  - dostępu do innego modułu tylko przez jego pakiet główny albo zadeklarowany podpakiet publiczny;
   - jawnej mapy dozwolonych zależności między modułami i między rolami. Nowa krawędź to świadoma zmiana widoczna w diffie testu;
   - zasad z ADR: typy Reactora tylko w executorze ([0003](0003-network-checks.md)); zakaz `java.net.http`; czas tylko przez wstrzyknięty `java.time.Clock` (zakaz `Instant.now()`, `LocalDateTime.now()` itp.); pakiety `..domain..` bez `org.springframework..`.
 - Mapa dozwolonych zależności między modułami (`MODULE_DEPENDENCIES`) i przypisanie modułów do ról (`MODULE_ROLES`) są stałymi w `ArchitectureTest`. Nowy moduł lub nowa krawędź wymaga świadomego wpisu w obu stałych i jest widoczna w diffie testu. Krawędź między rolami jest zabroniona niezależnie od mapy: moduł roli może zależeć tylko od modułów swojej roli i modułów wspólnych, a komunikacja między rolami idzie przez port kolejki.

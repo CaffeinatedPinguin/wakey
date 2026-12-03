@@ -1,6 +1,6 @@
 package dev.wakey;
 
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
+import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.modules.syntax.AllowedModuleDependencies.allow;
@@ -74,8 +74,12 @@ class ArchitectureTest {
             Map.entry("executor", "executor"),
             Map.entry("alerts", "alerts"));
 
-    /** A module is visible to the others only through its main package. */
-    private static final DescribedPredicate<JavaClass> PUBLIC_MODULE_CLASSES = resideInAPackage("dev.wakey.*");
+    /**
+     * A module is visible to the others through its main package and the subpackages listed here; a new public
+     * subpackage is a deliberate change. Every other subpackage is private.
+     */
+    private static final DescribedPredicate<JavaClass> PUBLIC_MODULE_CLASSES =
+            resideInAnyPackage("dev.wakey.*", "dev.wakey.web.paging");
 
     private static final String[] DECLARED_MODULE_PACKAGES = MODULE_DEPENDENCIES.keySet().stream()
             .map(module -> ROOT_PACKAGE + "." + module + "..")
