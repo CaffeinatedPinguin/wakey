@@ -1,6 +1,6 @@
 package dev.wakey.spaces.web;
 
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 
 /**
  * The caller of the space upsert: the write rules of an existing space are applied before the body

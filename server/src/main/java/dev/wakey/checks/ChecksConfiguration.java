@@ -1,8 +1,8 @@
 package dev.wakey.checks;
 
 import dev.wakey.settings.SettingError;
-import dev.wakey.web.ErrorCode;
-import dev.wakey.web.ErrorCodeSet;
+import dev.wakey.web.error.ErrorCode;
+import dev.wakey.web.error.ErrorCodeSet;
 import java.util.ArrayList;
 import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

@@ -2,7 +2,7 @@ package dev.wakey.checks.internal;
 
 import dev.wakey.checks.CheckError;
 import dev.wakey.settings.PlanProperties;
-import dev.wakey.web.ApiException;
+import dev.wakey.web.error.ApiException;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;

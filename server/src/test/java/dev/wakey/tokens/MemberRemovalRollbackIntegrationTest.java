@@ -13,7 +13,7 @@ import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.tokens.internal.TokenRepository;
 import dev.wakey.tokens.internal.TokenStore;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

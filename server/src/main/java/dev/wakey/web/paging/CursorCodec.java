@@ -1,7 +1,7 @@
 package dev.wakey.web.paging;
 
-import dev.wakey.web.ApiException;
-import dev.wakey.web.CommonError;
+import dev.wakey.web.error.ApiException;
+import dev.wakey.web.error.CommonError;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 

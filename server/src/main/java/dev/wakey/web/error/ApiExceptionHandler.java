@@ -1,4 +1,4 @@
-package dev.wakey.web;
+package dev.wakey.web.error;
 
 import jakarta.validation.ConstraintViolationException;
 import lombok.RequiredArgsConstructor;

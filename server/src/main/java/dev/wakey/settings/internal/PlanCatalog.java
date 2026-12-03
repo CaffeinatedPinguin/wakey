@@ -3,7 +3,7 @@ package dev.wakey.settings.internal;
 import dev.wakey.settings.PlanProperties;
 import dev.wakey.settings.SettingError;
 import dev.wakey.settings.SpacePlan;
-import dev.wakey.web.ApiException;
+import dev.wakey.web.error.ApiException;
 import java.util.Map;
 import org.jspecify.annotations.Nullable;
 

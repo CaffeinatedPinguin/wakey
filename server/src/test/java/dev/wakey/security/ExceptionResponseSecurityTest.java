@@ -6,7 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import dev.wakey.testsupport.SecurityIntegrationTest;
-import dev.wakey.web.CommonError;
+import dev.wakey.web.error.CommonError;
 import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;

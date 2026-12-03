@@ -18,7 +18,7 @@ import dev.wakey.tokens.TokenIdentity;
 import dev.wakey.tokens.TokenOptions;
 import dev.wakey.tokens.TokenOwner;
 import dev.wakey.tokens.TokenScope;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;

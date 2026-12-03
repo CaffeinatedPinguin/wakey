@@ -1,5 +1,7 @@
-package dev.wakey.web;
+package dev.wakey.web.openapi;
 
+import dev.wakey.web.ApiPaths;
+import dev.wakey.web.error.CommonError;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.media.Content;
@@ -27,7 +29,7 @@ import org.springframework.web.method.HandlerMethod;
  * annotation. The {@code 429} is skipped for an operation whose only security requirement is the
  * browser session, because an API token can never reach such an operation.
  */
-final class OpenApiErrorResponses implements GlobalOperationCustomizer {
+public final class OpenApiErrorResponses implements GlobalOperationCustomizer {
 
     private static final String UNAUTHORIZED = statusCode(CommonError.UNAUTHENTICATED);
 
@@ -43,7 +45,7 @@ final class OpenApiErrorResponses implements GlobalOperationCustomizer {
 
     private final String errorSchemaRef;
 
-    OpenApiErrorResponses(String errorSchemaRef) {
+    public OpenApiErrorResponses(String errorSchemaRef) {
         this.errorSchemaRef = errorSchemaRef;
     }
 

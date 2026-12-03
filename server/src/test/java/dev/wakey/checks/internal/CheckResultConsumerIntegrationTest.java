@@ -21,7 +21,7 @@ import dev.wakey.leadership.LeaseGrant;
 import dev.wakey.messaging.MessageQueue;
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.testsupport.PostgresIntegrationTest;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;

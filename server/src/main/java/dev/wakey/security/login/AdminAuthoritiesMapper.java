@@ -1,6 +1,6 @@
 package dev.wakey.security.login;
 
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;

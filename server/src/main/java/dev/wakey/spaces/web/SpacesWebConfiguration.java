@@ -4,7 +4,7 @@ import dev.wakey.spaces.SpaceError;
 import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceSlug;
 import dev.wakey.web.ApiPaths;
-import dev.wakey.web.ErrorCodeSet;
+import dev.wakey.web.error.ErrorCodeSet;
 import io.swagger.v3.core.util.RefUtils;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;

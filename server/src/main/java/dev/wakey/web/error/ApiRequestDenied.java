@@ -1,4 +1,4 @@
-package dev.wakey.web;
+package dev.wakey.web.error;
 
 /**
  * An application event published when the web layer answers a request with a domain 403. The

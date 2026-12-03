@@ -10,7 +10,7 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import dev.wakey.spaces.SpaceError;
 import dev.wakey.spaces.SpaceRole;
-import dev.wakey.web.CommonError;
+import dev.wakey.web.error.CommonError;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;

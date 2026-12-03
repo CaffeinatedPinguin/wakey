@@ -1,5 +1,7 @@
-package dev.wakey.web;
+package dev.wakey.web.actor;
 
+import dev.wakey.web.error.ApiException;
+import dev.wakey.web.error.CommonError;
 import java.net.URL;
 import java.util.Objects;
 import org.springframework.security.core.Authentication;

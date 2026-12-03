@@ -22,7 +22,7 @@ import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.library.GeneralCodingRules;
 import com.tngtech.archunit.library.modules.syntax.AllowedModuleDependencies;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -78,8 +78,12 @@ class ArchitectureTest {
      * A module is visible to the others through its main package and the subpackages listed here; a new public
      * subpackage is a deliberate change. Every other subpackage is private.
      */
-    private static final DescribedPredicate<JavaClass> PUBLIC_MODULE_CLASSES =
-            resideInAnyPackage("dev.wakey.*", "dev.wakey.web.paging");
+    private static final DescribedPredicate<JavaClass> PUBLIC_MODULE_CLASSES = resideInAnyPackage(
+            "dev.wakey.*",
+            "dev.wakey.web.actor",
+            "dev.wakey.web.error",
+            "dev.wakey.web.openapi",
+            "dev.wakey.web.paging");
 
     private static final String[] DECLARED_MODULE_PACKAGES = MODULE_DEPENDENCIES.keySet().stream()
             .map(module -> ROOT_PACKAGE + "." + module + "..")

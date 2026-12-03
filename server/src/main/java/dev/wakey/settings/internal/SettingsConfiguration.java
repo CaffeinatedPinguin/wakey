@@ -3,7 +3,7 @@ package dev.wakey.settings.internal;
 import dev.wakey.settings.SettingCatalog;
 import dev.wakey.settings.SettingDefinitionProvider;
 import dev.wakey.settings.SettingError;
-import dev.wakey.web.ErrorCodeSet;
+import dev.wakey.web.error.ErrorCodeSet;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

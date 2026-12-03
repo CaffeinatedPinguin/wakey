@@ -1,4 +1,4 @@
-package dev.wakey.web;
+package dev.wakey.web.actor;
 
 import java.util.List;
 import lombok.RequiredArgsConstructor;

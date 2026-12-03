@@ -1,4 +1,4 @@
-package dev.wakey.web;
+package dev.wakey.web.error;
 
 import java.net.URI;
 import java.util.ArrayList;

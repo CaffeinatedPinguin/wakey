@@ -1,7 +1,7 @@
 package dev.wakey.checks;
 
-import dev.wakey.web.ApiException;
-import dev.wakey.web.CommonError;
+import dev.wakey.web.error.ApiException;
+import dev.wakey.web.error.CommonError;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;

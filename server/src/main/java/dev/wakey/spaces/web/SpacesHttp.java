@@ -2,9 +2,9 @@ package dev.wakey.spaces.web;
 
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMemberId;
-import dev.wakey.web.ApiException;
 import dev.wakey.web.ApiPaths;
-import dev.wakey.web.CommonError;
+import dev.wakey.web.error.ApiException;
+import dev.wakey.web.error.CommonError;
 import dev.wakey.web.paging.CursorCodec;
 import org.jspecify.annotations.Nullable;
 

@@ -1,6 +1,6 @@
 package dev.wakey.tokens;
 
-import dev.wakey.web.ErrorCode;
+import dev.wakey.web.error.ErrorCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
