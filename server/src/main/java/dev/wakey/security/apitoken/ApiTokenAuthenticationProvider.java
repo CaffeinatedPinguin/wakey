@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.apitoken;
 
 import dev.wakey.tokens.ApiTokens;
 import java.util.Optional;

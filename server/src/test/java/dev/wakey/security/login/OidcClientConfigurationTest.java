@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.login;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

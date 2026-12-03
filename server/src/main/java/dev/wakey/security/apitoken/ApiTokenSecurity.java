@@ -1,5 +1,6 @@
-package dev.wakey.security;
+package dev.wakey.security.apitoken;
 
+import dev.wakey.security.auditlog.UnauthorizedRequestLog;
 import dev.wakey.tokens.ApiTokens;
 import dev.wakey.tokens.TokenScope;
 import dev.wakey.web.ApiPaths;
@@ -16,7 +17,7 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.util.matcher.RequestMatcher;
 
 /** The API token filter, its request matchers and the write-scope rule of the user chain. */
-final class ApiTokenSecurity {
+public final class ApiTokenSecurity {
 
     private static final RequestMatcher API_REQUESTS = PathPatternRequestMatcher.pathPattern(ApiPaths.API_V1_ALL);
 
@@ -34,19 +35,19 @@ final class ApiTokenSecurity {
 
     private ApiTokenSecurity() {}
 
-    static RequestMatcher apiRequests() {
+    public static RequestMatcher apiRequests() {
         return API_REQUESTS;
     }
 
-    static RequestMatcher bearerApiRequests() {
+    public static RequestMatcher bearerApiRequests() {
         return BEARER_API_REQUESTS;
     }
 
-    static AuthorizationManager<RequestAuthorizationContext> writeAccess() {
+    public static AuthorizationManager<RequestAuthorizationContext> writeAccess() {
         return API_WRITE_ACCESS;
     }
 
-    static AuthenticationFilter authenticationFilter(ApiTokens tokens, UnauthorizedRequestLog unauthorized) {
+    public static AuthenticationFilter authenticationFilter(ApiTokens tokens, UnauthorizedRequestLog unauthorized) {
         AuthenticationProvider provider = new ApiTokenAuthenticationProvider(tokens);
         AuthenticationManager manager = new ProviderManager(provider);
         AuthenticationFilter filter = new AuthenticationFilter(manager, new BearerApiTokenConverter());

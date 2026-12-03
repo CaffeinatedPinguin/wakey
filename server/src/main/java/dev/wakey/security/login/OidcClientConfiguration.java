@@ -1,5 +1,6 @@
-package dev.wakey.security;
+package dev.wakey.security.login;
 
+import dev.wakey.security.SecurityProperties;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;

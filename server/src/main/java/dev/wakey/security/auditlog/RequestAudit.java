@@ -1,10 +1,11 @@
-package dev.wakey.security;
+package dev.wakey.security.auditlog;
 
 import dev.wakey.audit.AuditActor;
 import dev.wakey.audit.AuditChange;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditOutcome;
 import dev.wakey.audit.AuditSource;
+import dev.wakey.security.apitoken.ApiTokenAuthentication;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,7 +22,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-final class RequestAudit {
+public final class RequestAudit {
 
     private static final String REQUEST_OBJECT_TYPE = "request";
 

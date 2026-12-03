@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.apitoken;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.Nullable;

@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import dev.wakey.audit.AuditLog;
+import dev.wakey.security.auditlog.ForbiddenRequestLog;
+import dev.wakey.security.auditlog.RequestAudit;
+import dev.wakey.security.auditlog.UnauthorizedRequestLog;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

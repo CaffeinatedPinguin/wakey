@@ -1,5 +1,7 @@
-package dev.wakey.security;
+package dev.wakey.security.auditlog;
 
+import dev.wakey.security.apitoken.ApiTokenAuthentication;
+import dev.wakey.security.rejection.RejectReason;
 import dev.wakey.tokens.TokenScope;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.ApiRequestDenied;
@@ -23,7 +25,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 /** Logs and audits every 403 with a fixed reason and renders it through the single MVC exception advice. */
 @Slf4j
 @Component
-final class ForbiddenRequestLog implements AccessDeniedHandler {
+public final class ForbiddenRequestLog implements AccessDeniedHandler {
 
     private static final int FORBIDDEN_STATUS =
             CommonError.FORBIDDEN.getStatus().value();
@@ -36,7 +38,7 @@ final class ForbiddenRequestLog implements AccessDeniedHandler {
 
     private final RequestAudit requestAudit;
 
-    ForbiddenRequestLog(
+    public ForbiddenRequestLog(
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver, RequestAudit requestAudit) {
         this.resolver = resolver;
         this.requestAudit = requestAudit;

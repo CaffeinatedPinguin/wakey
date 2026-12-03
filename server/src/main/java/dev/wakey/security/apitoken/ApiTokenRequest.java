@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.apitoken;
 
 import java.util.List;
 import lombok.Getter;

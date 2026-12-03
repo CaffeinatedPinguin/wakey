@@ -1,8 +1,10 @@
-package dev.wakey.security;
+package dev.wakey.security.login;
 
 import dev.wakey.ratelimit.Decision;
 import dev.wakey.ratelimit.RateLimit;
 import dev.wakey.ratelimit.RateLimiter;
+import dev.wakey.security.rejection.RejectReason;
+import dev.wakey.security.rejection.RejectionResponder;
 import dev.wakey.web.ApiPaths;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -19,7 +21,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /** Limits the OIDC login entry points per client address; a denied attempt is a 429. */
 @Slf4j
-final class LoginRateLimitFilter extends OncePerRequestFilter {
+public final class LoginRateLimitFilter extends OncePerRequestFilter {
 
     private static final RequestMatcher LOGIN_ATTEMPTS = new OrRequestMatcher(
             PathPatternRequestMatcher.pathPattern(ApiPaths.OIDC_AUTHORIZATION_ALL),
@@ -37,7 +39,7 @@ final class LoginRateLimitFilter extends OncePerRequestFilter {
 
     private final RejectionResponder rejections;
 
-    LoginRateLimitFilter(RateLimiter limiter, RateLimit limit, RejectionResponder rejections) {
+    public LoginRateLimitFilter(RateLimiter limiter, RateLimit limit, RejectionResponder rejections) {
         this.limiter = limiter;
         this.limit = limit;
         this.rejections = rejections;

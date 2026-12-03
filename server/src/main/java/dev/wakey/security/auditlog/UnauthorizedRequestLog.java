@@ -1,5 +1,6 @@
-package dev.wakey.security;
+package dev.wakey.security.auditlog;
 
+import dev.wakey.security.rejection.RejectReason;
 import dev.wakey.tokens.TokenError;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.CommonError;
@@ -16,7 +17,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 /** Logs every 401 and audits only a rejected token, then renders it through the single MVC exception advice. */
 @Slf4j
 @Component
-final class UnauthorizedRequestLog implements AuthenticationEntryPoint {
+public final class UnauthorizedRequestLog implements AuthenticationEntryPoint {
 
     private static final int UNAUTHENTICATED_STATUS =
             CommonError.UNAUTHENTICATED.getStatus().value();
@@ -27,7 +28,7 @@ final class UnauthorizedRequestLog implements AuthenticationEntryPoint {
 
     private final RequestAudit requestAudit;
 
-    UnauthorizedRequestLog(
+    public UnauthorizedRequestLog(
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver resolver, RequestAudit requestAudit) {
         this.resolver = resolver;
         this.requestAudit = requestAudit;
@@ -45,7 +46,7 @@ final class UnauthorizedRequestLog implements AuthenticationEntryPoint {
     }
 
     /** Rejects a presented token with the RFC 6750 challenge and a fixed reason. */
-    void rejectInvalidToken(HttpServletRequest request, HttpServletResponse response) {
+    public void rejectInvalidToken(HttpServletRequest request, HttpServletResponse response) {
         String reason = RejectReason.INVALID_TOKEN.getWireName();
         logRejected(reason, request);
         requestAudit.deniedAsSystem(reason);

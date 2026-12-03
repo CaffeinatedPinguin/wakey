@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.login;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -10,7 +10,7 @@ import org.springframework.security.web.authentication.AuthenticationFailureHand
 import org.springframework.web.util.UriComponentsBuilder;
 
 /** Sends a failed login back to the frontend with one fixed marker and no error details. */
-final class LoginFailureRedirect implements AuthenticationFailureHandler {
+public final class LoginFailureRedirect implements AuthenticationFailureHandler {
 
     private static final String LOGIN_PARAMETER = "login";
 
@@ -18,7 +18,7 @@ final class LoginFailureRedirect implements AuthenticationFailureHandler {
 
     private final String redirectUrl;
 
-    LoginFailureRedirect(String frontendUrl) {
+    public LoginFailureRedirect(String frontendUrl) {
         this.redirectUrl = failureUrl(frontendUrl);
     }
 

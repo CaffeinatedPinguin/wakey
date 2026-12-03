@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.session;
 
 import dev.wakey.spaces.SpaceMemberRemoved;
 import dev.wakey.spaces.SpaceMemberRoleChanged;

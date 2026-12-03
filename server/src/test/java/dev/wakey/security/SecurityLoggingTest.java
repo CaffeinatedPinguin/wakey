@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import dev.wakey.audit.AuditLog;
+import dev.wakey.security.auditlog.RequestAudit;
+import dev.wakey.security.auditlog.UnauthorizedRequestLog;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import java.util.List;
 import java.util.Map;

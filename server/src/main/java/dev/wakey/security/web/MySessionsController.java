@@ -1,6 +1,6 @@
 package dev.wakey.security.web;
 
-import dev.wakey.security.UserSessions;
+import dev.wakey.security.session.UserSessions;
 import dev.wakey.web.SessionUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
