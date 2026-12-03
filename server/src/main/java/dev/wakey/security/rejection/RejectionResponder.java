@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.rejection;
 
 import dev.wakey.web.ApiException;
 import dev.wakey.web.CommonError;
@@ -12,7 +12,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /** Renders a rejection through the single MVC error advice, with an optional protocol header. */
 @Component
-final class RejectionResponder {
+public final class RejectionResponder {
 
     private final HandlerExceptionResolver resolver;
 
@@ -41,7 +41,7 @@ final class RejectionResponder {
     }
 
     /** Renders a denied acquire as the shared problem body with a whole-second Retry-After. */
-    void renderTooManyRequests(HttpServletRequest request, HttpServletResponse response, Duration retryAfter) {
+    public void renderTooManyRequests(HttpServletRequest request, HttpServletResponse response, Duration retryAfter) {
         if (response.isCommitted()) {
             return;
         }

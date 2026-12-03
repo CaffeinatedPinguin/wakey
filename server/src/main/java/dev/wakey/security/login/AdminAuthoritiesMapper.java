@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.login;
 
 import dev.wakey.web.CurrentUser;
 import java.util.Collection;

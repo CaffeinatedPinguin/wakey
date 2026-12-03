@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.session;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -16,7 +16,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /** Invalidates a session whose absolute age exceeds the configured maximum, regardless of activity. */
 @Slf4j
 @RequiredArgsConstructor
-final class SessionMaxAgeFilter extends OncePerRequestFilter {
+public final class SessionMaxAgeFilter extends OncePerRequestFilter {
 
     private final Clock clock;
 

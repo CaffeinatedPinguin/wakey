@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.apitoken;
 
 import dev.wakey.tokens.TokenIdentity;
 import dev.wakey.tokens.TokenScope;
@@ -41,7 +41,7 @@ public final class ApiTokenAuthentication extends TokenScopedAuthentication {
     }
 
     /** The one place of the scope authority prefix; a token's scope is its only authority. */
-    static String scopeAuthority(TokenScope scope) {
+    public static String scopeAuthority(TokenScope scope) {
         return SCOPE_PREFIX + scope.name();
     }
 }

@@ -1,8 +1,10 @@
-package dev.wakey.security;
+package dev.wakey.security.apitoken;
 
 import dev.wakey.ratelimit.Decision;
 import dev.wakey.ratelimit.RateLimit;
 import dev.wakey.ratelimit.RateLimiter;
+import dev.wakey.security.rejection.RejectReason;
+import dev.wakey.security.rejection.RejectionResponder;
 import dev.wakey.settings.SpacePlan;
 import dev.wakey.settings.SpaceSettings;
 import jakarta.servlet.FilterChain;
@@ -20,7 +22,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /** Limits token API requests per space by the plan's requests-per-minute value. */
 @Slf4j
-final class ApiTokenRateLimitFilter extends OncePerRequestFilter {
+public final class ApiTokenRateLimitFilter extends OncePerRequestFilter {
 
     private static final String KEY_PREFIX = "space:";
 
@@ -32,7 +34,7 @@ final class ApiTokenRateLimitFilter extends OncePerRequestFilter {
 
     private final RejectionResponder rejections;
 
-    ApiTokenRateLimitFilter(RateLimiter limiter, SpaceSettings settings, RejectionResponder rejections) {
+    public ApiTokenRateLimitFilter(RateLimiter limiter, SpaceSettings settings, RejectionResponder rejections) {
         this.limiter = limiter;
         this.settings = settings;
         this.rejections = rejections;

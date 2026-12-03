@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.auditlog;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

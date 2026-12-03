@@ -1,10 +1,12 @@
-package dev.wakey.security;
+package dev.wakey.security.session;
 
 import dev.wakey.audit.AuditActor;
 import dev.wakey.audit.AuditChange;
 import dev.wakey.audit.AuditLog;
 import dev.wakey.audit.AuditOutcome;
 import dev.wakey.audit.AuditSource;
+import dev.wakey.security.SecurityProperties;
+import dev.wakey.security.auditlog.SecurityAuditAction;
 import dev.wakey.tokens.TokenSecrets;
 import dev.wakey.web.ApiException;
 import dev.wakey.web.CommonError;

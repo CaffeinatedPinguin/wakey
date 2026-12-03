@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import dev.wakey.audit.AuditLog;
 import dev.wakey.security.SecurityProperties;
-import dev.wakey.security.UserSessions;
+import dev.wakey.security.session.UserSessions;
 import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.web.CurrentUser;

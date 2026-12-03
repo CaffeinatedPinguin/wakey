@@ -1,4 +1,4 @@
-package dev.wakey.security;
+package dev.wakey.security.auditlog;
 
 import dev.wakey.audit.AuditActor;
 import dev.wakey.audit.AuditChange;

@@ -12,6 +12,7 @@ import dev.wakey.audit.AuditOutcome;
 import dev.wakey.audit.AuditPage;
 import dev.wakey.audit.AuditRecord;
 import dev.wakey.audit.AuditSource;
+import dev.wakey.security.auditlog.SecurityAuditAction;
 import dev.wakey.spaces.Space;
 import dev.wakey.spaces.SpaceMember;
 import dev.wakey.spaces.SpaceMembers;

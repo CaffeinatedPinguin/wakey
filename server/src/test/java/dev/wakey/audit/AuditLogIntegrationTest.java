@@ -3,7 +3,7 @@ package dev.wakey.audit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
-import dev.wakey.security.SecurityAuditAction;
+import dev.wakey.security.auditlog.SecurityAuditAction;
 import dev.wakey.spaces.SpaceAuditAction;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import java.lang.reflect.Method;
