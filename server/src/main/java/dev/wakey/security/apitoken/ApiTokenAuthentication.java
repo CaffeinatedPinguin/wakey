@@ -2,7 +2,7 @@ package dev.wakey.security.apitoken;
 
 import dev.wakey.tokens.TokenIdentity;
 import dev.wakey.tokens.TokenScope;
-import dev.wakey.web.TokenScopedAuthentication;
+import dev.wakey.web.actor.TokenScopedAuthentication;
 import java.util.List;
 import lombok.Getter;
 import org.springframework.security.core.GrantedAuthority;

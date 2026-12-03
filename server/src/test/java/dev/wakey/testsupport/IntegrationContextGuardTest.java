@@ -38,7 +38,7 @@ class IntegrationContextGuardTest {
             "dev.wakey.tokens.MemberRemovalRollbackIntegrationTest",
             "dev.wakey.tokens.internal.TokenQueryCountTest",
             "dev.wakey.spaces.web.DefaultPageSizeIntegrationTest",
-            "dev.wakey.web.OpenApiDisabledTest");
+            "dev.wakey.web.openapi.OpenApiDisabledTest");
 
     private static final DescribedPredicate<JavaClass> GUARDED_CLASS = DescribedPredicate.describe(
             "is a concrete integration test or a class allowed to customise the context",

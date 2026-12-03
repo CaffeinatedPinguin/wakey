@@ -1,6 +1,6 @@
 package dev.wakey.tokens.web;
 
-import dev.wakey.web.OpenApiSecurityConfiguration;
+import dev.wakey.web.openapi.OpenApiSecurityConfiguration;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;

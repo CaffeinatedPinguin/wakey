@@ -6,7 +6,7 @@ import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.testsupport.QueryCountingConfiguration;
 import dev.wakey.testsupport.QueryCountingDataSource;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;

@@ -21,7 +21,7 @@ import dev.wakey.tokens.CreatedToken;
 import dev.wakey.tokens.TokenOptions;
 import dev.wakey.tokens.TokenOwner;
 import dev.wakey.tokens.TokenScope;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import dev.wakey.web.error.CommonError;
 import java.net.URI;
 import java.net.http.HttpClient;

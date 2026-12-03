@@ -4,6 +4,7 @@ import dev.wakey.web.error.ApiExceptionSchema;
 import dev.wakey.web.error.CommonError;
 import dev.wakey.web.error.ErrorCode;
 import dev.wakey.web.error.ErrorCodeSet;
+import dev.wakey.web.openapi.OpenApiErrorResponses;
 import dev.wakey.web.paging.OpenApiPageLimit;
 import io.swagger.v3.core.util.RefUtils;
 import io.swagger.v3.oas.models.Components;

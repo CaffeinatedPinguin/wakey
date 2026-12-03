@@ -11,7 +11,7 @@ import dev.wakey.spaces.internal.SpaceMemberEntity;
 import dev.wakey.spaces.internal.SpaceMemberRepository;
 import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.PostgresIntegrationTest;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import dev.wakey.web.error.ApiException;
 import dev.wakey.web.error.CommonError;
 import dev.wakey.web.error.ErrorCode;

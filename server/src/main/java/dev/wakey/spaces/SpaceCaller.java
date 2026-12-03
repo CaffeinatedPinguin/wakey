@@ -1,6 +1,6 @@
 package dev.wakey.spaces;
 
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 
 /**
  * A caller of an operation without a {@code {slug}} path variable: the user plus the one space an

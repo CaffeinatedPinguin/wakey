@@ -1,7 +1,7 @@
 package dev.wakey.testsupport;
 
 import dev.wakey.audit.AuditActor;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 
 /** Builds the audit actor of a test caller for the domain calls that accept one. */
 public final class AuditActors {

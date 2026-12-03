@@ -15,7 +15,7 @@ import dev.wakey.settings.SpaceSettings;
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.spaces.SpaceView;
 import dev.wakey.testsupport.PostgresIntegrationTest;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import dev.wakey.web.error.ApiException;
 import dev.wakey.web.error.ApiFieldError;
 import dev.wakey.web.error.CommonError;

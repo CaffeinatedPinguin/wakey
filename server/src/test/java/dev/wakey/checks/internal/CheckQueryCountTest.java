@@ -19,7 +19,7 @@ import dev.wakey.testsupport.PostgresIntegrationTest;
 import dev.wakey.testsupport.QueryCountingConfiguration;
 import dev.wakey.testsupport.QueryCountingDataSource;
 import dev.wakey.testsupport.TestClock;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.time.Clock;

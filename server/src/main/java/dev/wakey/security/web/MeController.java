@@ -1,6 +1,6 @@
 package dev.wakey.security.web;
 
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;

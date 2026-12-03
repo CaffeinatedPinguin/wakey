@@ -5,7 +5,7 @@ import dev.wakey.tokens.ApiTokens;
 import dev.wakey.tokens.CreatedToken;
 import dev.wakey.tokens.TokenOptions;
 import dev.wakey.tokens.TokenOwner;
-import dev.wakey.web.SessionUser;
+import dev.wakey.web.actor.SessionUser;
 import dev.wakey.web.paging.CursorPage;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;

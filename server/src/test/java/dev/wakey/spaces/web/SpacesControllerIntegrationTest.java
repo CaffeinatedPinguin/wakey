@@ -17,7 +17,7 @@ import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import dev.wakey.web.error.CommonError;
 import dev.wakey.web.paging.CursorCodec;
 import java.util.ArrayList;

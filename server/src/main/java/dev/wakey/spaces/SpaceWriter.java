@@ -1,7 +1,7 @@
 package dev.wakey.spaces;
 
 import dev.wakey.audit.AuditActor;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 
 /**
  * The caller and the space read for a write; a viewer is refused before the body is validated. The

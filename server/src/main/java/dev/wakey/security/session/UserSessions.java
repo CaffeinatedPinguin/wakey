@@ -8,7 +8,7 @@ import dev.wakey.audit.AuditSource;
 import dev.wakey.security.SecurityProperties;
 import dev.wakey.security.auditlog.SecurityAuditAction;
 import dev.wakey.tokens.TokenSecrets;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import dev.wakey.web.error.ApiException;
 import dev.wakey.web.error.CommonError;
 import java.time.Duration;

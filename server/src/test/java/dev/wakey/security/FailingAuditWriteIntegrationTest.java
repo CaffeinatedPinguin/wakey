@@ -19,7 +19,7 @@ import dev.wakey.spaces.SpaceService;
 import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.tokens.TokenError;
-import dev.wakey.web.CurrentUser;
+import dev.wakey.web.actor.CurrentUser;
 import dev.wakey.web.error.CommonError;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
