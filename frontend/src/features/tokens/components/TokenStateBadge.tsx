@@ -3,7 +3,6 @@ import { IconBan, IconCircleCheck, IconClock } from '@tabler/icons-react'
 import type { ComponentType, ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { TokenState } from '../model'
-import { TokensText } from '../translations'
 
 interface TokenStateBadgeProps {
   state: TokenState
@@ -29,7 +28,7 @@ export function TokenStateBadge({ state }: TokenStateBadgeProps): ReactElement {
 
   return (
     <Badge color={STATE_COLORS[state]} leftSection={<Icon size="var(--app-size-icon-sm)" />}>
-      {t(TokensText.state[state])}
+      {t(`tokens.state.${state}`)}
     </Badge>
   )
 }

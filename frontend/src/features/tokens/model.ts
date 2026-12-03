@@ -1,6 +1,5 @@
 import type { TFunction } from 'i18next'
 import type { NewTokenValues, TokenRow, TokenScope } from './types'
-import { TokensText } from './translations'
 
 export const TokenState = {
   ACTIVE: 'active',
@@ -49,14 +48,14 @@ export type TokenFormErrors = Partial<Record<keyof TokenFormValues, string>>
 export function validateTokenForm(values: TokenFormValues, t: TFunction): TokenFormErrors {
   const errors: TokenFormErrors = {}
   if (values.name.trim() === '') {
-    errors.name = t(TokensText.form.nameRequired)
+    errors.name = t('tokens.form.nameRequired')
   }
   if (values.expiryDate !== '') {
     const end = endOfDayUtc(values.expiryDate)
     if (end === null) {
-      errors.expiryDate = t(TokensText.form.expiryInvalid)
+      errors.expiryDate = t('tokens.form.expiryInvalid')
     } else if (new Date(end).getTime() < nowDate().getTime()) {
-      errors.expiryDate = t(TokensText.form.expiryPast)
+      errors.expiryDate = t('tokens.form.expiryPast')
     }
   }
   return errors

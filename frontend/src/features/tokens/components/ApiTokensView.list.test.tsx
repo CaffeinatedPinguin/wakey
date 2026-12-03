@@ -68,7 +68,7 @@ describe('token list', () => {
     expect(screen.getByText('Nie udało się wczytać tokenów.')).toBeDefined()
     fireEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
 
-    expect(props.onRetry).toHaveBeenCalledTimes(1)
+    expect(props.actions.onRetry).toHaveBeenCalledTimes(1)
   })
 
   it('on mobile the tokens are cards with touch targets of 44 px', () => {
@@ -93,9 +93,9 @@ describe('token revocation', () => {
     const dialog = await screen.findByRole('dialog')
 
     expect(within(dialog).getByText(/ci-deploy/)).toBeDefined()
-    expect(props.onRevoke).not.toHaveBeenCalled()
+    expect(props.actions.onRevoke).not.toHaveBeenCalled()
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Unieważnij' }))
-    expect(props.onRevoke).toHaveBeenCalledWith('token-1')
+    expect(props.actions.onRevoke).toHaveBeenCalledWith('token-1')
   })
 })

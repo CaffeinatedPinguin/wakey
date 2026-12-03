@@ -1,10 +1,13 @@
+export { ApiTokensTab } from './components/ApiTokensTab'
 export { ApiTokensView } from './components/ApiTokensView'
-export { tokensResources } from './translations'
+export { resources } from './i18n'
 export { TokenScope, TokensStatus } from './types'
 export type {
-  ApiTokensViewInput,
+  ApiTokensViewActions,
   ApiTokensViewProps,
   CreatedTokenSecret,
   NewTokenValues,
+  TokenCreateState,
+  TokenRevokeState,
   TokenRow,
 } from './types'

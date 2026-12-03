@@ -1,12 +1,21 @@
 import type { UseFormReturnType } from '@mantine/form'
 import { useForm } from '@mantine/form'
-import { Button, Group, Input, Modal, SegmentedControl, Stack, TextInput } from '@mantine/core'
+import {
+  Alert,
+  Button,
+  Group,
+  Input,
+  Modal,
+  SegmentedControl,
+  Stack,
+  TextInput,
+} from '@mantine/core'
 import type { TFunction } from 'i18next'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
+import { touchStyle } from '../../../shared/theme/mantine/styles'
 import { toNewTokenValues, validateTokenForm } from '../model'
 import type { TokenFormValues } from '../model'
-import { TokensText } from '../translations'
 import { TokenScope } from '../types'
 import type { NewTokenValues } from '../types'
 
@@ -14,6 +23,7 @@ interface NewTokenDialogProps {
   opened: boolean
   canWrite: boolean
   creating: boolean
+  error: string | null
   onClose: () => void
   onCreate: (values: NewTokenValues) => void
 }
@@ -29,11 +39,11 @@ interface TokenDialogActionsProps {
 }
 
 function scopeOptions(canWrite: boolean, t: TFunction): { value: string; label: string }[] {
-  const read = { value: TokenScope.READ, label: t(TokensText.scope.READ) }
+  const read = { value: TokenScope.READ, label: t('tokens.scope.READ') }
   if (!canWrite) {
     return [read]
   }
-  return [read, { value: TokenScope.WRITE, label: t(TokensText.scope.WRITE) }]
+  return [read, { value: TokenScope.WRITE, label: t('tokens.scope.WRITE') }]
 }
 
 function TokenFormFields({ form, canWrite }: TokenFormFieldsProps): ReactElement {
@@ -41,8 +51,8 @@ function TokenFormFields({ form, canWrite }: TokenFormFieldsProps): ReactElement
 
   return (
     <>
-      <TextInput label={t(TokensText.form.name)} {...form.getInputProps('name')} />
-      <Input.Wrapper label={t(TokensText.form.scope)}>
+      <TextInput label={t('tokens.form.name')} {...form.getInputProps('name')} />
+      <Input.Wrapper label={t('tokens.form.scope')}>
         <SegmentedControl
           fullWidth
           data={scopeOptions(canWrite, t)}
@@ -57,8 +67,8 @@ function TokenFormFields({ form, canWrite }: TokenFormFieldsProps): ReactElement
       </Input.Wrapper>
       <TextInput
         type="date"
-        label={t(TokensText.form.expiresAt)}
-        description={t(TokensText.form.expiresHint)}
+        label={t('tokens.form.expiresAt')}
+        description={t('tokens.form.expiresHint')}
         {...form.getInputProps('expiryDate')}
       />
     </>
@@ -70,11 +80,17 @@ function TokenDialogActions({ creating, onClose }: TokenDialogActionsProps): Rea
 
   return (
     <Group justify="flex-end">
-      <Button variant="default" type="reset" disabled={creating} onClick={onClose}>
+      <Button
+        variant="default"
+        type="reset"
+        style={touchStyle}
+        disabled={creating}
+        onClick={onClose}
+      >
         {t('common.cancel')}
       </Button>
-      <Button type="submit" loading={creating}>
-        {t(TokensText.form.submit)}
+      <Button type="submit" style={touchStyle} loading={creating}>
+        {t('tokens.form.submit')}
       </Button>
     </Group>
   )
@@ -87,19 +103,20 @@ export function NewTokenDialog(props: NewTokenDialogProps): ReactElement {
     validate: (values) => validateTokenForm(values, t),
   })
 
+  // The values stay while the dialog is open, so a failed request keeps them.
   const submit = (values: TokenFormValues): void => {
     const payload = toNewTokenValues(values)
     if (payload === null) {
       return
     }
     props.onCreate(payload)
-    props.onClose()
   }
 
   return (
-    <Modal opened={props.opened} onClose={props.onClose} title={t(TokensText.form.title)}>
+    <Modal opened={props.opened} onClose={props.onClose} title={t('tokens.form.title')}>
       <form onSubmit={form.onSubmit(submit)} onReset={props.onClose}>
         <Stack gap="md">
+          {props.error === null ? null : <Alert color="danger">{props.error}</Alert>}
           <TokenFormFields form={form} canWrite={props.canWrite} />
           <TokenDialogActions creating={props.creating} onClose={props.onClose} />
         </Stack>

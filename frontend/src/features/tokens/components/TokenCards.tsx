@@ -3,7 +3,6 @@ import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { scopeLabel, tokenDate } from '../display'
 import { tokenState } from '../model'
-import { TokensText } from '../translations'
 import type { TokenRow } from '../types'
 import { TokenRevokeAction } from './TokenRevokeAction'
 import { TokenStateBadge } from './TokenStateBadge'
@@ -25,8 +24,8 @@ interface TokenCardsProps {
 function TokenCard({ token, now, revokingId, onRevoke }: TokenCardProps): ReactElement {
   const { t, i18n } = useTranslation()
   const locale = i18n.language
-  const expiry = tokenDate(token.expiresAt, TokensText.expiryNever, now, locale, t)
-  const lastUsed = tokenDate(token.lastUsedAt, TokensText.lastUsedNever, now, locale, t)
+  const expiry = tokenDate(token.expiresAt, 'tokens.expiry.never', now, locale, t)
+  const lastUsed = tokenDate(token.lastUsedAt, 'tokens.lastUsed.never', now, locale, t)
 
   return (
     <Card component="article" aria-label={token.name} withBorder padding="sm">
@@ -37,10 +36,10 @@ function TokenCard({ token, now, revokingId, onRevoke }: TokenCardProps): ReactE
         </Group>
         <Text size="sm">{scopeLabel(token.scope, t)}</Text>
         <Text size="sm">
-          {t(TokensText.columns.expiry)}: {expiry}
+          {t('tokens.columns.expiry')}: {expiry}
         </Text>
         <Text size="sm">
-          {t(TokensText.columns.lastUsed)}: {lastUsed}
+          {t('tokens.columns.lastUsed')}: {lastUsed}
         </Text>
         <TokenRevokeAction token={token} now={now} revokingId={revokingId} onRevoke={onRevoke} />
       </Stack>

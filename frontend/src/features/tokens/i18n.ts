@@ -1,55 +1,4 @@
-export const TokensText = {
-  title: 'tokens.title',
-  newToken: 'tokens.newToken',
-  columns: {
-    name: 'tokens.columns.name',
-    scope: 'tokens.columns.scope',
-    expiry: 'tokens.columns.expiry',
-    lastUsed: 'tokens.columns.lastUsed',
-    state: 'tokens.columns.state',
-    actions: 'tokens.columns.actions',
-  },
-  scope: {
-    READ: 'tokens.scope.READ',
-    WRITE: 'tokens.scope.WRITE',
-  },
-  state: {
-    active: 'tokens.state.active',
-    expired: 'tokens.state.expired',
-    revoked: 'tokens.state.revoked',
-  },
-  expiryNever: 'tokens.expiry.never',
-  lastUsedNever: 'tokens.lastUsed.never',
-  form: {
-    title: 'tokens.form.title',
-    name: 'tokens.form.name',
-    scope: 'tokens.form.scope',
-    expiresAt: 'tokens.form.expiresAt',
-    expiresHint: 'tokens.form.expiresHint',
-    nameRequired: 'tokens.form.nameRequired',
-    expiryPast: 'tokens.form.expiryPast',
-    expiryInvalid: 'tokens.form.expiryInvalid',
-    submit: 'tokens.form.submit',
-  },
-  secret: {
-    title: 'tokens.secret.title',
-    warning: 'tokens.secret.warning',
-    copy: 'tokens.secret.copy',
-    copied: 'tokens.secret.copied',
-  },
-  revoke: {
-    title: 'tokens.revoke.title',
-    body: 'tokens.revoke.body',
-    confirm: 'tokens.revoke.confirm',
-  },
-  list: {
-    loading: 'tokens.list.loading',
-    error: 'tokens.list.error',
-    empty: 'tokens.list.empty',
-  },
-} as const
-
-export const tokensResources = {
+export const resources = {
   pl: {
     tokens: {
       title: 'Tokeny API',
@@ -103,6 +52,7 @@ export const tokensResources = {
         loading: 'Ładowanie tokenów…',
         error: 'Nie udało się wczytać tokenów.',
         empty: 'Nie masz jeszcze tokenów API.',
+        missingSpace: 'Wybierz przestrzeń, żeby zobaczyć jej tokeny API.',
       },
     },
   },
@@ -159,6 +109,7 @@ export const tokensResources = {
         loading: 'Loading API tokens…',
         error: 'Could not load the API tokens.',
         empty: 'You have no API tokens yet.',
+        missingSpace: 'Select a space to see its API tokens.',
       },
     },
   },

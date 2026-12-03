@@ -3,7 +3,6 @@ import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { scopeLabel, tokenDate } from '../display'
 import { tokenState } from '../model'
-import { TokensText } from '../translations'
 import type { TokenRow } from '../types'
 import { TokenRevokeAction } from './TokenRevokeAction'
 import { TokenStateBadge } from './TokenStateBadge'
@@ -23,18 +22,18 @@ export function TokenTable({ tokens, now, revokingId, onRevoke }: TokenTableProp
     <Table>
       <Table.Thead>
         <Table.Tr>
-          <Table.Th>{t(TokensText.columns.name)}</Table.Th>
-          <Table.Th>{t(TokensText.columns.scope)}</Table.Th>
-          <Table.Th>{t(TokensText.columns.expiry)}</Table.Th>
-          <Table.Th>{t(TokensText.columns.lastUsed)}</Table.Th>
-          <Table.Th>{t(TokensText.columns.state)}</Table.Th>
-          <Table.Th>{t(TokensText.columns.actions)}</Table.Th>
+          <Table.Th>{t('tokens.columns.name')}</Table.Th>
+          <Table.Th>{t('tokens.columns.scope')}</Table.Th>
+          <Table.Th>{t('tokens.columns.expiry')}</Table.Th>
+          <Table.Th>{t('tokens.columns.lastUsed')}</Table.Th>
+          <Table.Th>{t('tokens.columns.state')}</Table.Th>
+          <Table.Th>{t('tokens.columns.actions')}</Table.Th>
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
         {tokens.map((token) => {
-          const expiry = tokenDate(token.expiresAt, TokensText.expiryNever, now, locale, t)
-          const lastUsed = tokenDate(token.lastUsedAt, TokensText.lastUsedNever, now, locale, t)
+          const expiry = tokenDate(token.expiresAt, 'tokens.expiry.never', now, locale, t)
+          const lastUsed = tokenDate(token.lastUsedAt, 'tokens.lastUsed.never', now, locale, t)
           return (
             <Table.Tr key={token.id}>
               <Table.Td>{token.name}</Table.Td>

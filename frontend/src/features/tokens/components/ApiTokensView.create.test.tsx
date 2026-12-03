@@ -56,7 +56,7 @@ describe('token creation form', () => {
     })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Utwórz' }))
 
-    expect(props.onCreate).toHaveBeenCalledWith({
+    expect(props.actions.onCreate).toHaveBeenCalledWith({
       name: 'ci deploy',
       scope: TokenScope.WRITE,
       expiresAt: EXPIRY_ISO,
@@ -71,7 +71,7 @@ describe('token creation form', () => {
     fillName(dialog, 'viewer-token')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Utwórz' }))
 
-    expect(props.onCreate).toHaveBeenCalledWith({
+    expect(props.actions.onCreate).toHaveBeenCalledWith({
       name: 'viewer-token',
       scope: TokenScope.READ,
       expiresAt: null,
@@ -88,7 +88,7 @@ describe('token creation form', () => {
     })
     fireEvent.click(within(dialog).getByRole('button', { name: 'Utwórz' }))
 
-    expect(props.onCreate).not.toHaveBeenCalled()
+    expect(props.actions.onCreate).not.toHaveBeenCalled()
     expect(within(dialog).getByText('Data ważności musi być w przyszłości.')).toBeDefined()
   })
 })
@@ -112,7 +112,7 @@ describe('new token secret', () => {
     expect(screen.getByRole('button', { name: 'Kopiuj' })).toBeDefined()
 
     fireEvent.click(screen.getByRole('button', { name: 'Zamknij' }))
-    expect(props.onDismissSecret).toHaveBeenCalledTimes(1)
+    expect(props.actions.onDismissSecret).toHaveBeenCalledTimes(1)
 
     view.rerender(
       <AppThemeProvider env="test">

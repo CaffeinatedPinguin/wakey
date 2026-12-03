@@ -2,9 +2,17 @@ import type { RenderResult } from '@testing-library/react'
 import { vi } from 'vitest'
 import i18n from '../app/i18n'
 import { ApiTokensView } from '../features/tokens'
-import { tokensResources } from '../features/tokens/translations'
+import { resources as tokensResources } from '../features/tokens/i18n'
 import { TokenScope, TokensStatus } from '../features/tokens/types'
-import type { ApiTokensViewInput, TokenRow } from '../features/tokens/types'
+import type {
+  ApiTokensViewActions,
+  ApiTokensViewProps,
+  CreatedTokenSecret,
+  NewTokenValues,
+  TokenCreateState,
+  TokenRevokeState,
+  TokenRow,
+} from '../features/tokens/types'
 import { renderWithProviders } from './providers'
 
 export const NOW = new Date('2026-12-03T12:00:00.000Z')
@@ -22,25 +30,36 @@ export function tokenRow(overrides: Partial<TokenRow> = {}): TokenRow {
   }
 }
 
-export function tokensViewProps(overrides: Partial<ApiTokensViewInput> = {}): ApiTokensViewInput {
+export interface TokensViewOverrides {
+  status?: TokensStatus
+  tokens?: TokenRow[]
+  canWrite?: boolean
+  createdSecret?: CreatedTokenSecret | null
+  create?: Partial<TokenCreateState>
+  revoke?: Partial<TokenRevokeState>
+  actions?: Partial<ApiTokensViewActions>
+}
+
+export function tokensViewProps(overrides: TokensViewOverrides = {}): ApiTokensViewProps {
   return {
-    status: TokensStatus.READY,
-    tokens: [],
-    canWrite: true,
-    createdSecret: null,
-    creating: false,
-    createError: null,
-    revokingId: null,
-    onCreate: vi.fn(),
-    onDismissSecret: vi.fn(),
-    onRevoke: vi.fn(),
-    onRetry: vi.fn(),
-    ...overrides,
+    status: overrides.status ?? TokensStatus.READY,
+    tokens: overrides.tokens ?? [],
+    canWrite: overrides.canWrite ?? true,
+    createdSecret: overrides.createdSecret ?? null,
+    create: { creating: false, error: null, ...overrides.create },
+    revoke: { revokingId: null, error: null, ...overrides.revoke },
+    actions: {
+      onCreate: vi.fn<(values: NewTokenValues) => void>(),
+      onDismissSecret: vi.fn(),
+      onRevoke: vi.fn<(id: string) => void>(),
+      onRetry: vi.fn(),
+      ...overrides.actions,
+    },
   }
 }
 
-export function renderTokensView(overrides: Partial<ApiTokensViewInput> = {}): {
-  props: ApiTokensViewInput
+export function renderTokensView(overrides: TokensViewOverrides = {}): {
+  props: ApiTokensViewProps
   view: RenderResult
 } {
   const props = tokensViewProps(overrides)

@@ -3,7 +3,6 @@ import { IconCopy, IconKey } from '@tabler/icons-react'
 import type { ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { touchStyle } from '../../../shared/theme/mantine/styles'
-import { TokensText } from '../translations'
 import type { CreatedTokenSecret } from '../types'
 
 interface SecretPanelProps {
@@ -17,11 +16,11 @@ export function SecretPanel({ createdSecret, onDismiss }: SecretPanelProps): Rea
   return (
     <Alert
       color="degraded"
-      title={t(TokensText.secret.title, { name: createdSecret.name })}
+      title={t('tokens.secret.title', { name: createdSecret.name })}
       icon={<IconKey size="var(--app-size-icon)" />}
     >
       <Stack gap="sm">
-        <Text size="sm">{t(TokensText.secret.warning)}</Text>
+        <Text size="sm">{t('tokens.secret.warning')}</Text>
         <Code block>{createdSecret.secret}</Code>
         <Group gap="sm">
           <CopyButton value={createdSecret.secret}>
@@ -32,7 +31,7 @@ export function SecretPanel({ createdSecret, onDismiss }: SecretPanelProps): Rea
                 leftSection={<IconCopy size="var(--app-size-icon)" />}
                 onClick={copy}
               >
-                {copied ? t(TokensText.secret.copied) : t(TokensText.secret.copy)}
+                {copied ? t('tokens.secret.copied') : t('tokens.secret.copy')}
               </Button>
             )}
           </CopyButton>
