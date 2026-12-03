@@ -1,5 +1,6 @@
 package dev.wakey.checks.internal;
 
+import dev.wakey.checks.internal.result.CheckResultConsumer;
 import org.springframework.context.ApplicationContext;
 
 /**

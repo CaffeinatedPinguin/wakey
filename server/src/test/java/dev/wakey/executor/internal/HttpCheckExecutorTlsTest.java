@@ -3,9 +3,9 @@ package dev.wakey.executor.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.wakey.checks.Check;
-import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckState;
-import dev.wakey.checks.ErrorCategory;
+import dev.wakey.checks.execution.CheckResult;
+import dev.wakey.checks.execution.ErrorCategory;
 import java.io.IOException;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;

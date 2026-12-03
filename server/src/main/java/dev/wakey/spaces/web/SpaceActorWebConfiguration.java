@@ -1,8 +1,8 @@
 package dev.wakey.spaces.web;
 
-import dev.wakey.spaces.SpaceCaller;
-import dev.wakey.spaces.SpaceReader;
-import dev.wakey.spaces.SpaceWriter;
+import dev.wakey.spaces.access.SpaceCaller;
+import dev.wakey.spaces.access.SpaceReader;
+import dev.wakey.spaces.access.SpaceWriter;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.utils.SpringDocUtils;

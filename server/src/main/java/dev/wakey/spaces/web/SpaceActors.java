@@ -1,10 +1,10 @@
 package dev.wakey.spaces.web;
 
-import dev.wakey.spaces.AdminOnly;
-import dev.wakey.spaces.SpaceCaller;
-import dev.wakey.spaces.SpaceReader;
 import dev.wakey.spaces.SpaceService;
-import dev.wakey.spaces.SpaceWriter;
+import dev.wakey.spaces.access.AdminOnly;
+import dev.wakey.spaces.access.SpaceCaller;
+import dev.wakey.spaces.access.SpaceReader;
+import dev.wakey.spaces.access.SpaceWriter;
 import dev.wakey.web.ApiPaths;
 import dev.wakey.web.actor.CurrentUser;
 import dev.wakey.web.actor.TokenSpaces;

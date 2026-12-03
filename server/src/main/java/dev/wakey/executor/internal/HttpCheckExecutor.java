@@ -1,12 +1,12 @@
 package dev.wakey.executor.internal;
 
 import dev.wakey.checks.Check;
-import dev.wakey.checks.CheckExecutor;
-import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.CheckType;
-import dev.wakey.checks.EgressPolicy;
-import dev.wakey.checks.ErrorCategory;
+import dev.wakey.checks.egress.EgressPolicy;
+import dev.wakey.checks.execution.CheckExecutor;
+import dev.wakey.checks.execution.CheckResult;
+import dev.wakey.checks.execution.ErrorCategory;
 import dev.wakey.executor.internal.HttpCheckFailure.FailureCause;
 import java.net.InetAddress;
 import java.net.URI;

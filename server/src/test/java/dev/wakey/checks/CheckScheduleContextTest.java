@@ -2,6 +2,8 @@ package dev.wakey.checks;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.wakey.checks.execution.CheckExecutor;
+import dev.wakey.checks.execution.CheckSchedule;
 import dev.wakey.testsupport.PostgresIntegrationTest;
 import java.util.List;
 import java.util.Set;

@@ -3,7 +3,7 @@ package dev.wakey.web.error;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.wakey.checks.CheckError;
-import dev.wakey.settings.SettingError;
+import dev.wakey.settings.definition.SettingError;
 import dev.wakey.spaces.SpaceError;
 import dev.wakey.tokens.TokenError;
 import org.junit.jupiter.api.Test;

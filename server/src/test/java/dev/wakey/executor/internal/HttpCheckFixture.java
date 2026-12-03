@@ -9,7 +9,7 @@ import static org.mockito.Mockito.mock;
 import dev.wakey.checks.Check;
 import dev.wakey.checks.CheckState;
 import dev.wakey.checks.CheckType;
-import dev.wakey.checks.EgressPolicy;
+import dev.wakey.checks.egress.EgressPolicy;
 import io.netty.handler.ssl.SslContext;
 import java.io.IOException;
 import java.net.InetAddress;

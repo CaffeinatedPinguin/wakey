@@ -1,5 +1,8 @@
 package dev.wakey.settings;
 
+import dev.wakey.settings.definition.SettingDefinition;
+import dev.wakey.settings.plan.PlanProperties;
+import dev.wakey.settings.plan.SpacePlan;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

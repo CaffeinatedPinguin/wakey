@@ -1,7 +1,7 @@
 package dev.wakey.settings.internal;
 
-import dev.wakey.settings.InstanceDefaultsProperties;
-import dev.wakey.settings.PlansProperties;
+import dev.wakey.settings.definition.InstanceDefaultsProperties;
+import dev.wakey.settings.plan.PlansProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.context.annotation.Bean;

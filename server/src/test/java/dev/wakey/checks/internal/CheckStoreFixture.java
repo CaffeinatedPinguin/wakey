@@ -1,6 +1,7 @@
 package dev.wakey.checks.internal;
 
 import dev.wakey.checks.CheckType;
+import dev.wakey.checks.internal.result.CheckResultStore;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;

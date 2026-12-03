@@ -1,5 +1,7 @@
 package dev.wakey.settings;
 
+import dev.wakey.settings.definition.SettingDefinition;
+import dev.wakey.settings.plan.PlanProperties;
 import java.util.Objects;
 import org.jspecify.annotations.Nullable;
 

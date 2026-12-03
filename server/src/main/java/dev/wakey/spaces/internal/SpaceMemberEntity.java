@@ -1,6 +1,6 @@
 package dev.wakey.spaces.internal;
 
-import dev.wakey.spaces.SpaceRole;
+import dev.wakey.spaces.member.SpaceRole;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Embedded;
 import org.springframework.data.relational.core.mapping.Table;

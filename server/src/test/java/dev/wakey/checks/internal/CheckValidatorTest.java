@@ -5,9 +5,9 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import dev.wakey.checks.CheckDraft;
 import dev.wakey.checks.CheckError;
-import dev.wakey.checks.CheckFieldLimits;
 import dev.wakey.checks.CheckType;
-import dev.wakey.checks.EgressPolicy;
+import dev.wakey.checks.egress.EgressPolicy;
+import dev.wakey.checks.limits.CheckFieldLimits;
 import dev.wakey.spaces.SpaceError;
 import dev.wakey.testsupport.EgressTestPolicies;
 import dev.wakey.web.error.ApiException;

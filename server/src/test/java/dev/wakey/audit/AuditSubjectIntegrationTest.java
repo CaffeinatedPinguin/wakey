@@ -6,10 +6,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import dev.wakey.security.auditlog.SecurityAuditAction;
-import dev.wakey.spaces.SpaceMember;
-import dev.wakey.spaces.SpaceMembers;
-import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
+import dev.wakey.spaces.member.SpaceMember;
+import dev.wakey.spaces.member.SpaceMembers;
+import dev.wakey.spaces.member.SpaceRole;
 import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.web.actor.CurrentUser;

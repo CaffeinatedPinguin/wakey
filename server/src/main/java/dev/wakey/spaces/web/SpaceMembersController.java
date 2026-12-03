@@ -1,8 +1,16 @@
 package dev.wakey.spaces.web;
 
-import dev.wakey.spaces.SpaceMembers;
-import dev.wakey.spaces.SpaceReader;
-import dev.wakey.spaces.SpaceWriter;
+import dev.wakey.spaces.access.SpaceReader;
+import dev.wakey.spaces.access.SpaceWriter;
+import dev.wakey.spaces.member.SpaceMembers;
+import dev.wakey.spaces.web.model.AddSpaceMemberRequest;
+import dev.wakey.spaces.web.model.ChangeSpaceMemberRoleRequest;
+import dev.wakey.spaces.web.model.SpaceMemberQuery;
+import dev.wakey.spaces.web.model.SpaceMemberResponse;
+import dev.wakey.spaces.web.operation.AddSpaceMemberOperation;
+import dev.wakey.spaces.web.operation.ChangeSpaceMemberRoleOperation;
+import dev.wakey.spaces.web.operation.ListSpaceMembersOperation;
+import dev.wakey.spaces.web.operation.RemoveSpaceMemberOperation;
 import dev.wakey.web.ApiProperties;
 import dev.wakey.web.paging.CursorPage;
 import dev.wakey.web.paging.PageQuery;

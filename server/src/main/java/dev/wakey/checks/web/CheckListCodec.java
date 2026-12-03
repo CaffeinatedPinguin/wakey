@@ -1,8 +1,8 @@
 package dev.wakey.checks.web;
 
 import dev.wakey.checks.Check;
-import dev.wakey.checks.CheckFieldLimits;
-import dev.wakey.checks.CheckPosition;
+import dev.wakey.checks.limits.CheckFieldLimits;
+import dev.wakey.checks.listing.CheckPosition;
 import dev.wakey.web.error.ApiException;
 import dev.wakey.web.error.CommonError;
 import dev.wakey.web.paging.CursorCodec;

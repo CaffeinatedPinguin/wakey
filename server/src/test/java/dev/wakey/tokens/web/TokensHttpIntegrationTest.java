@@ -11,12 +11,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import dev.wakey.spaces.PutResult;
 import dev.wakey.spaces.Space;
 import dev.wakey.spaces.SpaceError;
-import dev.wakey.spaces.SpaceMember;
-import dev.wakey.spaces.SpaceMemberId;
-import dev.wakey.spaces.SpaceMembers;
-import dev.wakey.spaces.SpaceRole;
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.spaces.SpaceView;
+import dev.wakey.spaces.member.SpaceMember;
+import dev.wakey.spaces.member.SpaceMemberId;
+import dev.wakey.spaces.member.SpaceMembers;
+import dev.wakey.spaces.member.SpaceRole;
 import dev.wakey.testsupport.AuditActors;
 import dev.wakey.testsupport.SecurityIntegrationTest;
 import dev.wakey.tokens.ApiTokens;

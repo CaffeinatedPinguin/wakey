@@ -36,7 +36,7 @@ public class SettingAudit {
         auditLog.record(AuditChange.success(target, actor, details));
     }
 
-    void planChanged(SpaceView space, String oldPlan, String newPlan, AuditActor actor) {
+    public void planChanged(SpaceView space, String oldPlan, String newPlan, AuditActor actor) {
         Map<String, Object> details = changeDetails(oldPlan, newPlan);
         AuditTarget target =
                 new AuditTarget(SettingAuditAction.PLAN.getCode(), SPACE_OBJECT_TYPE, space.slug(), space.id());

@@ -1,6 +1,7 @@
 package dev.wakey.checks;
 
-import dev.wakey.settings.SettingError;
+import dev.wakey.checks.limits.CheckDefaultsProperties;
+import dev.wakey.settings.definition.SettingError;
 import dev.wakey.web.error.ErrorCode;
 import dev.wakey.web.error.ErrorCodeSet;
 import java.util.ArrayList;

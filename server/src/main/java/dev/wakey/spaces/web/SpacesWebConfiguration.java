@@ -1,8 +1,8 @@
 package dev.wakey.spaces.web;
 
 import dev.wakey.spaces.SpaceError;
-import dev.wakey.spaces.SpaceRole;
-import dev.wakey.spaces.SpaceSlug;
+import dev.wakey.spaces.member.SpaceRole;
+import dev.wakey.spaces.validation.SpaceSlug;
 import dev.wakey.web.ApiPaths;
 import dev.wakey.web.error.ErrorCodeSet;
 import io.swagger.v3.core.util.RefUtils;

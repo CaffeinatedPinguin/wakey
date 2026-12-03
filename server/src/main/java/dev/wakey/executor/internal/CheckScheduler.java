@@ -1,9 +1,9 @@
 package dev.wakey.executor.internal;
 
 import dev.wakey.checks.Check;
-import dev.wakey.checks.CheckResult;
-import dev.wakey.checks.CheckResults;
-import dev.wakey.checks.CheckSchedule;
+import dev.wakey.checks.execution.CheckResult;
+import dev.wakey.checks.execution.CheckResults;
+import dev.wakey.checks.execution.CheckSchedule;
 import dev.wakey.leadership.LeaderLease;
 import dev.wakey.leadership.LeaseGrant;
 import java.time.Clock;

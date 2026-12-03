@@ -2,6 +2,7 @@ package dev.wakey.spaces;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.wakey.spaces.member.SpaceRole;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;

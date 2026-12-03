@@ -80,6 +80,12 @@ class ArchitectureTest {
      */
     private static final DescribedPredicate<JavaClass> PUBLIC_MODULE_CLASSES = resideInAnyPackage(
             "dev.wakey.*",
+            "dev.wakey.checks.egress",
+            "dev.wakey.checks.execution",
+            "dev.wakey.settings.definition",
+            "dev.wakey.settings.plan",
+            "dev.wakey.spaces.access",
+            "dev.wakey.spaces.member",
             "dev.wakey.web.actor",
             "dev.wakey.web.error",
             "dev.wakey.web.openapi",

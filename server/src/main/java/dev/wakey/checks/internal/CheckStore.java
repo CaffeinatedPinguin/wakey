@@ -2,12 +2,13 @@ package dev.wakey.checks.internal;
 
 import dev.wakey.checks.Check;
 import dev.wakey.checks.CheckDraft;
-import dev.wakey.checks.CheckFilter;
-import dev.wakey.checks.CheckPosition;
-import dev.wakey.checks.CheckResult;
 import dev.wakey.checks.CheckType;
 import dev.wakey.checks.PausedReason;
-import dev.wakey.checks.StateCounts;
+import dev.wakey.checks.execution.CheckResult;
+import dev.wakey.checks.internal.result.CheckResultStore;
+import dev.wakey.checks.listing.CheckFilter;
+import dev.wakey.checks.listing.CheckPosition;
+import dev.wakey.checks.listing.StateCounts;
 import dev.wakey.web.error.ApiException;
 import dev.wakey.web.error.CommonError;
 import jakarta.validation.constraints.Positive;

@@ -1,7 +1,7 @@
 package dev.wakey.spaces.web;
 
-import dev.wakey.spaces.SpaceMember;
-import dev.wakey.spaces.SpaceMemberId;
+import dev.wakey.spaces.member.SpaceMember;
+import dev.wakey.spaces.member.SpaceMemberId;
 import dev.wakey.web.ApiPaths;
 import dev.wakey.web.error.ApiException;
 import dev.wakey.web.error.CommonError;
@@ -9,9 +9,9 @@ import dev.wakey.web.paging.CursorCodec;
 import org.jspecify.annotations.Nullable;
 
 /** The cursor and link helpers of the spaces HTTP surface. */
-final class SpacesHttp {
+public final class SpacesHttp {
 
-    static final String PATH = ApiPaths.SPACES;
+    public static final String PATH = ApiPaths.SPACES;
 
     static final String MEMBERS_PATH = ApiPaths.SPACE + "/members";
 

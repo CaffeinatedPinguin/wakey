@@ -1,7 +1,7 @@
 package dev.wakey.security.session;
 
-import dev.wakey.spaces.SpaceMemberRemoved;
-import dev.wakey.spaces.SpaceMemberRoleChanged;
+import dev.wakey.spaces.member.SpaceMemberRemoved;
+import dev.wakey.spaces.member.SpaceMemberRoleChanged;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
