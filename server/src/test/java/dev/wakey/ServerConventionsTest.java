@@ -138,7 +138,7 @@ class ServerConventionsTest {
     @ArchTest
     static final ArchRule errorCodesAreEnums = classes()
             .that()
-            .implement("dev.wakey.web.ErrorCode")
+            .implement("dev.wakey.web.error.ErrorCode")
             .should()
             .beEnums()
             .allowEmptyShould(true);

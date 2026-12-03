@@ -7,8 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import dev.wakey.spaces.SpaceService;
 import dev.wakey.testsupport.ContractFile;
 import dev.wakey.testsupport.SecurityIntegrationTest;
-import dev.wakey.web.CommonError;
 import dev.wakey.web.CurrentUser;
+import dev.wakey.web.error.CommonError;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;

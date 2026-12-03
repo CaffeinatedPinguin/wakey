@@ -1,7 +1,7 @@
 package dev.wakey.tokens.internal;
 
 import dev.wakey.tokens.TokenError;
-import dev.wakey.web.ErrorCodeSet;
+import dev.wakey.web.error.ErrorCodeSet;
 import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;

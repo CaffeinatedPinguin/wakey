@@ -1,4 +1,4 @@
-package dev.wakey.web;
+package dev.wakey.web.error;
 
 import io.swagger.v3.oas.models.media.ArraySchema;
 import io.swagger.v3.oas.models.media.IntegerSchema;
@@ -8,11 +8,11 @@ import io.swagger.v3.oas.models.media.StringSchema;
 import java.util.List;
 
 /** Builds the shared error schema of the public contract, including every known error code. */
-final class ApiExceptionSchema {
+public final class ApiExceptionSchema {
 
     private ApiExceptionSchema() {}
 
-    static Schema<?> schema(List<String> codes) {
+    public static Schema<?> schema(List<String> codes) {
         ObjectSchema fieldError = new ObjectSchema();
         fieldError.addProperty("pointer", new StringSchema());
         fieldError.addProperty("code", new StringSchema());

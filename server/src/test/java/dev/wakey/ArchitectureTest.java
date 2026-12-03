@@ -79,7 +79,7 @@ class ArchitectureTest {
      * subpackage is a deliberate change. Every other subpackage is private.
      */
     private static final DescribedPredicate<JavaClass> PUBLIC_MODULE_CLASSES =
-            resideInAnyPackage("dev.wakey.*", "dev.wakey.web.paging");
+            resideInAnyPackage("dev.wakey.*", "dev.wakey.web.error", "dev.wakey.web.paging");
 
     private static final String[] DECLARED_MODULE_PACKAGES = MODULE_DEPENDENCIES.keySet().stream()
             .map(module -> ROOT_PACKAGE + "." + module + "..")

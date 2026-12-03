@@ -2,8 +2,8 @@ package dev.wakey.security.auditlog;
 
 import dev.wakey.security.rejection.RejectReason;
 import dev.wakey.tokens.TokenError;
-import dev.wakey.web.ApiException;
-import dev.wakey.web.CommonError;
+import dev.wakey.web.error.ApiException;
+import dev.wakey.web.error.CommonError;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;

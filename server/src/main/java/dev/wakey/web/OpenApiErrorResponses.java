@@ -1,5 +1,6 @@
 package dev.wakey.web;
 
+import dev.wakey.web.error.CommonError;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.headers.Header;
 import io.swagger.v3.oas.models.media.Content;

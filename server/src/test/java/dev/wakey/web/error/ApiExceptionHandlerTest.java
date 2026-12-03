@@ -1,4 +1,4 @@
-package dev.wakey.web;
+package dev.wakey.web.error;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;

@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.wakey.ratelimit.RateLimitProperties;
 import dev.wakey.testsupport.SecurityIntegrationTest;
-import dev.wakey.web.CommonError;
+import dev.wakey.web.error.CommonError;
 import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.Inet6Address;

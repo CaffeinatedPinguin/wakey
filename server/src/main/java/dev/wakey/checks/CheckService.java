@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The module's public service for definitions and their lifecycle. The space id is the only access
  * scope: a check of another space is indistinguishable from a missing one. Every failure is a
- * domain error carrying an {@link dev.wakey.web.ErrorCode}.
+ * domain error carrying an {@link dev.wakey.web.error.ErrorCode}.
  */
 @Slf4j
 @Service
@@ -60,7 +60,7 @@ public class CheckService {
         return updated;
     }
 
-    /** Reads one check of the space; a missing or foreign check is {@link dev.wakey.web.CommonError#NOT_FOUND}. */
+    /** Reads one check of the space; a missing or foreign check is {@link dev.wakey.web.error.CommonError#NOT_FOUND}. */
     public Check get(UUID spaceId, UUID id) {
         return store.get(spaceId, id);
     }

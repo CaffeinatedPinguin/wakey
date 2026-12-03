@@ -1,4 +1,4 @@
-package dev.wakey.web;
+package dev.wakey.web.error;
 
 import java.util.Locale;
 import org.springframework.http.HttpStatus;

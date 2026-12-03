@@ -1,6 +1,6 @@
 package dev.wakey.settings;
 
-import dev.wakey.web.ApiException;
+import dev.wakey.web.error.ApiException;
 
 /** The value shape of a catalog entry; it owns parsing and canonicalisation. */
 public enum SettingType {

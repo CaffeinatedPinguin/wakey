@@ -1,6 +1,6 @@
 package dev.wakey.settings;
 
-import dev.wakey.web.ApiException;
+import dev.wakey.web.error.ApiException;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;

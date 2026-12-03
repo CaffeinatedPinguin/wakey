@@ -1,7 +1,7 @@
 package dev.wakey.security.rejection;
 
-import dev.wakey.web.ApiException;
-import dev.wakey.web.CommonError;
+import dev.wakey.web.error.ApiException;
+import dev.wakey.web.error.CommonError;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Duration;
