@@ -1,5 +1,6 @@
 package dev.wakey.web;
 
+import dev.wakey.web.paging.OpenApiPageLimit;
 import io.swagger.v3.core.util.RefUtils;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;

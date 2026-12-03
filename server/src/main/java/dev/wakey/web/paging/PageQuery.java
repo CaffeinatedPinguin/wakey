@@ -1,5 +1,6 @@
-package dev.wakey.web;
+package dev.wakey.web.paging;
 
+import dev.wakey.web.ApiProperties;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Positive;
 import org.jspecify.annotations.Nullable;

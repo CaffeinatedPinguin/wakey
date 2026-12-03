@@ -54,7 +54,7 @@ class ServerConventionsTest {
 
     private static final String SPRING_DATA_REPOSITORY = "org.springframework.data.repository.Repository";
 
-    private static final String PAGE_QUERY = "dev.wakey.web.PageQuery";
+    private static final String PAGE_QUERY = "dev.wakey.web.paging.PageQuery";
 
     private static final String VALID = "jakarta.validation.Valid";
 

@@ -1,8 +1,10 @@
-package dev.wakey.web;
+package dev.wakey.web.paging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import dev.wakey.web.ApiException;
+import dev.wakey.web.CommonError;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Objects;
