@@ -30,7 +30,7 @@ jobs:
     uses: CaffeinatedPinguin/templates/.github/workflows/changes.yml@a69893e7e66de1704d65312252ae3ed77d1b066c
     with:
       groups: |
-        server: server/* pom.xml mvnw mvnw.cmd .mvn/* config/* Dockerfile .dockerignore
+        server: server/* pom.xml mvnw mvnw.cmd .mvn/* config/* ops/*
         frontend: frontend/*
 
   server:
@@ -70,6 +70,7 @@ jobs:
     uses: CaffeinatedPinguin/templates/.github/workflows/docker.yml@a69893e7e66de1704d65312252ae3ed77d1b066c
     with:
       ref: ${{ github.event.inputs.pr && format('refs/pull/{0}/head', github.event.inputs.pr) || '' }}
+      dockerfile: ops/app/Dockerfile
       image-name: wakey
       artifact-name: server-jar
       artifact-path: dist

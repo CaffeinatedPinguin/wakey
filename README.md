@@ -42,3 +42,5 @@ Report vulnerabilities privately. See [SECURITY.md](SECURITY.md). Do not open pu
 ## License
 
 [AGPL-3.0-or-later](LICENSE) © CaffeinatedPinguin
+
+Container development: see [ops/README.md](ops/README.md).
