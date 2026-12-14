@@ -18,12 +18,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * Review rules from the spaces pull request: closed sets use enums and no own server identifier
  * mentions the RFC 9457 wire word instead of the domain word "exception".
  */
+@Tag("guard")
 class ExceptionNamingTest {
 
     private static final String ROOT_PACKAGE = "dev.wakey";

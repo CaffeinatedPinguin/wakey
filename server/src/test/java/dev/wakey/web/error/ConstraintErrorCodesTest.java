@@ -14,9 +14,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Keeps the field error code derived from a constraint name anchored in the one ErrorCode catalog. */
+@Tag("guard")
 class ConstraintErrorCodesTest {
 
     @Test

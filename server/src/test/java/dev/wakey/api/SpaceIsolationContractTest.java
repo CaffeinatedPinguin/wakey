@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -39,6 +40,7 @@ import tools.jackson.databind.json.JsonMapper;
  * The contract-driven isolation test: every operation with a {@code {slug}} is asked the same four
  * questions, so a new operation is covered without editing this test.
  */
+@Tag("guard")
 class SpaceIsolationContractTest extends SecurityIntegrationTest {
 
     private static final ObjectMapper MAPPER = JsonMapper.builder().build();

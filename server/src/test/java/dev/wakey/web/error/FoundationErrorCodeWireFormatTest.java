@@ -6,10 +6,12 @@ import dev.wakey.checks.CheckError;
 import dev.wakey.settings.definition.SettingError;
 import dev.wakey.spaces.SpaceError;
 import dev.wakey.tokens.TokenError;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 
 /** Pins the wire values of the error codes the foundation modules introduced. */
+@Tag("guard")
 class FoundationErrorCodeWireFormatTest {
 
     @Test

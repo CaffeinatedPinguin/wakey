@@ -7,11 +7,13 @@ import dev.wakey.checks.limits.CheckLimits;
 import dev.wakey.testsupport.ContractFile;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Pins the bounds of the check request that the contract promises to its clients. */
+@Tag("guard")
 class CheckRequestContractTest {
 
     @Test

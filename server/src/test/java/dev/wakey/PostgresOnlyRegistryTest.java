@@ -11,9 +11,11 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Every PostgreSQL-only place in the server sources must be listed in ADR 0008. */
+@Tag("guard")
 class PostgresOnlyRegistryTest {
 
     private static final String MARKER = "postgres-only";

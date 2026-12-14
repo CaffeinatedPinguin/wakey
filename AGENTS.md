@@ -43,9 +43,13 @@ Domain: backend and frontend (the maintainer's generic rules live outside this r
 - The repository is public: no file, commit or pull request may contain the names of the owner's other projects, local paths, workspace layout or personal data.
 - Pull requests come only from collaborators; settings and files follow the baseline of the public `CaffeinatedPinguin/templates` repository. Workflows avoid `pull_request_target`, `workflow_run` and `issue_comment`, and carry no secrets in pull requests.
 
+## Development environment
+
+- Run project runtimes in Docker through the root `justfile`; see `ops/README.md` for commands.
+
 ## Verify
 
-- `bash scripts/ci.sh` — checks the documentation links.
+- `just docs` — checks the documentation links.
 - the maintainer's workspace check `check-ai.ps1 -Root . -Kind repo` ends with `CHECK-OK`.
 
 ## Never

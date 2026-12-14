@@ -17,6 +17,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.Set;
+import org.junit.jupiter.api.Tag;
 
 /**
  * Server rules from the review of the spaces pull request (ADR 0005, "Reguły z review warstwy
@@ -24,6 +25,7 @@ import java.util.Set;
  * access, Spring beans, configuration properties and API DTOs.
  */
 @AnalyzeClasses(packages = "dev.wakey", importOptions = ImportOption.DoNotIncludeTests.class)
+@Tag("guard")
 class ServerConventionsTest {
 
     /** The ports ADR 0005 allows with a single production implementation. */

@@ -15,6 +15,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
  * HTTP status codes come from Spring constants, never from numeric literals or a repeated constant
  * (review #4697195992).
  */
+@Tag("guard")
 class ControllersUseSpringHttpStatusTest {
 
     private static final JavaClasses CLASSES = new ClassFileImporter()

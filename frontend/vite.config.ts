@@ -4,8 +4,6 @@ import { defineConfig } from 'vitest/config'
 
 declare const process: { cwd(): string }
 
-const backend = 'http://localhost:8080'
-
 // Spring's OIDC callback is served under /login/oauth2/code/{registrationId},
 // a prefix outside the configured authorization URL. The proxy keeps only that
 // prefix so the SPA route /login stays served by the dev server.
@@ -18,6 +16,7 @@ function proxyPrefix(url: string): string {
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
+  const backend = env.DEV_BACKEND_URL || 'http://localhost:8080'
 
   return {
     plugins: [react()],

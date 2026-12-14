@@ -30,8 +30,9 @@ jobs:
     uses: CaffeinatedPinguin/templates/.github/workflows/changes.yml@a69893e7e66de1704d65312252ae3ed77d1b066c
     with:
       groups: |
-        server: server/* pom.xml mvnw mvnw.cmd .mvn/* config/* Dockerfile .dockerignore
+        server: server/* pom.xml mvnw mvnw.cmd .mvn/* config/* ops/app/*
         frontend: frontend/*
+        tooling: justfile ops/* .github/workflows/ci.yml
 
   server:
     needs: changes
@@ -59,6 +60,22 @@ jobs:
       artifact-name: ""
       check-release-tag: false
 
+  tooling:
+    needs: changes
+    if: contains(fromJSON(needs.changes.outputs.groups), 'tooling')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.inputs.pr && format('refs/pull/{0}/head', github.event.inputs.pr) || '' }}
+      - name: Tooling tests
+        run: bash ops/dev/test.sh
+
   docker:
     needs: server
     # The smoke test is slow: run it after a merge to main and on a manual run, never in a PR.
@@ -70,6 +87,7 @@ jobs:
     uses: CaffeinatedPinguin/templates/.github/workflows/docker.yml@a69893e7e66de1704d65312252ae3ed77d1b066c
     with:
       ref: ${{ github.event.inputs.pr && format('refs/pull/{0}/head', github.event.inputs.pr) || '' }}
+      dockerfile: ops/app/Dockerfile
       image-name: wakey
       artifact-name: server-jar
       artifact-path: dist
@@ -104,7 +122,7 @@ jobs:
   # The baseline required check: passes when every needed job is green or skipped.
   ci-required:
     if: always()
-    needs: [changes, server, frontend, docker, docs, conventions, dependency-review]
+    needs: [changes, server, frontend, tooling, docker, docs, conventions, dependency-review]
     runs-on: ubuntu-latest
     timeout-minutes: 1
     permissions: {}
