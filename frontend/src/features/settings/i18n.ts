@@ -2,6 +2,11 @@ export const resources = {
   pl: {
     settings: {
       title: 'Ogólne i domyślne',
+      tabs: {
+        general: 'Ogólne i domyślne',
+        tokens: 'Tokeny API',
+        sessions: 'Aktywne sesje',
+      },
       groups: {
         GENERAL: 'Ogólne',
         DEFAULTS: 'Domyślne dla nowych checków',
@@ -57,6 +62,11 @@ export const resources = {
   en: {
     settings: {
       title: 'General and defaults',
+      tabs: {
+        general: 'General and defaults',
+        tokens: 'API tokens',
+        sessions: 'Active sessions',
+      },
       groups: {
         GENERAL: 'General',
         DEFAULTS: 'Defaults for new checks',

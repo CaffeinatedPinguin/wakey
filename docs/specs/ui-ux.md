@@ -448,6 +448,8 @@ Pogrupowane, żeby było mniej zakładek:
 | Audyt | Historia zmian |
 | Eksport i usunięcie | Operacje na przestrzeni (z potwierdzeniem nazwą) |
 
+Decyzja 2026-12-03: zakładki ustawień to „Ogólne i domyślne”, „Tokeny API” i „Aktywne sesje”; sesje pokazują tylko dane z API (zalogowano, ostatnia aktywność, wygaśnięcie, „to urządzenie”), a akcja kończy inne urządzenia.
+
 Wyszukiwarka ustawień, gdy opcji przybędzie.
 
 ## 4.12 Administracja instancji

@@ -93,13 +93,13 @@ td { height:36px; border-bottom:1px solid var(--soft); color:var(--body); }
 <body>
 
 <h1>Tokeny API i aktywne sesje (etap 1b)</h1>
-<p class="note">Wariant B: zakładki „Tokeny API” i „Aktywne sesje” w obrębie sekcji ustawień. Na zakładce sesji pokazano potwierdzenie „Wyloguj wszędzie”. Dane przykładowe. Ikony są placeholderami.</p>
+<p class="note">Wariant B: zakładki „Ogólne i domyślne”, „Tokeny API” i „Aktywne sesje” w obrębie sekcji ustawień. Na zakładce sesji pokazano potwierdzenie „Wyloguj inne urządzenia”. Dane przykładowe. Ikony są placeholderami.</p>
 
 <div class="grid">
 
   <!-- 1. Desktop, ciemny: potwierdzenie „Wyloguj wszędzie” -->
   <div>
-    <p class="frame-label">1. Desktop, ciemny: zakładka Aktywne sesje z potwierdzeniem</p>
+    <p class="frame-label">1. Desktop, ciemny: zakładka Aktywne sesje z potwierdzeniem wylogowania innych urządzeń</p>
     <div class="frame t-dark" style="width:100%;max-width:900px">
       <div class="desk">
         <aside class="nav">
@@ -110,7 +110,7 @@ td { height:36px; border-bottom:1px solid var(--soft); color:var(--body); }
           <span>Powiadomienia</span>
           <span>Lokalizacje i agenci</span>
           <span>Zespół i logowanie</span>
-          <span class="on">Tokeny API i sekrety</span>
+          <span class="on">Tokeny API i sesje</span>
           <span>Plan i limity</span>
           <span>Konfiguracja</span>
           <span>Audyt</span>
@@ -119,24 +119,23 @@ td { height:36px; border-bottom:1px solid var(--soft); color:var(--body); }
           <div class="head">
             <span class="crumb">Ustawienia przestrzeni › Tokeny API i sekrety</span>
             <h2>Tokeny API i sesje</h2>
-            <div class="tabs"><span>Tokeny API</span><span class="on">Aktywne sesje</span><span>Sekrety</span></div>
+            <div class="tabs"><span>Ogólne i domyślne</span><span>Tokeny API</span><span class="on">Aktywne sesje</span></div>
           </div>
           <div class="body">
-            <div class="bar"><span class="muted">3 urządzenia, na których jesteś zalogowany</span><span class="sp"></span><span class="btn danger">Wyloguj wszędzie</span></div>
+            <div class="bar"><span class="muted">3 urządzenia, na których jesteś zalogowany</span><span class="sp"></span><span class="btn danger">Wyloguj inne urządzenia</span></div>
             <table>
-              <thead><tr><th>Urządzenie</th><th>Przeglądarka</th><th>Ostatnio aktywna</th><th>Lokalizacja</th><th></th></tr></thead>
+              <thead><tr><th>Zalogowano</th><th>Ostatnio aktywna</th><th>Wygasa</th><th>Bieżąca</th><th></th></tr></thead>
               <tbody>
-                <tr><td>Windows 11 <span class="you">to urządzenie</span></td><td>Chrome 131</td><td>teraz</td><td>Warszawa, PL</td><td></td></tr>
-                <tr><td>iPhone 15</td><td>Safari</td><td>wczoraj 21:10</td><td>Kraków, PL</td><td><span class="btn" style="height:26px;font-size:12px">Wyloguj</span></td></tr>
-                <tr><td>Linux</td><td>Firefox 133</td><td>12.11.2026</td><td>Frankfurt, DE</td><td><span class="btn" style="height:26px;font-size:12px">Wyloguj</span></td></tr>
+                <tr><td>dziś 08:15</td><td>2 minuty temu</td><td>za 22 godziny</td><td><span class="you">to urządzenie</span></td><td></td></tr>
+                <tr><td>wczoraj 21:10</td><td>3 godziny temu</td><td>za 20 godzin</td><td></td><td><span class="btn" style="height:26px;font-size:12px">Wyloguj</span></td></tr>
+                <tr><td>12.11.2026 14:02</td><td>8 godzin temu</td><td>za 10 godzin</td><td></td><td><span class="btn" style="height:26px;font-size:12px">Wyloguj</span></td></tr>
               </tbody>
             </table>
             <div class="scrim"></div>
             <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="d1">
-              <h3 id="d1">Wylogować ze wszystkich urządzeń?</h3>
-              <p>Zakończysz 3 sesje, w tym na tym urządzeniu. Tokeny API nie zostaną unieważnione.</p>
-              <p class="muted" style="font-size:12px">Zalogujesz się ponownie na każdym urządzeniu.</p>
-              <div class="row"><span class="btn ghost">Anuluj</span><span class="btn danger">Wyloguj wszędzie</span></div>
+              <h3 id="d1">Wylogować inne urządzenia?</h3>
+              <p>Zakończysz 2 sesje. Bieżąca sesja zostaje aktywna. Tokeny API nie zostaną unieważnione.</p>
+              <div class="row"><span class="btn ghost">Anuluj</span><span class="btn danger">Wyloguj inne urządzenia</span></div>
             </div>
           </div>
         </div>
@@ -149,7 +148,7 @@ td { height:36px; border-bottom:1px solid var(--soft); color:var(--body); }
     <p class="frame-label">2. Telefon, jasny: nowy token pokazany raz po utworzeniu</p>
     <div class="frame t-light phone">
       <div class="ptop"><span class="title">Tokeny API i sesje</span></div>
-      <div class="ptabs"><span class="on">Tokeny API</span><span>Sesje</span><span>Sekrety</span></div>
+      <div class="ptabs"><span class="on">Tokeny API</span><span>Aktywne sesje</span></div>
       <div class="pbody">
         <div class="shown">
           <b>Token „ci-deploy-2” utworzony</b>
@@ -167,10 +166,10 @@ td { height:36px; border-bottom:1px solid var(--soft); color:var(--body); }
 </div>
 
 <ul class="legend">
-  <li>Sekcja ustawień z listą zakładek po lewej, w zgodzie z tabelą 4.11. Tokeny i sesje to zakładki w tej sekcji.</li>
-  <li>„Wyloguj wszędzie” wymaga potwierdzenia. Okno mówi, ile sesji zakończy i że tokeny API zostają.</li>
+  <li>Sekcja ustawień z listą zakładek po lewej, w zgodzie z tabelą 4.11. Zakładki to Ogólne i domyślne, Tokeny API i Aktywne sesje; nie ma zakładki Sekrety.</li>
+  <li>Zakładka sesji pokazuje tylko to, co zwraca API: kiedy zalogowano, ostatnią aktywność, wygaśnięcie i oznaczenie „to urządzenie”. Bez nazwy urządzenia, przeglądarki i lokalizacji.</li>
+  <li>„Wyloguj inne urządzenia” wymaga potwierdzenia. Okno mówi, ile sesji zakończy, że bieżąca zostaje i że tokeny API nie zostaną unieważnione.</li>
   <li>Token pokazany raz po utworzeniu, z przyciskiem kopiowania. Zamknięcie okna go ukrywa.</li>
-  <li>Sekrety zamaskowane, jedyna akcja to „Podmień” (na zakładce Sekrety).</li>
   <li>Stany ładowania, błędu i pusty stan nie są w makiecie.</li>
 </ul>
 
