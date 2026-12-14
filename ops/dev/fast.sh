@@ -1,364 +1,373 @@
 #!/usr/bin/env bash
-# Plan and run only the checks affected by the changes since BASE.
-#
-# Usage: fast.sh <base> [selector...]
-# Selector: a test file or directory under frontend/ (path from the repository
-# root) or a Java test class name. Change detection stays on the host, because
-# the node container has no working git for a worktree.
+# Plan and run the checks a change needs: one frontend container, one server container.
+# Usage: fast.sh <BASE> [selector...]
 set -uo pipefail
 
-base=${1:-}
-if [ -z "$base" ]; then
-  echo "usage: fast.sh <base> [selector...]" >&2
+usage() {
+  echo "usage: fast.sh <BASE> [selector...]" >&2
   exit 2
-fi
+}
+
+[ "$#" -ge 1 ] || usage
+base=$1
 shift
+selectors=("$@")
 
-dry_run=${DRY_RUN:-}
+root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  echo "fast.sh: not a git repository" >&2
+  exit 2
+}
+cd "$root" || exit 2
 
-changed=()
-unknown_base=0
-if git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
-  while IFS= read -r -d '' path; do
-    changed+=("$path")
-  done < <(
-    git diff --no-renames --name-only -z "$base" --
-    git ls-files --others --exclude-standard -z
-  )
-else
-  unknown_base=1
-  echo "warning: base '$base' is not a known revision; running full checks" >&2
+# shellcheck source=ops/dev/lib.sh
+. ops/dev/lib.sh
+
+# An unknown BASE is not fatal here: the plan warns and asks for the full checks, so an old branch
+# name still gives a safe answer. A failing git command below is an error.
+base_known=1
+if ! lib_base_known "$base"; then
+  base_known=0
+  echo "fast.sh: unknown base $base, running full checks" >&2
 fi
 
-frontend_selector=0
-frontend_selector_files=()
-java_selectors=()
-for selector in "$@"; do
-  case "$selector" in
-    frontend/*)
-      frontend_selector=1
-      if [ -d "$selector" ]; then
-        while IFS= read -r path; do
-          [ -n "$path" ] && frontend_selector_files+=("$path")
-        done < <(find "$selector" -type f \( -name '*.test.*' -o -name '*.spec.*' \) | sort)
-      elif [ -f "$selector" ]; then
-        frontend_selector_files+=("$selector")
-      else
-        echo "unknown frontend selector: $selector" >&2
-        exit 2
-      fi
-      ;;
-    *)
-      if ! printf '%s' "$selector" | grep -qE '^[A-Za-z_$][A-Za-z0-9_$]*$'; then
-        echo "unknown Java test class: $selector" >&2
-        exit 2
-      fi
-      if [ -z "$(find server/src/test/java -type f -name "$selector.java" -print -quit 2>/dev/null)" ]; then
-        echo "unknown Java test class: $selector" >&2
-        exit 2
-      fi
-      java_selectors+=("$selector")
-      ;;
-  esac
-done
-
-is_test_file() {
-  case "${1##*/}" in
-    *.test.*|*.spec.*) return 0 ;;
+is_code() {
+  case "$1" in
+    *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs) return 0 ;;
   esac
   return 1
 }
 
-frontend_state=skip
-server_state=skip
-server_main_changed=0
-server_test_changed=0
-postgres_only_docs=0
-full_both=0
-main_classes=()
+is_test_file() {
+  case "$1" in
+    *.test.* | *.spec.*) return 0 ;;
+  esac
+  return 1
+}
 
+array_contains() {
+  local needle=$1 item
+  shift
+  for item in "$@"; do
+    [ "$item" = "$needle" ] && return 0
+  done
+  return 1
+}
+
+changed_file=$(mktemp) || exit 1
+test_files_file=$(mktemp) || exit 1
+cleanup() {
+  rm -f "$changed_file" "$test_files_file"
+}
+trap cleanup EXIT
+lib_changed_to "$base" "$changed_file" "$base_known"
+if ! git ls-files -z --cached --others --exclude-standard -- server/src/test/java >"$test_files_file"; then
+  echo "fast.sh: git ls-files failed" >&2
+  exit 1
+fi
+
+java_test_class_exists() {
+  local name=$1 file
+  while IFS= read -r -d '' file; do
+    [ "${file##*/}" = "$name.java" ] && return 0
+  done <"$test_files_file"
+  return 1
+}
+
+# A test class in server/src/main decides which tests cover it, by its simple name.
+add_main_tests() {
+  local name=$1 file class
+  while IFS= read -r -d '' file; do
+    case "${file##*/}" in
+      "$name"*Test.java)
+        class=${file##*/}
+        array_contains "${class%.java}" "${required[@]}" || required+=("${class%.java}")
+        ;;
+    esac
+  done <"$test_files_file"
+}
+
+is_guard() {
+  [ -f "$1" ] && grep -qE '@(org\.junit\.jupiter\.api\.)?Tag\("guard"\)' "$1"
+}
+
+# Every targeted run carries all guard tests, so a changed test never hides a broken rule.
+add_guards() {
+  local file class
+  while IFS= read -r -d '' file; do
+    is_guard "$file" || continue
+    class=${file##*/}
+    array_contains "${class%.java}" "${required[@]}" || required+=("${class%.java}")
+  done <"$test_files_file"
+}
+
+changed=()
+while IFS= read -r -d '' path; do
+  changed+=("$path")
+done <"$changed_file"
+
+frontend_selectors=()
+java_selectors=()
+for selector in "${selectors[@]}"; do
+  selector=${selector#./}
+  if [ -z "$selector" ]; then
+    echo "fast.sh: empty selector" >&2
+    exit 2
+  fi
+  if [[ $selector == frontend/* ]]; then
+    if [ -d "$selector" ]; then
+      found=0
+      while IFS= read -r -d '' file; do
+        if is_test_file "$file"; then
+          frontend_selectors+=("${file#frontend/}")
+          found=1
+        fi
+      done < <(git ls-files --cached --others --exclude-standard -z -- "$selector")
+      if [ "$found" = 0 ]; then
+        echo "fast.sh: no test files in selector $selector" >&2
+        exit 2
+      fi
+    elif [ -f "$selector" ]; then
+      frontend_selectors+=("${selector#frontend/}")
+    else
+      echo "fast.sh: unknown selector $selector" >&2
+      exit 2
+    fi
+    continue
+  fi
+
+  if [[ $selector == */* || $selector == *.java ]]; then
+    if [ ! -f "$selector" ]; then
+      echo "fast.sh: unknown selector $selector" >&2
+      exit 2
+    fi
+    name=${selector##*/}
+    java_selectors+=("${name%.java}")
+    continue
+  fi
+
+  if ! java_test_class_exists "$selector"; then
+    echo "fast.sh: unknown selector $selector" >&2
+    exit 2
+  fi
+  java_selectors+=("$selector")
+done
+
+frontend_full=0
+frontend_changed=0
+server_full=0
+java_main_changed=0
+postgres_docs_changed=0
+changed_test_classes=()
+changed_main_classes=()
+not_checked=()
+if [ "$base_known" = 0 ]; then
+  frontend_full=1
+  server_full=1
+fi
 for path in "${changed[@]}"; do
   case "$path" in
-    justfile | ops/dev/*) full_both=1 ;;
-  esac
-  case "$path" in
-    docs/decisions/*postgresql-only.md)
-      postgres_only_docs=1
+    justfile | ops/dev/*)
+      frontend_full=1
+      server_full=1
+      ;;
+    ops/app/* | .github/* | .gitignore)
+      not_checked+=("$path")
       ;;
     api/*)
-      full_both=1
+      frontend_full=1
+      server_full=1
       ;;
-    frontend/src/shared/* | frontend/src/routes/* | frontend/src/app/*)
-      frontend_state=full
+    docs/decisions/*postgresql-only.md)
+      postgres_docs_changed=1
+      ;;
+    frontend/src/app/* | frontend/src/routes/* | frontend/src/shared/*)
+      frontend_full=1
       ;;
     frontend/src/test/*)
       if is_test_file "$path"; then
-        [ "$frontend_state" = full ] || frontend_state=changed
+        frontend_changed=1
       else
-        frontend_state=full
+        frontend_full=1
       fi
       ;;
     frontend/src/*)
-      [ "$frontend_state" = full ] || frontend_state=changed
+      frontend_changed=1
       ;;
     frontend/*)
-      frontend_state=full
+      frontend_full=1
       ;;
-    pom.xml | server/pom.xml | lombok.config | mvnw | mvnw.cmd | .mvn/* | config/*)
-      server_state=full
+    pom.xml | server/pom.xml | lombok.config | mvnw* | .mvn/* | config/*)
+      server_full=1
       ;;
     server/src/main/resources/*)
-      server_state=full
-      ;;
-    server/src/main/*.java)
-      server_main_changed=1
-      name=${path##*/}
-      main_classes+=("${name%.java}")
+      server_full=1
       ;;
     server/src/main/*)
-      server_main_changed=1
+      java_main_changed=1
+      case "$path" in
+        *.java)
+          name=${path##*/}
+          changed_main_classes+=("${name%.java}")
+          ;;
+      esac
       ;;
     server/src/test/*)
-      case "${path##*/}" in
-        *Test.java) server_test_changed=1 ;;
-        *) server_state=full ;;
+      # Only a concrete test class outside testsupport selects the targeted run; anything else,
+      # including a deleted file, needs the full suite.
+      name=${path##*/}
+      case "$path" in
+        *testsupport/*)
+          if is_guard "$path"; then
+            changed_test_classes+=("${name%.java}")
+          else
+            server_full=1
+          fi
+          ;;
+        *Test.java)
+          if [ -f "$path" ] && ! grep -q 'abstract class' "$path"; then
+            changed_test_classes+=("${name%.java}")
+          else
+            server_full=1
+          fi
+          ;;
+        *) server_full=1 ;;
       esac
       ;;
     server/*)
-      server_state=full
+      server_full=1
       ;;
   esac
 done
 
-if [ "$frontend_selector" = 1 ] && [ "$frontend_state" != full ]; then
-  frontend_state=changed
+if [ "$frontend_full" = 1 ]; then
+  frontend_mode=full
+elif [ "$frontend_changed" = 1 ] || [ "${#frontend_selectors[@]}" -gt 0 ]; then
+  frontend_mode=changed
+else
+  frontend_mode=skip
 fi
 
-if [ "$server_state" != full ]; then
-  if [ "$server_main_changed" = 1 ]; then
-    if [ "$server_test_changed" = 0 ] && [ ${#java_selectors[@]} -eq 0 ]; then
-      server_state=full
-    else
-      server_state=targeted
-    fi
-  elif [ "$server_test_changed" = 1 ] || [ ${#java_selectors[@]} -gt 0 ]; then
-    server_state=targeted
+if [ "$server_full" = 1 ]; then
+  server_mode=full
+elif [ "$java_main_changed" = 1 ]; then
+  if [ "${#java_selectors[@]}" -eq 0 ] && [ "${#changed_test_classes[@]}" -eq 0 ]; then
+    server_mode=full
+  else
+    server_mode=targeted
   fi
+elif [ "${#changed_test_classes[@]}" -gt 0 ] || [ "${#java_selectors[@]}" -gt 0 ] ||
+  [ "$postgres_docs_changed" = 1 ]; then
+  server_mode=targeted
+else
+  server_mode=skip
 fi
 
-if [ "$postgres_only_docs" = 1 ] && [ "$server_state" != full ]; then
-  server_state=targeted
-fi
-
-if [ "$unknown_base" = 1 ] || [ "$full_both" = 1 ]; then
-  frontend_state=full
-  server_state=full
-fi
-
-classes=()
-add_class() {
-  local candidate=$1 existing
-  for existing in "${classes[@]}"; do
-    [ "$existing" = "$candidate" ] && return 0
+required=()
+if [ "$server_mode" = targeted ]; then
+  for name in "${changed_test_classes[@]}" "${java_selectors[@]}"; do
+    array_contains "$name" "${required[@]}" || required+=("$name")
   done
-  classes+=("$candidate")
-}
-
-add_if_exists() {
-  local name=$1 path
-  path=$(find server/src/test/java -type f -name "$name.java" -print -quit 2>/dev/null)
-  [ -n "$path" ] && add_class "$name"
-}
-
-if [ "$server_state" = targeted ]; then
-  for path in "${changed[@]}"; do
-    case "$path" in
-      server/src/test/java/*Test.java)
-        if [ -f "$path" ]; then
-          name=${path##*/}
-          add_class "${name%.java}"
-        fi
-        ;;
-    esac
-  done
-  if [ "$server_main_changed" = 1 ]; then
-    for base in "${main_classes[@]}"; do
-      while IFS= read -r path; do
-        [ -n "$path" ] || continue
-        name=${path##*/}
-        add_class "${name%.java}"
-      done < <(find server/src/test/java -type f -name "$base*Test.java" | sort)
-    done
-    for required in ArchitectureTest ServerConventionsTest OpenApiContractTest; do
-      add_if_exists "$required"
-    done
-    while IFS= read -r path; do
-      [ -n "$path" ] || continue
-      name=${path##*/}
-      add_class "${name%.java}"
-    done < <(find server/src/test/java -type f -name '*IsolationContractTest.java' | sort)
-    for required in PostgresOnlyRegistryTest IntegrationContextGuardTest ErrorCodeContractTest \
-      ErrorCodeWireFormatTest ControllersUseSpringHttpStatusTest ConstraintErrorCodesTest \
-      SecurityFilterChainTest ExceptionNamingTest; do
-      add_if_exists "$required"
+  if [ "$java_main_changed" = 1 ]; then
+    for name in "${changed_main_classes[@]}"; do
+      add_main_tests "$name"
     done
   fi
-  for selector in "${java_selectors[@]}"; do
-    add_class "$selector"
-  done
-  if [ "$postgres_only_docs" = 1 ]; then
-    add_if_exists PostgresOnlyRegistryTest
-  fi
-  if [ ${#classes[@]} -eq 0 ]; then
-    server_state=full
+  add_guards
+  if [ "${#required[@]}" -eq 0 ]; then
+    server_mode=full
   fi
 fi
 
 frontend_files=()
-add_frontend_file() {
-  local path=$1 relative existing
-  case "$path" in
-    frontend/*) ;;
-    *) return 0 ;;
-  esac
-  [ -f "$path" ] || return 0
-  relative=${path#frontend/}
-  case "$relative" in
-    dist/* | node_modules/* | pnpm-lock.yaml | src/shared/api/generated/*) return 0 ;;
-  esac
-  case "$relative" in
-    *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs | *.mts | *.cts | *.json | *.jsonc | *.css | *.scss | *.less | *.html | *.md | *.yml | *.yaml) ;;
-    *) return 0 ;;
-  esac
-  for existing in "${frontend_files[@]}"; do
-    [ "$existing" = "$relative" ] && return 0
-  done
-  frontend_files+=("$relative")
-}
-
-if [ "$frontend_state" = changed ]; then
-  for path in "${changed[@]}" "${frontend_selector_files[@]}"; do
-    add_frontend_file "$path"
-  done
-fi
-
-prettier_list=""
-eslint_list=""
-vitest_list=""
-if [ "$frontend_state" = changed ]; then
-  for file in "${frontend_files[@]}"; do
-    prettier_list="${prettier_list:+$prettier_list }$file"
-    case "$file" in
-      *.ts | *.tsx) eslint_list="${eslint_list:+$eslint_list }$file" ;;
-    esac
-  done
-  if [ "$frontend_selector" = 1 ]; then
-    for path in "${frontend_selector_files[@]}"; do
-      [ -f "$path" ] || continue
-      file=${path#frontend/}
-      vitest_list="${vitest_list:+$vitest_list }$file"
-    done
-  else
-    for file in "${frontend_files[@]}"; do
-      case "$file" in
-        *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs | *.mts | *.cts | *.css | *.scss | *.json) vitest_list="${vitest_list:+$vitest_list }$file" ;;
-      esac
-    done
+prettier_files=()
+eslint_files=()
+for path in "${changed[@]}"; do
+  [[ $path == frontend/* ]] || continue
+  [ -f "$path" ] || continue
+  file=${path#frontend/}
+  array_contains "$file" "${frontend_files[@]}" || frontend_files+=("$file")
+  array_contains "$file" "${prettier_files[@]}" || prettier_files+=("$file")
+  if is_code "$file"; then
+    array_contains "$file" "${eslint_files[@]}" || eslint_files+=("$file")
   fi
-fi
-
-plan_line() {
-  if [ -n "$2" ]; then
-    printf '%s: %s\n' "$1" "$2"
-  else
-    printf '%s:\n' "$1"
+done
+# A selector goes through the same tools as a changed file, so the plan lists it there as well.
+for file in "${frontend_selectors[@]}"; do
+  array_contains "$file" "${prettier_files[@]}" || prettier_files+=("$file")
+  if is_code "$file"; then
+    array_contains "$file" "${eslint_files[@]}" || eslint_files+=("$file")
   fi
-}
+done
+vitest_files=("${eslint_files[@]}")
+for file in "${frontend_selectors[@]}"; do
+  array_contains "$file" "${vitest_files[@]}" || vitest_files+=("$file")
+done
 
-plan_line frontend "$frontend_state"
-[ -z "$prettier_list" ] || plan_line prettier "$prettier_list"
-[ -z "$eslint_list" ] || plan_line eslint "$eslint_list"
-[ -z "$vitest_list" ] || plan_line vitest "$vitest_list"
-plan_line server "$server_state"
-if [ "$server_state" = targeted ]; then
-  for class in "${classes[@]}"; do
-    plan_line java-test "$class"
-  done
+printf 'frontend: %s\n' "$frontend_mode"
+for file in "${prettier_files[@]}"; do
+  printf 'prettier: %s\n' "$file"
+done
+for file in "${eslint_files[@]}"; do
+  printf 'eslint: %s\n' "$file"
+done
+if [ "$frontend_mode" = changed ]; then
+  # The changed mode always runs the unit test directory in addition to the selected files.
+  printf 'vitest: src/test\n'
 fi
+for file in "${vitest_files[@]}"; do
+  printf 'vitest: %s\n' "$file"
+done
+printf 'server: %s\n' "$server_mode"
+for name in "${required[@]}"; do
+  printf 'java-test: %s\n' "$name"
+done
+for path in "${not_checked[@]}"; do
+  printf 'not-checked: %s\n' "$path"
+done
 
-if [ -n "$dry_run" ]; then
+if [ "${DRY_RUN:-}" = 1 ]; then
   exit 0
 fi
 
-bash scripts/ci.sh || exit $?
+if command -v just >/dev/null 2>&1; then
+  just docs || exit $?
+else
+  bash scripts/ci.sh || exit $?
+fi
 
-csv=""
-if [ "$server_state" = targeted ]; then
-  for class in "${classes[@]}"; do
-    csv="${csv:+$csv,}$class"
+# Both stacks work on a copy: a check never writes the checkout.
+export DEV_COPY=1
+
+# shellcheck source=ops/dev/parallel.sh
+. ops/dev/parallel.sh
+
+parallel_setup
+if [ "$frontend_mode" = full ]; then
+  parallel_start node bash ops/dev/run.sh node --sh sh /workspace/ops/dev/frontend-check.sh full
+elif [ "$frontend_mode" = changed ]; then
+  frontend_args=("${frontend_files[@]}")
+  for file in "${frontend_selectors[@]}"; do
+    array_contains "$file" "${frontend_args[@]}" || frontend_args+=("$file")
   done
+  parallel_start node bash ops/dev/run.sh node --sh \
+    sh /workspace/ops/dev/frontend-check.sh changed "${frontend_args[@]}"
+fi
+if [ "$server_mode" = full ]; then
+  parallel_start java bash ops/dev/run.sh java verify
+elif [ "$server_mode" = targeted ]; then
+  classes=""
+  for name in "${required[@]}"; do
+    classes="${classes:+$classes,}$name"
+  done
+  # The entrypoint checks the reports in the copy, before any artifact comes back.
+  export DEV_REPORT_CLASSES="${required[*]}"
+  parallel_start java bash ops/dev/run.sh java -pl server test "-Dtest=$classes" \
+    checkstyle:check@checkstyle-check checkstyle:check@checkstyle-test spotless:check
 fi
 
-run_frontend() {
-  if [ "$frontend_state" = full ]; then
-    exec env DEV_COPY=1 bash ops/dev/run.sh node exec sh /workspace/ops/dev/frontend-check.sh full
-  elif [ "$frontend_state" = changed ]; then
-    exec env DEV_COPY=1 bash ops/dev/run.sh node exec sh /workspace/ops/dev/frontend-check.sh changed "${frontend_files[@]}"
-  fi
-}
-
-run_server() {
-  if [ "$server_state" = full ]; then
-    exec env CI=true DEV_COPY=1 bash ops/dev/run.sh java verify
-  elif [ "$server_state" = targeted ]; then
-    local rc=0
-    CI=true DEV_COPY=1 bash ops/dev/run.sh java -pl server test "-Dtest=$csv" \
-      checkstyle:check@checkstyle-check checkstyle:check@checkstyle-test spotless:check || rc=$?
-    [ "$rc" -eq 0 ] || return "$rc"
-    bash ops/dev/check-reports.sh server/target/surefire-reports "${classes[@]}"
-    return $?
-  fi
-}
-
-case "$server_state" in
-  full | targeted)
-    rm -rf server/target/surefire-reports || exit 1
-    ;;
-esac
-
-if [ "$frontend_state" != skip ] && [ "$server_state" != skip ]; then
-  logs=$(mktemp -d) || exit 1
-  frontend_pid=''
-  server_pid=''
-  cleanup() {
-    trap - INT TERM
-    [ -n "$frontend_pid" ] && kill "$frontend_pid" 2>/dev/null
-    [ -n "$server_pid" ] && kill "$server_pid" 2>/dev/null
-    wait 2>/dev/null
-    rm -rf "$logs"
-    exit 130
-  }
-  trap cleanup INT TERM
-  run_frontend >"$logs/frontend.log" 2>&1 &
-  frontend_pid=$!
-  run_server >"$logs/server.log" 2>&1 &
-  server_pid=$!
-  frontend_rc=0
-  server_rc=0
-  wait "$frontend_pid" || frontend_rc=$?
-  wait "$server_pid" || server_rc=$?
-  cat "$logs/frontend.log"
-  cat "$logs/server.log"
-  rm -rf "$logs"
-  status=0
-  [ "$frontend_rc" -eq 0 ] || status=$frontend_rc
-  [ "$server_rc" -eq 0 ] || status=$server_rc
-  exit "$status"
+status=0
+if [ "${#parallel_pids[@]}" -gt 0 ]; then
+  parallel_wait || status=$?
 fi
-
-if [ "$frontend_state" != skip ]; then
-  run_frontend || exit $?
-fi
-if [ "$server_state" != skip ]; then
-  run_server || exit $?
-fi
+parallel_cleanup
+exit "$status"

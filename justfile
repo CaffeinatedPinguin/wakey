@@ -17,9 +17,14 @@ install:
 docs:
     @bash scripts/ci.sh
 
+# Run the tests of the development tooling.
+tooling:
+    @bash ops/dev/test.sh
+
 # Run documentation, frontend and backend checks in parallel on fresh copies.
 # Frontend: ops/dev/frontend-check.sh full; server: ./mvnw verify with CI=true.
 check:
+    @just docs
     @bash ops/dev/check.sh
 
 # Run only the checks affected by the changes since BASE, optionally limited to test selectors.

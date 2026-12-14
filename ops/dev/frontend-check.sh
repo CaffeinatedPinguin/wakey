@@ -1,106 +1,123 @@
 #!/bin/sh
-# Frontend checks inside the node development container.
-#
-# Runs in a single container with the current directory set to frontend/.
-# Every tool goes through the pinned pnpm from ops/dev/compose.yaml:
-#   npx --yes pnpm@<version> --store-dir /pnpm-store ...
-# The first failing step stops the script with a non-zero exit code.
+# Frontend checks in one container, through the pnpm shim the entrypoint provides.
+# Usage: frontend-check.sh full
+#        frontend-check.sh changed <files relative to frontend/>...
 set -eu
-
-compose=../ops/dev/compose.yaml
-pnpm_version=12.21.0
-if [ -f "$compose" ]; then
-  pinned=$(grep -o -m 1 'pnpm@[0-9][0-9.]*' "$compose" | sed 's/^pnpm@//')
-  [ -n "$pinned" ] && pnpm_version=$pinned
-fi
-
-pnpm() {
-  npx --yes "pnpm@$pnpm_version" --store-dir /pnpm-store "$@"
-}
-
-has_script() {
-  [ -f package.json ] && grep -q "\"$1\"[[:space:]]*:" package.json
-}
-
-full() {
-  pnpm install --frozen-lockfile
-  pnpm format:check
-  pnpm lint
-  has_script check:api && pnpm check:api
-  pnpm exec tsc -b
-  pnpm exec vitest run
-  pnpm exec vite build
-}
-
-changed() {
-  pnpm install --frozen-lockfile
-  if [ $# -gt 0 ]; then
-    pnpm exec prettier --check --ignore-unknown "$@"
-    eslint_files=$(for file in "$@"; do
-      case "$file" in
-        *.ts|*.tsx) printf '%s\n' "$file" ;;
-      esac
-    done)
-    if [ -n "$eslint_files" ]; then
-      saved=$(printf '%s\n' "$@")
-      set -f
-      IFS='
-'
-      set -- $eslint_files
-      pnpm exec eslint --max-warnings 0 "$@"
-      set -- $saved
-      unset IFS
-      set +f
-    fi
-  fi
-  has_script check:api && pnpm check:api
-  pnpm exec tsc -b
-  test_files=$(for file in "$@"; do
-    case "$file" in
-      *.test.*|*.spec.*) printf '%s\n' "$file" ;;
-    esac
-  done)
-  source_files=$(for file in "$@"; do
-    case "$file" in
-      *.test.*|*.spec.*) ;;
-      *) printf '%s\n' "$file" ;;
-    esac
-  done)
-  if [ -n "$source_files" ]; then
-    saved=$(printf '%s\n' "$@")
-    set -f
-    IFS='
-'
-    set -- $source_files
-    pnpm exec vitest related --run --passWithNoTests "$@"
-    set -- $saved
-    unset IFS
-    set +f
-  fi
-  if [ -n "$test_files" ]; then
-    set -f
-    IFS='
-'
-    set -- $test_files
-    pnpm exec vitest run src/test "$@"
-    unset IFS
-    set +f
-  else
-    pnpm exec vitest run src/test
-  fi
-}
 
 mode=${1:-}
 case "$mode" in
-  full)
-    full
-    ;;
-  changed)
-    shift
-    changed "$@"
-    ;;
+  full | changed) ;;
   *)
-    echo "usage: frontend-check.sh <full|changed> [file...]" >&2
+    echo "usage: frontend-check.sh <full|changed> [files...]" >&2
     exit 2
     ;;
 esac
+shift
+
+if [ ! -f package.json ] && [ -f ../frontend/package.json ]; then
+  cd ../frontend || exit 1
+fi
+
+is_code() {
+  case "$1" in
+    *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs) return 0 ;;
+  esac
+  return 1
+}
+
+is_test_file() {
+  case "$1" in
+    *.test.* | *.spec.*) return 0 ;;
+  esac
+  return 1
+}
+
+is_source_code() {
+  is_code "$1" || return 1
+  is_test_file "$1" && return 1
+  return 0
+}
+
+has_script() {
+  grep -q "\"$1\"[[:space:]]*:" package.json
+}
+
+run_prettier() {
+  pnpm exec prettier --check --ignore-unknown "$@"
+}
+
+run_eslint() {
+  pnpm exec eslint --max-warnings 0 --no-warn-ignored "$@"
+}
+
+run_test_files() {
+  pnpm exec vitest run src/test "$@"
+}
+
+run_vitest_related() {
+  pnpm exec vitest related --run --passWithNoTests "$@"
+}
+
+list_files() {
+  predicate=$1
+  shift
+  for file in "$@"; do
+    "$predicate" "$file" || continue
+    printf '%s\n' "$file"
+  done
+}
+
+# Call <command> once with the newline-separated <list>.
+run_list() {
+  command=$1
+  list=$2
+  [ -n "$list" ] || return 0
+  saved_ifs=$IFS
+  IFS='
+'
+  set -f
+  set -- $list
+  set +f
+  IFS=$saved_ifs
+  "$command" "$@"
+}
+
+# Call <command> once with the files accepted by <predicate>.
+select_files() {
+  predicate=$1
+  command=$2
+  shift 2
+  run_list "$command" "$(list_files "$predicate" "$@")"
+}
+
+pnpm install --frozen-lockfile
+
+if [ "$mode" = full ]; then
+  pnpm run format:check
+  pnpm run lint
+  if has_script check:api; then
+    pnpm run check:api
+  fi
+  pnpm exec tsc -b
+  pnpm exec vitest run
+  pnpm exec vite build
+  exit 0
+fi
+
+# Prettier ignores the files it has no parser for and follows .prettierignore, so every changed
+# frontend file goes through it. eslint and vitest keep their own selections.
+if [ "$#" -gt 0 ]; then
+  run_prettier "$@"
+fi
+select_files is_code run_eslint "$@"
+if has_script check:api; then
+  pnpm run check:api
+fi
+pnpm exec tsc -b
+test_files=$(list_files is_test_file "$@")
+if [ -n "$test_files" ]; then
+  run_list run_test_files "$test_files"
+else
+  run_test_files
+fi
+select_files is_source_code run_vitest_related "$@"

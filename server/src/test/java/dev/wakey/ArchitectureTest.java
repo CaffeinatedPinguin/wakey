@@ -26,11 +26,13 @@ import dev.wakey.web.actor.CurrentUser;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.security.core.Authentication;
 
 @AnalyzeClasses(packages = "dev.wakey", importOptions = ImportOption.DoNotIncludeTests.class)
+@Tag("guard")
 class ArchitectureTest {
 
     private static final String ROOT_PACKAGE = "dev.wakey";

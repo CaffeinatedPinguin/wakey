@@ -4,47 +4,51 @@ services:
     build:
       context: .
       dockerfile: java.Dockerfile
-    user: "${DEV_UID:-0}:${DEV_GID:-0}"
-    group_add:
-      - "${DEV_DOCKER_GID:-0}"
     working_dir: /workspace
     volumes:
       - ../..:/workspace
       - maven-cache:/cache
       - /var/run/docker.sock:/var/run/docker.sock
-    tmpfs:
-      - /build:exec,mode=1777
     environment:
       TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
       HOME: /tmp
       MAVEN_USER_HOME: /cache
       MAVEN_ARGS: -Dmaven.repo.local=/cache/repository
+      DEV_STACK: java
+      DEV_COPY: "${DEV_COPY:-0}"
+      DEV_UID: "${DEV_UID:-0}"
+      DEV_GID: "${DEV_GID:-0}"
+      DEV_DOCKER_GID: "${DEV_DOCKER_GID:-0}"
+      DEV_REPORT_CLASSES: "${DEV_REPORT_CLASSES:-}"
     extra_hosts:
       - host.docker.internal:host-gateway
-    entrypoint: ["./mvnw"]
+    entrypoint: ["sh", "/workspace/ops/dev/entry.sh"]
   node:
     image: node:26
     environment:
       HOME: /npm-cache
       DEV_BACKEND_URL: http://host.docker.internal:8080
+      DEV_STACK: node
+      DEV_COPY: "${DEV_COPY:-0}"
+      DEV_UID: "${DEV_UID:-0}"
+      DEV_GID: "${DEV_GID:-0}"
+      DEV_DOCKER_GID: "${DEV_DOCKER_GID:-0}"
     extra_hosts:
       - host.docker.internal:host-gateway
-    user: "${DEV_UID:-0}:${DEV_GID:-0}"
     working_dir: /workspace/frontend
     volumes:
       - ../..:/workspace
       - pnpm-cache:/pnpm-store
       - npm-cache:/npm-cache
       - node-modules:/workspace/frontend/node_modules
-      - node-modules:/build/frontend/node_modules
-    tmpfs:
-      - /build:exec,mode=1777
-      - /build/frontend:exec,mode=1777
+      # Checks work on their own copy and volume, so a running dev server keeps its node_modules.
+      - node-modules-check:/work/frontend/node_modules
     ports:
       - "127.0.0.1:5173:5173"
-    entrypoint: ["npx", "--yes", "pnpm@12.21.0", "--store-dir", "/pnpm-store"]
+    entrypoint: ["sh", "/workspace/ops/dev/entry.sh"]
 volumes:
   maven-cache:
   pnpm-cache:
   npm-cache:
   node-modules:
+  node-modules-check:

@@ -5,6 +5,7 @@ Run from the repository root with Docker Compose installed:
 ```sh
 just install
 just check
+just tooling
 just run node format:check
 just run node lint
 just run node typecheck
@@ -15,7 +16,7 @@ just run java verify
 
 For Vite use `just dev`. The application Dockerfile is `ops/app/Dockerfile` and expects the server JAR in `dist/`.
 
-`just check` runs the documentation link check, then the frontend and the server stacks in parallel: `frontend-check.sh full` in the node container and one Maven `verify` with `CI=true` in the Java container. Both run on a fresh copy of the tree inside their containers (`/build`, without `node_modules`, `dist`, `target` or `.git`), so the bind mount is only read during the build and every run starts clean; their logs are buffered, so they never interleave. Only ignored results come back: `server/target/*.jar`, `server/target/surefire-reports` (also after a failing run) and, after a full frontend run, `frontend/dist`. Every run goes through `ops/dev/run.sh`: a cache volume is repaired with a root `chown` only when the target user cannot write it, so a warm run needs one container. The Maven repository lives in the `maven-cache` volume (`MAVEN_ARGS=-Dmaven.repo.local=/cache/repository`), so dependencies survive between runs.
+`just check` runs the documentation link check, then the frontend and the server stacks in parallel: `frontend-check.sh full` in the node container and one Maven `verify` with `CI=true` in the Java container. Both run on a fresh copy of the tree inside their containers (`/work`, and `/work/frontend` for the node stack) holding exactly the files git knows, so a check never writes the checkout and every run starts clean; their logs are buffered, so they never interleave. Only ignored results come back: `server/target/*.jar`, `server/target/surefire-reports` (also after a failing run) and, after a full frontend run, `frontend/dist`. Every run goes through `ops/dev/run.sh`: the cache volumes are repaired only when the target user cannot write them, so a warm run needs one container. The Maven repository lives in the `maven-cache` volume (`MAVEN_ARGS=-Dmaven.repo.local=/cache/repository`), so dependencies survive between runs.
 
 ## Changed-only checks
 

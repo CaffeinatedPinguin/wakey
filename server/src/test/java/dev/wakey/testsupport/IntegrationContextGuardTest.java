@@ -12,6 +12,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import java.util.Set;
+import org.junit.jupiter.api.Tag;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertySource;
@@ -27,6 +28,7 @@ import org.springframework.test.context.TestPropertySource;
  * inspects the integration tests themselves.
  */
 @AnalyzeClasses(packages = "dev.wakey")
+@Tag("guard")
 class IntegrationContextGuardTest {
 
     private static final Set<String> ALLOWED_CONTEXT_CLASSES = Set.of(

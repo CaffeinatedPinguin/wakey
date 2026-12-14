@@ -1,54 +1,56 @@
 #!/usr/bin/env bash
-# Format only the frontend and Java files changed since BASE.
-#
-# Usage: format.sh <base>
-# Prettier rewrites the changed frontend files, then spotless:apply is narrowed
-# with -DspotlessFiles to the changed Java files. The whole repository is never
-# formatted, and the last step prints git diff --stat.
-set -euo pipefail
+# Format only the files changed since BASE: prettier for the frontend, spotless for Java.
+# Usage: format.sh <BASE>
+set -uo pipefail
 
-base=${1:-}
-if [ -z "$base" ]; then
-  echo "usage: format.sh <base>" >&2
+usage() {
+  echo "usage: format.sh <BASE>" >&2
   exit 2
-fi
+}
 
-frontend_files=()
-java_files=()
+[ "$#" -ge 1 ] || usage
+base=$1
+
+root=$(git rev-parse --show-toplevel 2>/dev/null) || {
+  echo "format.sh: not a git repository" >&2
+  exit 2
+}
+cd "$root" || exit 2
+
+# shellcheck source=ops/dev/lib.sh
+. ops/dev/lib.sh
+lib_require_base "$base"
+
+changed_file=$(mktemp) || exit 1
+cleanup() {
+  rm -f "$changed_file"
+}
+trap cleanup EXIT
+lib_changed_to "$base" "$changed_file"
+
+frontend=()
+java=()
 while IFS= read -r -d '' path; do
+  [ -f "$path" ] || continue
   case "$path" in
-    frontend/*)
-      [ -f "$path" ] || continue
-      relative=${path#frontend/}
-      case "$relative" in
-        dist/* | node_modules/* | pnpm-lock.yaml | src/shared/api/generated/*) continue ;;
-      esac
-      case "$relative" in
-        *.ts | *.tsx | *.js | *.jsx | *.mjs | *.cjs | *.mts | *.cts | *.json | *.jsonc | *.css | *.scss | *.less | *.html | *.md | *.yml | *.yaml)
-          frontend_files+=("$relative")
-          ;;
-      esac
-      ;;
-    server/src/*.java)
-      [ -f "$path" ] && java_files+=("$path")
-      ;;
+    frontend/*) frontend+=("${path#frontend/}") ;;
+    server/*.java) java+=("$path") ;;
   esac
-done < <(
-  git diff --no-renames --name-only -z "$base" --
-  git ls-files --others --exclude-standard -z
-)
+done <"$changed_file"
 
-if [ ${#frontend_files[@]} -gt 0 ]; then
-  bash ops/dev/run.sh node exec prettier --write --ignore-unknown "${frontend_files[@]}"
+if [ "${#frontend[@]}" -gt 0 ]; then
+  # Formatting writes the sources, so it runs in the mounted checkout; prettier skips the files it
+  # has no parser for and .prettierignore stays in charge.
+  bash ops/dev/run.sh node exec prettier --write --ignore-unknown "${frontend[@]}" || exit $?
 fi
 
-if [ ${#java_files[@]} -gt 0 ]; then
-  patterns=""
-  for file in "${java_files[@]}"; do
-    escaped=$(printf '%s' "$file" | sed 's/[^A-Za-z0-9_.\/-]/\\&/g')
-    patterns="${patterns:+$patterns,}.*/$escaped"
+if [ "${#java[@]}" -gt 0 ]; then
+  files=""
+  for path in "${java[@]}"; do
+    escaped=$(printf '%s' "/workspace/$path" | sed 's![][\\.^$*+?(){}|]!\\&!g')
+    files="${files:+$files|}.*$escaped"
   done
-  bash ops/dev/run.sh java -pl server "-DspotlessFiles=$patterns" spotless:apply
+  bash ops/dev/run.sh java spotless:apply "-DspotlessFiles=$files" || exit $?
 fi
 
 git diff --stat
