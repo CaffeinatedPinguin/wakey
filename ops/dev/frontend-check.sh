@@ -51,7 +51,7 @@ run_eslint() {
 }
 
 run_test_files() {
-  pnpm exec vitest run src/test "$@"
+  pnpm exec vitest run "$@"
 }
 
 run_vitest_related() {
@@ -115,9 +115,7 @@ if has_script check:api; then
 fi
 pnpm exec tsc -b
 test_files=$(list_files is_test_file "$@")
-if [ -n "$test_files" ]; then
-  run_list run_test_files "$test_files"
-else
-  run_test_files
-fi
+# src/test always runs; changed test files join it in the same vitest call.
+run_list run_test_files "src/test${test_files:+
+$test_files}"
 select_files is_source_code run_vitest_related "$@"
