@@ -1,4 +1,4 @@
-# Thin caller for the shared workflows in CaffeinatedPinguin/templates, pinned to one SHA.
+# Thin caller for the shared workflows in CaffeinatedPinguin/templates on main.
 # One job = one required check: the ruleset on main waits for "ci-required".
 name: ci
 
@@ -27,7 +27,7 @@ jobs:
   changes:
     permissions:
       contents: read
-    uses: CaffeinatedPinguin/templates/.github/workflows/changes.yml@a69893e7e66de1704d65312252ae3ed77d1b066c
+    uses: CaffeinatedPinguin/templates/.github/workflows/changes.yml@main
     with:
       groups: |
         server: server/* pom.xml mvnw mvnw.cmd .mvn/* config/* ops/app/*
@@ -39,7 +39,7 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.groups), 'server')
     permissions:
       contents: read
-    uses: CaffeinatedPinguin/templates/.github/workflows/maven-ci.yml@a69893e7e66de1704d65312252ae3ed77d1b066c
+    uses: CaffeinatedPinguin/templates/.github/workflows/maven-ci.yml@main
     with:
       ref: ${{ github.event.inputs.pr && format('refs/pull/{0}/head', github.event.inputs.pr) || '' }}
       check-release-tag: false
@@ -52,7 +52,7 @@ jobs:
     if: contains(fromJSON(needs.changes.outputs.groups), 'frontend')
     permissions:
       contents: read
-    uses: CaffeinatedPinguin/templates/.github/workflows/node-ci.yml@a69893e7e66de1704d65312252ae3ed77d1b066c
+    uses: CaffeinatedPinguin/templates/.github/workflows/node-ci.yml@main
     with:
       ref: ${{ github.event.inputs.pr && format('refs/pull/{0}/head', github.event.inputs.pr) || '' }}
       working-directory: frontend
@@ -84,14 +84,14 @@ jobs:
       contents: read
       # The nested publish job asks for this, but it does not run with push: false.
       packages: write
-    uses: CaffeinatedPinguin/templates/.github/workflows/docker.yml@a69893e7e66de1704d65312252ae3ed77d1b066c
+    uses: CaffeinatedPinguin/templates/.github/workflows/docker-compose.yml@main
     with:
       ref: ${{ github.event.inputs.pr && format('refs/pull/{0}/head', github.event.inputs.pr) || '' }}
-      dockerfile: ops/app/Dockerfile
-      image-name: wakey
+      compose-file: ops/app/compose.ci.yaml
+      images: wakey=wakey
+      setup-script: ops/app/ci-setup.sh
       artifact-name: server-jar
       artifact-path: dist
-      smoke-paths: /healthz
       push: false
 
   docs:
@@ -109,13 +109,13 @@ jobs:
   conventions:
     if: github.event_name == 'pull_request'
     permissions: {}
-    uses: CaffeinatedPinguin/templates/.github/workflows/conventions.yml@a69893e7e66de1704d65312252ae3ed77d1b066c
+    uses: CaffeinatedPinguin/templates/.github/workflows/conventions.yml@main
 
   dependency-review:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read
-    uses: CaffeinatedPinguin/templates/.github/workflows/dependency-review.yml@a69893e7e66de1704d65312252ae3ed77d1b066c
+    uses: CaffeinatedPinguin/templates/.github/workflows/dependency-review.yml@main
     with:
       fail-on-severity: high
 

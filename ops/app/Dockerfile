@@ -13,4 +13,6 @@ USER wakey
 # Production logs: one JSON line per entry in the Elastic Common Schema format.
 ENV LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs
 EXPOSE 8080
+HEALTHCHECK --interval=30s --start-period=45s --start-interval=3s --timeout=4s --retries=3 \
+    CMD ["wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
 ENTRYPOINT ["java", "-jar", "/app/wakey-server.jar"]
