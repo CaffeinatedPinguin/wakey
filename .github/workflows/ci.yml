@@ -84,14 +84,14 @@ jobs:
       contents: read
       # The nested publish job asks for this, but it does not run with push: false.
       packages: write
-    uses: CaffeinatedPinguin/templates/.github/workflows/docker.yml@main
+    uses: CaffeinatedPinguin/templates/.github/workflows/docker-compose.yml@main
     with:
       ref: ${{ github.event.inputs.pr && format('refs/pull/{0}/head', github.event.inputs.pr) || '' }}
-      dockerfile: ops/app/Dockerfile
-      image-name: wakey
+      compose-file: ops/app/compose.ci.yaml
+      images: wakey=wakey
+      setup-script: ops/app/ci-setup.sh
       artifact-name: server-jar
       artifact-path: dist
-      smoke-paths: /healthz
       push: false
 
   docs:

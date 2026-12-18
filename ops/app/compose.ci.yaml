@@ -1,0 +1,23 @@
+# Disposable CI stack. Neither service publishes a host port.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: wakey
+      POSTGRES_PASSWORD: ${CI_DB_PASSWORD:?Missing test password}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "wakey"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  wakey:
+    build:
+      context: ../..
+      dockerfile: ops/app/Dockerfile
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/wakey
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: ${CI_DB_PASSWORD:?Missing test password}
+    depends_on:
+      postgres:
+        condition: service_healthy
